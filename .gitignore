@@ -48,6 +48,11 @@ CLAUDE.local.md
 /private/
 /shard-image-backup/
 /Displate Shard Image Backup/
+# Generated from the workbook by scripts/import-catalog.mjs
+/supabase/.generated/
+# Supabase CLI local state
+/supabase/.temp/
+/supabase/.branches/
 
 # vercel
 .vercel

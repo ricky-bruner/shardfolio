@@ -1,26 +1,98 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  Shardfolio palette: warm paper background so the art does the talking,
+  a violet accent of our own, and rarity colours that echo the physical
+  finishes (plain textured / holo / holo + gold).
+*/
+@theme {
+  --color-paper: #f6f2eb;
+  --color-surface: #ffffff;
+  --color-ink: #1d1b22;
+  --color-muted: #6c6773;
+  --color-line: #e3ddd2;
+  --color-accent: #5b3cf5;
+  --color-accent-soft: #ece8fe;
+  --color-common: #8a8592;
+  --color-rare: #2f8fd8;
+  --color-ultra: #b8892c;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* ---------- Rarity frames around shard art ---------- */
+
+.shard-frame {
+  position: relative;
+  border-radius: 0.6rem;
+  padding: 3px;
+  background: var(--color-line);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 18px -10px rgb(0 0 0 / 0.25);
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.shard-frame > img,
+.shard-frame > .shard-placeholder {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: cover;
+  border-radius: 0.45rem;
+  background: #ebe6dd;
+}
+
+.shard-frame[data-rarity="R"] {
+  background: conic-gradient(
+    from var(--holo-angle, 0deg),
+    #7fd3ff, #b69cff, #ff9ad5, #ffe08a, #8affc6, #7fd3ff
+  );
+}
+
+.shard-frame[data-rarity="U"] {
+  background: conic-gradient(
+    from var(--holo-angle, 0deg),
+    #f7e08f, #c9962d, #fff3c4, #a87518, #f2cf6b, #f7e08f
+  );
+}
+
+@property --holo-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes holo-spin {
+  to {
+    --holo-angle: 360deg;
+  }
+}
+
+.group:hover .shard-frame,
+.shard-frame:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 14px 28px -14px rgb(0 0 0 / 0.35);
+}
+
+.group:hover .shard-frame[data-rarity="R"],
+.group:hover .shard-frame[data-rarity="U"] {
+  animation: holo-spin 3s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shard-frame,
+  .group:hover .shard-frame {
+    transition: none;
+    transform: none;
+    animation: none !important;
+  }
 }

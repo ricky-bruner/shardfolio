@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  RARITY_LABEL,
+  type CatalogSet,
+  type RarityCode,
+} from "@/lib/catalog";
+import { ShardTile } from "./ShardTile";
+
+type Props = { sets: CatalogSet[] };
+
+const ALL = "all";
+
+export function CatalogBrowser({ sets }: Props) {
+  const [query, setQuery] = useState("");
+  const [dropType, setDropType] = useState<string>(ALL);
+  const [creator, setCreator] = useState<string>(ALL);
+  const [rarities, setRarities] = useState<Set<RarityCode>>(new Set());
+
+  const dropTypes = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const s of sets) seen.set(s.dropTypeCode, s.dropType);
+    return [...seen].map(([code, name]) => ({ code, name }));
+  }, [sets]);
+
+  const creators = useMemo(
+    () => [...new Set(sets.map((s) => s.creator))].sort((a, b) => a.localeCompare(b)),
+    [sets],
+  );
+
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sets
+      .filter((s) => dropType === ALL || s.dropTypeCode === dropType)
+      .filter((s) => creator === ALL || s.creator === creator)
+      .map((s) => {
+        const setText = `${s.creator} ${s.name} ${s.seriesName}`.toLowerCase();
+        const shards = s.shards.filter(
+          (sh) =>
+            (rarities.size === 0 || rarities.has(sh.rarity_code)) &&
+            (!q ||
+              setText.includes(q) ||
+              sh.display_name.toLowerCase().includes(q) ||
+              sh.design_name.toLowerCase().includes(q) ||
+              sh.item_code.toLowerCase().includes(q)),
+        );
+        return { ...s, shards };
+      })
+      .filter((s) => s.shards.length > 0);
+  }, [sets, query, dropType, creator, rarities]);
+
+  const shardCount = visible.reduce((n, s) => n + s.shards.length, 0);
+  const filtered =
+    query !== "" || dropType !== ALL || creator !== ALL || rarities.size > 0;
+
+  const toggleRarity = (code: RarityCode) =>
+    setRarities((prev) => {
+      const next = new Set(prev);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return next;
+    });
+
+  const reset = () => {
+    setQuery("");
+    setDropType(ALL);
+    setCreator(ALL);
+    setRarities(new Set());
+  };
+
+  // Group visible sets under their drop type headings.
+  const sections = dropTypes
+    .map((dt) => ({ ...dt, sets: visible.filter((s) => s.dropTypeCode === dt.code) }))
+    .filter((sec) => sec.sets.length > 0);
+
+  return (
+    <div>
+      {/* ---------- Filters ---------- */}
+      <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="relative min-w-52 flex-1 sm:max-w-xs">
+            <span className="sr-only">Search shards</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search name, set or item code"
+              className="h-9 w-full rounded-full border border-line bg-surface px-4 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
+            />
+          </label>
+
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+            <Chip active={dropType === ALL} onClick={() => setDropType(ALL)}>
+              All drops
+            </Chip>
+            {dropTypes.map((dt) => (
+              <Chip
+                key={dt.code}
+                active={dropType === dt.code}
+                onClick={() => setDropType(dt.code)}
+              >
+                {dt.name}
+              </Chip>
+            ))}
+          </div>
+
+          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+            {(["C", "R", "U"] as RarityCode[]).map((code) => (
+              <Chip
+                key={code}
+                active={rarities.has(code)}
+                onClick={() => toggleRarity(code)}
+                ariaPressed
+              >
+                {RARITY_LABEL[code]}
+              </Chip>
+            ))}
+          </div>
+
+          <label>
+            <span className="sr-only">Brand</span>
+            <select
+              value={creator}
+              onChange={(e) => setCreator(e.target.value)}
+              className="h-9 rounded-full border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
+            >
+              <option value={ALL}>All brands</option>
+              {creators.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <div className="ml-auto flex items-center gap-3 text-sm text-muted">
+            <span>
+              {shardCount} shard{shardCount === 1 ? "" : "s"} · {visible.length} set
+              {visible.length === 1 ? "" : "s"}
+            </span>
+            {filtered && (
+              <button
+                type="button"
+                onClick={reset}
+                className="font-medium text-accent hover:underline"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- Results ---------- */}
+      {sections.length === 0 ? (
+        <p className="py-24 text-center text-muted">
+          No shards match those filters.{" "}
+          <button type="button" onClick={reset} className="font-medium text-accent hover:underline">
+            Clear filters
+          </button>
+        </p>
+      ) : (
+        sections.map((sec) => (
+          <section key={sec.code} className="mt-10">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+              {sec.name}s
+            </h2>
+            <div className="mt-4 space-y-12">
+              {sec.sets.map((set) => (
+                <SetSection key={set.slug} set={set} />
+              ))}
+            </div>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+
+function SetSection({ set }: { set: CatalogSet }) {
+  return (
+    <article>
+      <header className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-lg font-semibold tracking-tight">
+          <Link href={`/sets/${set.slug}/`} className="hover:text-accent">
+            {set.creator}
+            <span className="text-muted"> · </span>
+            {set.name}
+          </Link>
+        </h3>
+        <span className="text-sm text-muted">
+          {set.multiFinish
+            ? `${set.designCount} designs · ${set.shards.length} finishes shown`
+            : `${set.shards.length} shard${set.shards.length === 1 ? "" : "s"}`}
+        </span>
+        <Link
+          href={`/sets/${set.slug}/`}
+          className="ml-auto text-sm font-medium text-accent hover:underline"
+        >
+          View set →
+        </Link>
+      </header>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        {set.shards.map((shard) => (
+          <ShardTile key={shard.shard_id} shard={shard} />
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+  ariaPressed = false,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+  ariaPressed?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={ariaPressed ? active : undefined}
+      className={`h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-sm font-medium transition-colors ${
+        active ? "bg-ink text-white" : "text-ink hover:bg-paper"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}

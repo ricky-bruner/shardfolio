@@ -1,0 +1,145 @@
+import { supabase } from "./supabase";
+
+// One row of the `shard_catalog` view (see the initial schema migration).
+export type CatalogShard = {
+  shard_id: number;
+  item_code: string;
+  variant_no: number;
+  in_stock: boolean;
+  shard_status: "announced" | "released" | "retired";
+  rarity: string;
+  rarity_code: RarityCode;
+  finish: string | null;
+  rarity_sort: number;
+  design_id: number;
+  design_no: number;
+  design_name: string;
+  display_name: string;
+  displate_art_url: string | null;
+  displate_collection: string | null;
+  displate_collection_url: string | null;
+  artist: string | null;
+  set_id: number;
+  set_name: string;
+  set_slug: string;
+  set_sort: number;
+  series_id: number;
+  series_name: string;
+  series_code: string;
+  release_date: string | null;
+  series_status: "announced" | "released" | "retired";
+  drop_type: string;
+  drop_type_code: DropTypeCode;
+  creator_id: number;
+  creator: string;
+  creator_code: string;
+  creator_kind: "licensed" | "artist";
+  image_url: string | null;
+  image_status: "active" | "broken" | "removed" | null;
+};
+
+export type RarityCode = "C" | "R" | "U";
+export type DropTypeCode = "SD" | "LD" | "EE" | (string & {});
+
+export type CatalogSet = {
+  slug: string;
+  name: string;
+  creator: string;
+  creatorCode: string;
+  seriesName: string;
+  dropType: string;
+  dropTypeCode: DropTypeCode;
+  /** Shards in display order: by design, then rarity. */
+  shards: CatalogShard[];
+  designCount: number;
+  /** True when designs come in several finishes (Limited Drops). */
+  multiFinish: boolean;
+  collections: { name: string; url: string }[];
+};
+
+/** Display order for drop types; unknown types go last. */
+export const DROP_TYPE_ORDER: DropTypeCode[] = ["SD", "LD", "EE"];
+
+export const RARITY_LABEL: Record<RarityCode, string> = {
+  C: "Common",
+  R: "Rare",
+  U: "Ultra-Rare",
+};
+
+/** Every shard in the catalog. Runs at build time (static export). */
+export async function getCatalog(): Promise<CatalogShard[]> {
+  const { data, error } = await supabase
+    .from("shard_catalog")
+    .select("*")
+    .order("item_code")
+    .range(0, 9999); // past Supabase's default 1,000-row page
+  if (error) throw new Error(`Couldn't load the catalog: ${error.message}`);
+  return data as CatalogShard[];
+}
+
+const dropTypeRank = (code: string) => {
+  const i = DROP_TYPE_ORDER.indexOf(code);
+  return i === -1 ? DROP_TYPE_ORDER.length : i;
+};
+
+/** Groups shards into sets, sorted by drop type, creator, then set. */
+export function groupIntoSets(shards: CatalogShard[]): CatalogSet[] {
+  const bySlug = new Map<string, CatalogShard[]>();
+  for (const s of shards) {
+    const list = bySlug.get(s.set_slug) ?? [];
+    list.push(s);
+    bySlug.set(s.set_slug, list);
+  }
+
+  const sets: CatalogSet[] = [];
+  const setSort = new Map<string, number>();
+  for (const [slug, list] of bySlug) {
+    list.sort(
+      (a, b) => a.design_no - b.design_no || a.rarity_sort - b.rarity_sort,
+    );
+    const first = list[0];
+    const designs = new Set(list.map((s) => s.design_id));
+    const collections = new Map<string, string>();
+    for (const s of list) {
+      if (s.displate_collection_url) {
+        collections.set(s.displate_collection_url, s.displate_collection ?? "");
+      }
+    }
+    sets.push({
+      slug,
+      name: first.set_name,
+      creator: first.creator,
+      creatorCode: first.creator_code,
+      seriesName: first.series_name,
+      dropType: first.drop_type,
+      dropTypeCode: first.drop_type_code,
+      shards: list,
+      designCount: designs.size,
+      multiFinish: designs.size < list.length,
+      collections: [...collections].map(([url, name]) => ({ url, name })),
+    });
+    setSort.set(slug, first.set_sort);
+  }
+
+  return sets.sort(
+    (a, b) =>
+      dropTypeRank(a.dropTypeCode) - dropTypeRank(b.dropTypeCode) ||
+      a.creator.localeCompare(b.creator) ||
+      a.seriesName.localeCompare(b.seriesName) ||
+      (setSort.get(a.slug) ?? 0) - (setSort.get(b.slug) ?? 0),
+  );
+}
+
+/**
+ * Displate's CDN takes the size from the URL (/artwork/<W>x<H>/...). Ask for
+ * the width needed, keeping their 5:7 portrait ratio. URLs without a size
+ * (Limited Drop images) are returned as they are.
+ */
+export function displateImage(url: string | null, width: number): string | null {
+  if (!url) return null;
+  const height = Math.round(width * 1.4);
+  return url.replace(
+    /(cdn\.displate\.com\/artwork\/)\d+x\d+\//,
+    `$1${width}x${height}/`,
+  );
+}

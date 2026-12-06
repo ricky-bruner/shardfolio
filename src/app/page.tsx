@@ -1,13 +1,24 @@
-export default function Home() {
+import { CatalogBrowser } from "@/components/CatalogBrowser";
+import { getCatalog, groupIntoSets } from "@/lib/catalog";
+
+export default async function CatalogPage() {
+  // Runs at build time: the catalog is baked into the static page.
+  const shards = await getCatalog();
+  const sets = groupIntoSets(shards);
+  const designCount = new Set(shards.map((s) => s.design_id)).size;
+
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-24 text-center">
-      <h1 className="text-4xl font-semibold tracking-tight">Shardfolio</h1>
-      <p className="max-w-md text-lg text-zinc-600 dark:text-zinc-400">
-        Track your Displate Shard collection. Coming soon.
-      </p>
-      <p className="max-w-md text-xs text-zinc-500">
-        Fan-made. Not affiliated with or endorsed by Displate.
-      </p>
+    <main className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
+      <section className="pt-10 pb-6">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Every Displate Shard
+        </h1>
+        <p className="mt-2 max-w-2xl text-muted">
+          {shards.length} shards across {sets.length} sets and {designCount} designs.
+          Browse by drop, brand or rarity.
+        </p>
+      </section>
+      <CatalogBrowser sets={sets} />
     </main>
   );
 }

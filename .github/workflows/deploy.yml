@@ -31,6 +31,11 @@ jobs:
           # Site is served from https://<user>.github.io/<repo>/ until a custom
           # domain is set up; then remove this line.
           NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          # Set these under Settings -> Secrets and variables -> Actions ->
+          # Variables. Both are public by design (row-level security protects
+          # the data); never put the secret / service_role key here.
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

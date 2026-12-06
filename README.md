@@ -24,14 +24,53 @@ See [docs/decisions.md](docs/decisions.md) for why, and for the data model.
 
 ## Running locally
 
+Development uses a free hosted Supabase project (`shardfolio-dev`).
+
+**One-time setup**
+
+1. In the Supabase project's **SQL Editor**, run
+   `supabase/migrations/20261206000000_initial_schema.sql`.
+2. In **Authentication → URL Configuration**, set Site URL to
+   `http://localhost:3000` and add `http://localhost:3000/**` to Redirect URLs.
+3. Copy `.env.example` to `.env.local` and fill in the Project URL and
+   publishable key from **Project Settings → API Keys**.
+4. Load the catalog (see below).
+
+**Run**
+
 ```powershell
 npm install
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. `npm run build` produces the static site in
+`out/`.
 
-`npm run build` produces the static site in `out/`.
+## Loading the catalog
+
+```powershell
+npm run import:catalog -- "C:\path\to\workbook.xlsx"
+```
+
+This reads only the catalog columns from the workbook and writes
+`supabase/.generated/catalog.sql` (git-ignored). Paste that file into the
+Supabase SQL Editor and run it. It's safe to run more than once (it updates
+rather than duplicates), but once you start editing the catalog in Supabase,
+re-running it overwrites those edits for every shard in the workbook.
+
+## Checks
+
+```powershell
+npm run lint
+npm run test:db   # applies the migrations to an in-memory Postgres and tests constraints + security
+```
+
+## Deploying
+
+Pushing to `main` builds and deploys to GitHub Pages. The build needs two
+repository **variables** (Settings → Secrets and variables → Actions →
+Variables): `NEXT_PUBLIC_SUPABASE_URL` and
+`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
 ## Scripts
 

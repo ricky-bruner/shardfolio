@@ -53,7 +53,12 @@ private working data and is never imported or committed.
 - A nightly link check marks broken images; the tile falls back to a
   placeholder with name, rarity and item code.
 
-## Data model (agreed shape, SQL not yet written)
+## Data model
+
+Implemented in
+[`supabase/migrations/20261206000000_initial_schema.sql`](../supabase/migrations/20261206000000_initial_schema.sql)
+and tested by `npm run test:db` (runs the migrations on PGlite, a real
+Postgres in WASM, and checks constraints and row-level security).
 
 Every table has an internal id plus `created_at` / `updated_at`. Catalog rows
 are never deleted; they use a `status`.
@@ -70,7 +75,7 @@ collections.
 | `drop_types` | Secret Drop (SD), Limited Drop (LD), Event Exclusive (EE), later Artist Drop. |
 | `rarities` | Common / Rare / Ultra-Rare, with finish description and sort order. A table so a new rarity is just a row. |
 | `series` | A release (Series 001, Neo Futures Collection, Chaos Tarot Drop…): drop type, release date, status, store price. |
-| `sets` | The unit people complete: series × creator, with its own name and code. A series can hold more than one set for the same creator (Warhammer Series 001 = Space Marine 2 + 40K Emblems). |
+| `sets` | The unit people complete: series × creator, with its own name and a URL `slug` (e.g. `cyberpunk-2077-neo-futures`). A series can hold more than one set for the same creator (Warhammer Series 001 = Space Marine 2 + 40K Emblems). |
 | `displate_collections` | Displate's own collection names and URLs, stored once. |
 | `designs` | An artwork in a set: design number, name exactly as Displate writes it (typos included), optional `display_name`, optional artist credit, Displate art URL, collection. |
 | `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status. Unique per (design, rarity). |
@@ -91,4 +96,26 @@ other types show a single count, since the two are always equal there.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others
-only if the owner's profile is public.
+only if the owner's profile is public. Users can only update their own
+profile's username, display name, avatar, bio and visibility, never `role`,
+so nobody can make themselves an admin. A profile row is created
+automatically on sign-up; the user picks a username afterwards.
+
+**Other rules in the schema:**
+
+- A design's artist credit must point at a creator of kind `artist`.
+- At most one primary image per shard; removed images are hidden from
+  visitors.
+- `qty_for_trade` can't exceed `qty_owned`.
+- A shard that's in anyone's collection can't be deleted; retire it with
+  `status` instead.
+- `shard_catalog` is a view with one row per shard and everything a catalog
+  page shows (rarity, design, set, series, drop type, creator, primary
+  image). It respects row-level security.
+
+**Making yourself admin:** after signing up on the live site, run this once
+in the Supabase SQL editor:
+
+```sql
+update public.profiles set role = 'admin' where username = '<your-username>';
+```

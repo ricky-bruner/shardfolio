@@ -1,0 +1,94 @@
+# Decisions
+
+Running record of what was decided and why. Newest context at the bottom of
+each section.
+
+## Scope
+
+- **Core loop:** browse every shard → mark owned → see set progress →
+  wishlist → duplicates for trade.
+- **Look:** in the spirit of Displate's collector profile (profile card with
+  counts, portrait art tiles, tabs), but with Shardfolio's own name, logo and
+  styling, plus a "not affiliated with Displate" note. No copying of Displate's
+  logo, header or fonts.
+- **Accounts from day one.**
+- **Out of v1:** tracking sealed packs/boxes; prices.
+- **Later expansion:** prices from average eBay sold listings, plus an eBay
+  listing helper that gives sellers consistent titles (including the item
+  code) so sales can be matched to exact shards.
+
+## Hosting
+
+GitHub Pages + Supabase. Nothing in v1 needs a server: Supabase handles
+sign-in and data from the browser, protected by row-level security. Next.js
+is used in static-export mode so a move to Vercel later is a config change,
+not a rewrite.
+
+## Catalog source of truth
+
+The Supabase database is the master copy from day one. The workbook is
+imported once, then edited in Supabase's table
+editor until a proper admin portal exists. The admin portal will generate
+item codes from the abbreviation lists, add whole sets at once, and toggle
+in-stock.
+
+The import uses an allow-list: it reads only the catalog columns it names
+(item code, brand, series, design #, rarity, name, Displate links, image URL,
+collection, type, in stock). Any other column or sheet in the workbook is
+private working data and is never imported or committed.
+
+## Images
+
+- v1 links directly to Displate's CDN images. No re-hosting without
+  Displate's permission. Displate will be approached once there's something
+  to show.
+- A private local backup exists as insurance against Displate removing pages
+  (see `scripts/backup-shard-images.ps1`).
+- Displate's CDN resizes on request: the size is in the URL
+  (`cdn.displate.com/artwork/<W>x<H>/...`), and asking for more than the
+  original returns the original (2057×2880 for Secret Drop / Event Exclusive
+  art). Limited Drop images (`.../static.displate.com/shards/...`) have no
+  size in the URL and come at 771×1080. Store URLs so the site can pick a
+  small size for grids and the original for detail pages.
+- A nightly link check marks broken images; the tile falls back to a
+  placeholder with name, rarity and item code.
+
+## Data model (agreed shape, SQL not yet written)
+
+Every table has an internal id plus `created_at` / `updated_at`. Catalog rows
+are never deleted; they use a `status`.
+
+**Item codes** (e.g. `CP-NF-U1-SD`) are stored as a unique column, not
+computed, because Displate's structure isn't regular enough to always derive
+them. Once codes appear in public eBay listings they are effectively
+permanent; user data references internal ids so a code change never breaks
+collections.
+
+| Table | Purpose |
+|---|---|
+| `creators` | Who a set belongs to. `kind` = `licensed` (Cyberpunk 2077, Halo…) or `artist` (for the possible future Artist Drop line). Name, code, Displate URL. |
+| `drop_types` | Secret Drop (SD), Limited Drop (LD), Event Exclusive (EE), later Artist Drop. |
+| `rarities` | Common / Rare / Ultra-Rare, with finish description and sort order. A table so a new rarity is just a row. |
+| `series` | A release (Series 001, Neo Futures Collection, Chaos Tarot Drop…): drop type, release date, status, store price. |
+| `sets` | The unit people complete: series × creator, with its own name and code. A series can hold more than one set for the same creator (Warhammer Series 001 = Space Marine 2 + 40K Emblems). |
+| `displate_collections` | Displate's own collection names and URLs, stored once. |
+| `designs` | An artwork in a set: design number, name exactly as Displate writes it (typos included), optional `display_name`, optional artist credit, Displate art URL, collection. |
+| `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status. Unique per (design, rarity). |
+| `shard_images` | Images for a shard: source (`displate_cdn`, `hosted`, `user_photo`), URL or storage path, credit, uploader, primary flag, status (`active` / `broken` / `removed`). |
+| `profiles` | One per account: username, display name, avatar, bio, public/private, role (`user` / `admin`). |
+| `user_shards` | Per user per shard: quantity owned, quantity for trade, wishlist, hidden, notes, acquired date. |
+
+**Set structures differ by drop type:**
+
+- Secret Drop: 6 designs, each in one rarity (3 C, 2 R, 1 U).
+- Limited Drop: 6 designs, each in every finish (C, R, U → 18 shards);
+  Liberty Day has C and R only.
+- Event Exclusive: 5 Commons.
+
+**Set progress** shows both "designs collected" (designs where you own at
+least one finish) and "finishes collected" (shards owned) for Limited Drops;
+other types show a single count, since the two are always equal there.
+
+**Security (row-level security):** catalog readable by everyone, writable by
+admins only. `user_shards` writable only by its owner; readable by others
+only if the owner's profile is public.

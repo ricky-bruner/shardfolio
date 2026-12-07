@@ -11,6 +11,8 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 
+export type ShowcaseStyle = "fan" | "stacked";
+
 export type Profile = {
   id: string;
   username: string | null;
@@ -18,6 +20,7 @@ export type Profile = {
   avatar_url: string | null;
   bio: string | null;
   is_public: boolean;
+  showcase_style: ShowcaseStyle;
   role: "user" | "admin";
   created_at: string;
 };
@@ -74,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const { data } = await supabase
       .from("profiles")
-      .select("id, username, display_name, avatar_url, bio, is_public, role, created_at")
+      .select("id, username, display_name, avatar_url, bio, is_public, showcase_style, role, created_at")
       .eq("id", userId)
       .maybeSingle();
     setProfile((data as Profile | null) ?? null);

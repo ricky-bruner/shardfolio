@@ -126,6 +126,9 @@ ok('user cannot edit catalog rows (0 rows changed)', upd.rows.length === 0);
 await errs('user cannot make themselves admin', `update public.profiles set role = 'admin' where id = '${ALICE}'`, 'permission');
 await db.exec(`update public.profiles set bio = 'hi' where id = '${ALICE}'`);
 ok('user can edit own bio', (await db.query(`select bio from public.profiles where id = '${ALICE}'`)).rows[0].bio === 'hi');
+await db.exec(`update public.profiles set showcase_style = 'stacked' where id = '${ALICE}'`);
+ok('user can pick a showcase style', (await db.query(`select showcase_style from public.profiles where id = '${ALICE}'`)).rows[0].showcase_style === 'stacked');
+await errs('unknown showcase style rejected', `update public.profiles set showcase_style = 'spiral' where id = '${ALICE}'`, 'check');
 const other = await db.query(`update public.profiles set bio = 'hacked' where id = '${BOB}' returning id`);
 ok("user cannot edit someone else's profile", other.rows.length === 0);
 await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, qty_for_trade)

@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import type { CatalogSet, CatalogShard } from "@/lib/catalog";
 import { byFavoriteRank, useCollection } from "@/lib/collection";
 import { progressLabel, setProgress } from "@/lib/progress";
+import { supabase } from "@/lib/supabase";
 import { FavoritesTab, SHOWCASE_SIZE } from "./FavoritesTab";
 import { BandStat, PageBand } from "./PageBand";
-import { centerFirst, pickFeatured, ShardFan } from "./ShardFan";
+import { centerFirst, pickFeatured, ShardFan, ShardStacks } from "./ShardFan";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "favorites" | "sets" | "wishlist" | "duplicates";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates";
 
 const RARITY_ORDER: Record<string, number> = { U: 0, R: 1, C: 2 };
 
@@ -25,7 +26,7 @@ function shuffleRank(id: number, seed: number) {
 }
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
-  const { ready, user, profile } = useAuth();
+  const { ready, user, profile, refreshProfile } = useAuth();
   const { loaded, get, holdings, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
 
@@ -55,14 +56,15 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const showcase = useMemo(() => {
     const usable = allShards.filter((s) => s.image_url && s.image_status !== "broken");
-    // The user's first favorites: #1 in the middle, then alternating sides.
+    // In priority order; each layout decides where #1, #2… go.
+    // The user's first favorites come first.
     const favorites = usable
       .filter((s) => get(s.shard_id).is_favorite)
       .sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
     if (favorites.length) {
-      return { shards: centerFirst(favorites.slice(0, SHOWCASE_SIZE)), favorites: true };
+      return { shards: favorites.slice(0, SHOWCASE_SIZE), favorites: true };
     }
-    // Otherwise a random pick from what they own, rarest in the middle.
+    // Otherwise a random pick from what they own, rarest first.
     const picked = usable
       .filter((s) => get(s.shard_id).qty_owned > 0)
       .sort(
@@ -71,8 +73,22 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           shuffleRank(a.shard_id, seed) - shuffleRank(b.shard_id, seed),
       )
       .slice(0, SHOWCASE_SIZE);
-    return { shards: centerFirst(picked), favorites: false };
+    return { shards: picked, favorites: false };
   }, [allShards, get, seed]);
+
+  // Shown straight away when changed; saved to the profile in the background.
+  const [styleChoice, setStyleChoice] = useState<ShowcaseStyle | null>(null);
+  const showcaseStyle = styleChoice ?? profile?.showcase_style ?? "fan";
+  async function chooseStyle(next: ShowcaseStyle) {
+    if (!user || next === showcaseStyle) return;
+    setStyleChoice(next);
+    const { error: err } = await supabase
+      .from("profiles")
+      .update({ showcase_style: next })
+      .eq("id", user.id);
+    if (err) setStyleChoice(null);
+    else await refreshProfile();
+  }
 
   if (!ready || (user && !loaded)) {
     return (
@@ -187,14 +203,45 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
         {showcase.shards.length > 0 && (
           <div className="hidden sm:block">
-            <ShardFan
-              shards={showcase.shards}
-              className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
-              cardClass="w-32 md:w-40 xl:w-44"
-            />
-            <p className="mt-2 text-center text-xs font-medium uppercase tracking-[0.14em] text-white/45">
-              {showcase.favorites ? "Your favorites" : "From your collection · tap ♥ to pick favorites"}
-            </p>
+            {showcaseStyle === "stacked" ? (
+              <ShardStacks
+                shards={showcase.shards}
+                className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
+                cardClass="w-32 md:w-36 xl:w-40"
+              />
+            ) : (
+              <ShardFan
+                shards={centerFirst(showcase.shards)}
+                className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
+                cardClass="w-32 md:w-40 xl:w-44"
+              />
+            )}
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">
+                {showcase.favorites ? "Your favorites" : "From your collection · tap ♥ to pick favorites"}
+              </p>
+              {profile && (
+                <div
+                  role="group"
+                  aria-label="Showcase layout"
+                  className="inline-flex rounded-full border border-white/15 p-0.5 text-xs font-medium"
+                >
+                  {(["fan", "stacked"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={showcaseStyle === v}
+                      onClick={() => chooseStyle(v)}
+                      className={`rounded-full px-3 py-1 ${
+                        showcaseStyle === v ? "bg-white text-ink" : "text-white/70 hover:text-white"
+                      }`}
+                    >
+                      {v === "fan" ? "Fan" : "Stacked"}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
       </PageBand>
@@ -205,11 +252,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
             </TabButton>
-            <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
-              Favorites
-            </TabButton>
             <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
               Sets
+            </TabButton>
+            <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
+              Favorites
             </TabButton>
             <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
               Wishlist

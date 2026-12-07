@@ -110,8 +110,10 @@ design and show a single count.
 **Favorites and wishlist:** a favorite (heart) is a shard you love, owned
 or not; a wishlist entry (list icon) is one you want. Users arrange their
 favorites (`favorite_rank`); they sort first in My Collection in that order,
-and the fan at the top of it shows the first six: #1 in the middle, then
-alternating sides outward. With
+and the showcase at the top of it shows the first six. Each user picks its
+layout (`profiles.showcase_style`): `fan` (default; #1 just right of
+centre, then alternating sides outward) or `stacked` (two rows of three;
+#1–3 in front, #4–6 behind, each row with its first in the middle). With
 no favorites it shows six owned shards, Ultra-Rares first, then Rares, then
 Commons, picked at random on each visit.
 

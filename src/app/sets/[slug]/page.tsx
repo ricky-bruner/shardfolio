@@ -6,12 +6,14 @@ import { BandStat, PageBand } from "@/components/PageBand";
 import { SetProgressBadge } from "@/components/SetProgressBadge";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
 import { ShardArt } from "@/components/ShardTile";
+import { TierHeading } from "@/components/TierHeading";
 import {
   getCatalog,
   groupIntoSets,
   type CatalogSet,
   type CatalogShard,
 } from "@/lib/catalog";
+import { rarityTiers } from "@/lib/progress";
 
 // Static export: every set page is generated at build time, nothing else.
 export const dynamicParams = false;
@@ -68,7 +70,11 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
           </p>
           <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
             <BandStat value={set.designCount} label="Designs" />
-            <BandStat value={set.shards.length} label={set.multiFinish ? "Finishes" : "Shards"} />
+            {set.multiFinish ? (
+              <BandStat value={rarityTiers(set.shards).length} label="Rarity sets" />
+            ) : (
+              <BandStat value={set.shards.length} label="Shards" />
+            )}
             <BandStat value={ultra} label="Ultra-Rare" />
           </dl>
           <div className="mt-7 max-w-xs">
@@ -104,7 +110,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-        {set.multiFinish ? <DesignRows set={set} /> : <ShardGrid shards={set.shards} />}
+        {set.multiFinish ? <RarityRows set={set} /> : <ShardGrid shards={set.shards} />}
       </div>
     </main>
   );
@@ -121,28 +127,19 @@ function ShardGrid({ shards }: { shards: CatalogShard[] }) {
   );
 }
 
-/** Limited Drops: each design shown with all its finishes side by side. */
-function DesignRows({ set }: { set: CatalogSet }) {
-  const designs = new Map<number, CatalogShard[]>();
-  for (const s of set.shards) {
-    designs.set(s.design_no, [...(designs.get(s.design_no) ?? []), s]);
-  }
+/**
+ * Limited Drops: one row per rarity. Collectors chase a full run of designs
+ * in one rarity, so each row is its own set (all six Commons, all six Rares…).
+ */
+function RarityRows({ set }: { set: CatalogSet }) {
   return (
-    <div className="mt-10 grid gap-x-12 gap-y-14 md:grid-cols-2">
-      {[...designs].map(([no, finishes], i) => (
-        <section key={no}>
-          <h2 className="mb-5 flex min-w-0 items-baseline gap-3 border-b border-line pb-2">
-            <span className="font-mono text-xs text-muted">#{no}</span>
-            <span className="font-display truncate text-xl font-bold tracking-tight">
-              {finishes[0].display_name}
-            </span>
-            <span className="shrink-0 text-sm text-muted">
-              {finishes.length} finish{finishes.length === 1 ? "" : "es"}
-            </span>
-          </h2>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
-            {finishes.map((s) => (
-              <ShardCard key={s.shard_id} shard={s} priority={i === 0} />
+    <div className="mt-10 space-y-14">
+      {rarityTiers(set.shards).map((t, i) => (
+        <section key={t.code}>
+          <TierHeading code={t.code} label={t.label} finish={t.finish} shards={t.shards} />
+          <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
+            {t.shards.map((s, j) => (
+              <ShardCard key={s.shard_id} shard={s} priority={i === 0 && j < 6} />
             ))}
           </div>
         </section>

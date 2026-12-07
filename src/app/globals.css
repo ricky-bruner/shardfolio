@@ -132,7 +132,7 @@ body {
 
 @keyframes holo-spin {
   to {
-    --holo-angle: 360deg;
+    --holo-angle: 180deg;
   }
 }
 
@@ -162,15 +162,17 @@ body {
     0 0 28px -4px rgb(214 168 60 / 0.7);
 }
 
+/* Like tilting a holo card under a light: the sheen sweeps across once,
+   sweeps back, then rests off the card. The holo edge turns with it. */
 .group:hover .shard-frame[data-rarity="R"],
 .group:hover .shard-frame[data-rarity="U"] {
-  animation: holo-spin 3s linear infinite;
+  animation: holo-spin 1.4s ease-in-out 2 alternate;
 }
 
 .group:hover .shard-frame[data-rarity="R"]::after,
 .group:hover .shard-frame[data-rarity="U"]::after {
   opacity: 1;
-  animation: sheen 1.6s ease-out infinite;
+  animation: sheen 1.4s ease-in-out 2 alternate;
 }
 
 /* Small rarity tag in the plate's top-left corner. */

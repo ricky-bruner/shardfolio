@@ -249,7 +249,7 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
                 </div>
                 <span className="mb-0.5 text-xs text-muted">{set.dropType}</span>
                 <span className={`mb-0.5 ml-auto text-sm font-semibold ${p.complete ? "text-emerald-700" : ""}`}>
-                  {p.complete ? "Complete ✓" : progressLabel(set, p)}
+                  {p.complete && !p.best ? "Complete ✓" : progressLabel(p)}
                 </span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
@@ -258,24 +258,52 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-4 flex gap-2 overflow-x-auto pt-1 pb-2">
-                {set.shards.map((s) => {
-                  const have = get(s.shard_id).qty_owned > 0;
-                  return (
-                    <div
-                      key={s.shard_id}
-                      className={`w-14 shrink-0 ${have ? "" : "opacity-35 grayscale"}`}
-                      title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}`}
-                    >
-                      <ShardArt shard={s} width={120} />
+              {p.tiers.length > 0 ? (
+                <div className="mt-4 space-y-3">
+                  {p.tiers.map((t) => (
+                    <div key={t.code}>
+                      <p className="flex items-center gap-2 text-xs font-medium text-muted">
+                        <span className="rarity-tag !static !shadow-none" data-rarity={t.code}>
+                          {t.label}
+                        </span>
+                        <span className={`tabular-nums ${t.complete ? "font-semibold text-emerald-700" : ""}`}>
+                          {t.complete ? "Complete ✓" : `${t.owned}/${t.total}`}
+                        </span>
+                      </p>
+                      <Thumbs shards={t.shards} />
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <Thumbs shards={set.shards} />
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/** A strip of mini plates; ones you don't own are greyed out. */
+function Thumbs({ shards }: { shards: CatalogShard[] }) {
+  const { get } = useCollection();
+  return (
+    <div className="flex gap-2 overflow-x-auto pt-1 pb-2">
+      {shards.map((s) => {
+        const have = get(s.shard_id).qty_owned > 0;
+        return (
+          <div
+            key={s.shard_id}
+            className={`w-14 shrink-0 ${have ? "" : "opacity-35 grayscale"}`}
+            title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}`}
+          >
+            <ShardArt shard={s} width={120} />
+          </div>
+        );
+      })}
     </div>
   );
 }

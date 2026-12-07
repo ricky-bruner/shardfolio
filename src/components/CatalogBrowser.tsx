@@ -8,9 +8,10 @@ import {
   type RarityCode,
 } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
-import { matchesOwnership, type OwnershipFilter } from "@/lib/progress";
+import { matchesOwnership, rarityTiers, type OwnershipFilter } from "@/lib/progress";
 import { SetProgressBadge } from "./SetProgressBadge";
 import { ShardTile } from "./ShardTile";
+import { TierHeading } from "./TierHeading";
 
 type Props = { sets: CatalogSet[] };
 
@@ -246,7 +247,7 @@ function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shar
         </div>
         <span className="mb-1 text-sm text-muted">
           {set.multiFinish
-            ? `${set.designCount} designs · ${set.shards.length} finishes`
+            ? `${set.designCount} designs · ${rarityTiers(set.shards).length} rarity sets`
             : `${set.shards.length} shards`}
           {shards.length < set.shards.length && ` · ${shards.length} shown`}
         </span>
@@ -260,12 +261,32 @@ function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shar
           </Link>
         </div>
       </header>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {shards.map((shard) => (
-          <ShardTile key={shard.shard_id} shard={shard} />
-        ))}
-      </div>
+      {set.multiFinish ? (
+        <div className="space-y-8">
+          {rarityTiers(shards).map((t) => {
+            const full = set.shards.filter((s) => s.rarity_code === t.code);
+            return (
+              <div key={t.code}>
+                <TierHeading code={t.code} label={t.label} finish={t.finish} shards={full} size="sm" />
+                <TileGrid shards={t.shards} />
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <TileGrid shards={shards} />
+      )}
     </article>
+  );
+}
+
+function TileGrid({ shards }: { shards: CatalogSet["shards"] }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      {shards.map((shard) => (
+        <ShardTile key={shard.shard_id} shard={shard} />
+      ))}
+    </div>
   );
 }
 

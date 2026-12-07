@@ -98,9 +98,12 @@ collections.
   Liberty Day has C and R only.
 - Event Exclusive: 5 Commons.
 
-**Set progress** shows both "designs collected" (designs where you own at
-least one finish) and "finishes collected" (shards owned) for Limited Drops;
-other types show a single count, since the two are always equal there.
+**Set progress:** a Limited Drop is really one set per rarity: collectors
+aim for every design in one rarity (all six Rares, say), not every card. So
+Limited Drops are shown and tracked as rarity rows, each with its own count;
+the set counts as complete once any one rarity is complete, and its progress
+bar follows the rarity closest to done. Other set types have one rarity per
+design and show a single count.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

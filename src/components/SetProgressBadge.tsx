@@ -29,7 +29,7 @@ export function SetProgressBadge({
             p.complete ? (dark ? "text-emerald-300" : "text-emerald-700") : dark ? "text-white" : "text-ink"
           }`}
         >
-          {p.complete ? "Complete ✓" : progressLabel(set, p)}
+          {p.complete && !p.best ? "Complete ✓" : progressLabel(p)}
         </span>
         {!p.complete && <span className={dark ? "text-white/50" : "text-muted"}>owned</span>}
       </div>

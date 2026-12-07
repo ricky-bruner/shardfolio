@@ -16,7 +16,7 @@ Event Exclusives) has been compiled; the database schema is next.
 | Part | Choice |
 |---|---|
 | Site | [Next.js](https://nextjs.org) (App Router, TypeScript, Tailwind), built as a static export |
-| Hosting | GitHub Pages, deployed by GitHub Actions on every push to `main` |
+| Hosting | GitHub Pages at [shardfolio.com](https://shardfolio.com), deployed by GitHub Actions on every push to `main` |
 | Accounts + database | [Supabase](https://supabase.com) (Postgres, sign-in, row-level security) |
 | Images | Linked from Displate's CDN in v1 (not re-hosted) |
 

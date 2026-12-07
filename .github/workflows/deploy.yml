@@ -20,23 +20,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm run build
         env:
-          # Site is served from https://<user>.github.io/<repo>/ until a custom
-          # domain is set up; then remove this line.
-          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+          # Served from the root of https://shardfolio.com, so no base path.
+          # (If the site ever moves back to https://<user>.github.io/<repo>/,
+          # set NEXT_PUBLIC_BASE_PATH: /<repo> here.)
           # Set these under Settings -> Secrets and variables -> Actions ->
           # Variables. Both are public by design (row-level security protects
           # the data); never put the secret / service_role key here.
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: out
 
@@ -48,4 +48,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

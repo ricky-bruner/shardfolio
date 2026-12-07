@@ -19,7 +19,8 @@ each section.
 
 ## Hosting
 
-GitHub Pages + Supabase. Nothing in v1 needs a server: Supabase handles
+GitHub Pages + Supabase, at the custom domain shardfolio.com (DNS at
+Squarespace). Nothing in v1 needs a server: Supabase handles
 sign-in and data from the browser, protected by row-level security. Next.js
 is used in static-export mode so a move to Vercel later is a config change,
 not a rewrite.

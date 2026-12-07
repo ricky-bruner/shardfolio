@@ -1,4 +1,5 @@
 import { displateImage, RARITY_LABEL, type CatalogShard } from "@/lib/catalog";
+import { OwnControls } from "./OwnControls";
 
 export function RarityBadge({ code }: { code: CatalogShard["rarity_code"] }) {
   const styles = {
@@ -62,6 +63,7 @@ export function ShardTile({ shard }: { shard: CatalogShard }) {
           <RarityBadge code={shard.rarity_code} />
           <span className="font-mono text-[10.5px] text-muted">{shard.item_code}</span>
         </div>
+        <OwnControls shardId={shard.shard_id} name={shard.display_name} />
       </figcaption>
     </figure>
   );

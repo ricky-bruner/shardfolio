@@ -7,6 +7,9 @@ import {
   type CatalogSet,
   type RarityCode,
 } from "@/lib/catalog";
+import { useCollection } from "@/lib/collection";
+import { matchesOwnership, type OwnershipFilter } from "@/lib/progress";
+import { SetProgressBadge } from "./SetProgressBadge";
 import { ShardTile } from "./ShardTile";
 
 type Props = { sets: CatalogSet[] };
@@ -18,6 +21,10 @@ export function CatalogBrowser({ sets }: Props) {
   const [dropType, setDropType] = useState<string>(ALL);
   const [creator, setCreator] = useState<string>(ALL);
   const [rarities, setRarities] = useState<Set<RarityCode>>(new Set());
+  const [ownership, setOwnership] = useState<OwnershipFilter>("all");
+  const { signedIn, get } = useCollection();
+  // Ignore the ownership filter while signed out.
+  const own: OwnershipFilter = signedIn ? ownership : "all";
 
   const dropTypes = useMemo(() => {
     const seen = new Map<string, string>();
@@ -40,20 +47,25 @@ export function CatalogBrowser({ sets }: Props) {
         const shards = s.shards.filter(
           (sh) =>
             (rarities.size === 0 || rarities.has(sh.rarity_code)) &&
+            matchesOwnership(sh, own, get) &&
             (!q ||
               setText.includes(q) ||
               sh.display_name.toLowerCase().includes(q) ||
               sh.design_name.toLowerCase().includes(q) ||
               sh.item_code.toLowerCase().includes(q)),
         );
-        return { ...s, shards };
+        return { set: s, shards };
       })
-      .filter((s) => s.shards.length > 0);
-  }, [sets, query, dropType, creator, rarities]);
+      .filter((v) => v.shards.length > 0);
+  }, [sets, query, dropType, creator, rarities, own, get]);
 
-  const shardCount = visible.reduce((n, s) => n + s.shards.length, 0);
+  const shardCount = visible.reduce((n, v) => n + v.shards.length, 0);
   const filtered =
-    query !== "" || dropType !== ALL || creator !== ALL || rarities.size > 0;
+    query !== "" ||
+    dropType !== ALL ||
+    creator !== ALL ||
+    rarities.size > 0 ||
+    own !== "all";
 
   const toggleRarity = (code: RarityCode) =>
     setRarities((prev) => {
@@ -68,11 +80,12 @@ export function CatalogBrowser({ sets }: Props) {
     setDropType(ALL);
     setCreator(ALL);
     setRarities(new Set());
+    setOwnership("all");
   };
 
   // Group visible sets under their drop type headings.
   const sections = dropTypes
-    .map((dt) => ({ ...dt, sets: visible.filter((s) => s.dropTypeCode === dt.code) }))
+    .map((dt) => ({ ...dt, sets: visible.filter((v) => v.set.dropTypeCode === dt.code) }))
     .filter((sec) => sec.sets.length > 0);
 
   return (
@@ -135,6 +148,23 @@ export function CatalogBrowser({ sets }: Props) {
             </select>
           </label>
 
+          {signedIn && (
+            <label>
+              <span className="sr-only">Show</span>
+              <select
+                value={ownership}
+                onChange={(e) => setOwnership(e.target.value as OwnershipFilter)}
+                className="h-9 rounded-full border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
+              >
+                <option value="all">All shards</option>
+                <option value="owned">Owned</option>
+                <option value="missing">Missing</option>
+                <option value="wishlist">Wishlist</option>
+                <option value="trade">Duplicates</option>
+              </select>
+            </label>
+          )}
+
           <div className="ml-auto flex items-center gap-3 text-sm text-muted">
             <span>
               {shardCount} shard{shardCount === 1 ? "" : "s"} · {visible.length} set
@@ -168,8 +198,8 @@ export function CatalogBrowser({ sets }: Props) {
               {sec.name}s
             </h2>
             <div className="mt-4 space-y-12">
-              {sec.sets.map((set) => (
-                <SetSection key={set.slug} set={set} />
+              {sec.sets.map((v) => (
+                <SetSection key={v.set.slug} set={v.set} shards={v.shards} />
               ))}
             </div>
           </section>
@@ -179,7 +209,7 @@ export function CatalogBrowser({ sets }: Props) {
   );
 }
 
-function SetSection({ set }: { set: CatalogSet }) {
+function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shards"] }) {
   return (
     <article>
       <header className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -192,18 +222,22 @@ function SetSection({ set }: { set: CatalogSet }) {
         </h3>
         <span className="text-sm text-muted">
           {set.multiFinish
-            ? `${set.designCount} designs · ${set.shards.length} finishes shown`
-            : `${set.shards.length} shard${set.shards.length === 1 ? "" : "s"}`}
+            ? `${set.designCount} designs · ${set.shards.length} finishes`
+            : `${set.shards.length} shards`}
+          {shards.length < set.shards.length && ` · ${shards.length} shown`}
         </span>
-        <Link
-          href={`/sets/${set.slug}/`}
-          className="ml-auto text-sm font-medium text-accent hover:underline"
-        >
-          View set →
-        </Link>
+        <div className="ml-auto flex items-center gap-5">
+          <SetProgressBadge set={set} />
+          <Link
+            href={`/sets/${set.slug}/`}
+            className="text-sm font-medium text-accent hover:underline"
+          >
+            View set →
+          </Link>
+        </div>
       </header>
       <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-        {set.shards.map((shard) => (
+        {shards.map((shard) => (
           <ShardTile key={shard.shard_id} shard={shard} />
         ))}
       </div>

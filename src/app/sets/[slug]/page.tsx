@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { OwnControls } from "@/components/OwnControls";
+import { SetProgressBadge } from "@/components/SetProgressBadge";
 import { RarityBadge, ShardArt } from "@/components/ShardTile";
 import {
   getCatalog,
@@ -64,6 +66,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
           <Stat label={set.multiFinish ? "Finishes" : "Shards"} value={set.shards.length} />
           <Stat label="Ultra-Rare" value={set.shards.filter((s) => s.rarity_code === "U").length} />
         </dl>
+        <SetProgressBadge set={set} large />
         {set.collections.length > 0 && (
           <div className="ml-auto text-sm">
             <p className="text-muted">Full-size plates on Displate</p>
@@ -142,6 +145,7 @@ function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolea
           <span className="font-mono text-[11px] text-muted">{shard.item_code}</span>
         </div>
         {shard.finish && <p className="text-xs text-muted">{shard.finish}</p>}
+        <OwnControls shardId={shard.shard_id} name={shard.display_name} size="md" />
         {shard.displate_art_url && (
           <a
             href={shard.displate_art_url}

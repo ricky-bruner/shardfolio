@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UserMenu } from "./UserMenu";
 
 export function SiteHeader() {
   return (
@@ -15,13 +16,16 @@ export function SiteHeader() {
           >
             Catalog
           </Link>
-          <span
-            className="cursor-default rounded-full px-3 py-1.5 text-muted"
-            title="Coming soon"
+          <Link
+            href="/collection/"
+            className="rounded-full px-3 py-1.5 font-medium text-ink hover:bg-surface"
           >
             My Collection
-          </span>
+          </Link>
         </nav>
+        <div className="ml-auto">
+          <UserMenu />
+        </div>
       </div>
     </header>
   );

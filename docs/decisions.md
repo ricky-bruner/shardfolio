@@ -64,8 +64,8 @@ private working data and is never imported or committed.
 
 ## Data model
 
-Implemented in
-[`supabase/migrations/20261206000000_initial_schema.sql`](../supabase/migrations/20261206000000_initial_schema.sql)
+Implemented in the migrations in
+[`supabase/migrations/`](../supabase/migrations/) (run in order)
 and tested by `npm run test:db` (runs the migrations on PGlite, a real
 Postgres in WASM, and checks constraints and row-level security).
 
@@ -89,8 +89,9 @@ collections.
 | `designs` | An artwork in a set: design number, name exactly as Displate writes it (typos included), optional `display_name`, optional artist credit, Displate art URL, collection. |
 | `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status. Unique per (design, rarity). |
 | `shard_images` | Images for a shard: source (`displate_cdn`, `hosted`, `user_photo`), URL or storage path, credit, uploader, primary flag, status (`active` / `broken` / `removed`). |
-| `profiles` | One per account: username, display name, avatar, bio, public/private, role (`user` / `admin`). |
-| `user_shards` | Per user per shard: quantity owned, quantity for trade, wishlist, hidden, notes, acquired date. |
+| `profiles` | One per account: username, display name, avatar, bio, public/private (private by default), role (`user` / `admin`). |
+| `user_shards` | Per user per shard: quantity owned, quantity for trade, wishlist, hidden, acquired date. |
+| `user_shard_notes` | A user's private note on a shard they've recorded. Its own table so notes stay private even when the collection is public. |
 
 **Set structures differ by drop type:**
 
@@ -108,10 +109,15 @@ design and show a single count.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others
-only if the owner's profile is public. Users can only update their own
+only if the owner's profile is public. Profiles start private; users opt in
+on the account page. Notes are readable only by their owner. Users can only update their own
 profile's username, display name, avatar, bio and visibility, never `role`,
 so nobody can make themselves an admin. A profile row is created
 automatically on sign-up; the user picks a username afterwards.
+`delete_my_account()` lets a signed-in user delete their own account (it
+only ever deletes the caller), which removes the profile, collection and
+notes with it. The static site has no server, so this is a database
+function rather than an admin API call.
 
 **Other rules in the schema:**
 

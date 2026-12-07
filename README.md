@@ -28,8 +28,8 @@ Development uses a free hosted Supabase project (`shardfolio-dev`).
 
 **One-time setup**
 
-1. In the Supabase project's **SQL Editor**, run
-   `supabase/migrations/20261206000000_initial_schema.sql`.
+1. In the Supabase project's **SQL Editor**, run each file in
+   `supabase/migrations/` in order (oldest first).
 2. In **Authentication → URL Configuration**, set Site URL to
    `http://localhost:3000` and add `http://localhost:3000/**` to Redirect URLs.
 3. Copy `.env.example` to `.env.local` and fill in the Project URL and

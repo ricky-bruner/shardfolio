@@ -1,0 +1,618 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { siteUrl, useAuth, type Profile } from "@/lib/auth";
+import { useCollection } from "@/lib/collection";
+import { BIO_MAX, cleanUsername, DISPLAY_NAME_MAX, USERNAME_RE } from "@/lib/profile";
+import { supabase } from "@/lib/supabase";
+import { PageBand } from "../PageBand";
+import { Avatar } from "../UserMenu";
+
+/** The catalog fields the collection export needs. */
+export type ExportShard = {
+  shard_id: number;
+  item_code: string;
+  name: string;
+  rarity: string;
+  set: string;
+  creator: string;
+  drop_type: string;
+};
+
+export function AccountView({ shards }: { shards: ExportShard[] }) {
+  const { ready, user, profile } = useAuth();
+
+  if (!ready) {
+    return (
+      <PageBand className="py-16">
+        <p className="text-white/60">Loading your account…</p>
+      </PageBand>
+    );
+  }
+
+  if (!user) {
+    return (
+      <>
+        <AccountBand title="Account settings" />
+        <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+          <Card title="Signed out">
+            <p className="text-muted">
+              <Link href="/signin/" className="font-medium text-accent hover:underline">
+                Sign in
+              </Link>{" "}
+              to manage your profile, privacy and account.
+            </p>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  const name = profile?.username ?? user.email ?? "You";
+
+  return (
+    <>
+      <AccountBand
+        title="Account settings"
+        avatar={name}
+        subtitle={profile?.username ? `@${profile.username}` : user.email}
+      />
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
+        {/* Remount when the saved profile changes so the form starts from it. */}
+        {profile && <ProfileCard key={profile.username ?? ""} profile={profile} />}
+        {profile && <VisibilityCard profile={profile} />}
+        <EmailCard />
+        <ExportCard shards={shards} />
+        <SessionsCard />
+        <DeleteCard />
+      </div>
+    </>
+  );
+}
+
+function AccountBand({
+  title,
+  avatar,
+  subtitle,
+}: {
+  title: string;
+  avatar?: string;
+  subtitle?: string | null;
+}) {
+  return (
+    <PageBand className="py-10 md:py-12">
+      <div className="flex items-center gap-5">
+        {avatar && (
+          <span className="rounded-full p-1 ring-2 ring-white/20">
+            <Avatar name={avatar} size={64} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+            Your account
+          </p>
+          <h1 className="font-display mt-1 text-4xl font-extrabold tracking-tight sm:text-5xl">
+            {title}
+          </h1>
+          {subtitle && <p className="mt-1 truncate text-white/60">{subtitle}</p>}
+        </div>
+      </div>
+    </PageBand>
+  );
+}
+
+function Card({
+  title,
+  description,
+  danger = false,
+  children,
+}: {
+  title: string;
+  description?: React.ReactNode;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section
+      className={`rounded-3xl border bg-surface p-6 shadow-[0_18px_40px_-30px_rgb(23_21_28/0.45)] sm:p-8 ${
+        danger ? "border-red-200" : "border-line"
+      }`}
+    >
+      <h2
+        className={`font-display text-2xl font-bold tracking-tight ${danger ? "text-red-800" : ""}`}
+      >
+        {title}
+      </h2>
+      {description && <p className="mt-1 text-sm text-muted">{description}</p>}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
+
+const inputBox =
+  "rounded-xl border border-line bg-paper/40 px-4 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft";
+const primaryButton =
+  "h-10 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-ink/85 disabled:opacity-50";
+const outlineButton =
+  "h-10 rounded-full border border-ink/15 px-5 text-sm font-semibold hover:bg-ink hover:text-white disabled:opacity-50";
+
+function Status({ ok, error }: { ok?: string | null; error?: string | null }) {
+  if (error)
+    return (
+      <p role="alert" className="text-sm text-red-700">
+        {error}
+      </p>
+    );
+  if (ok)
+    return (
+      <p role="status" className="text-sm text-emerald-700">
+        {ok}
+      </p>
+    );
+  return null;
+}
+
+// --- Profile -------------------------------------------------------------------
+
+function ProfileCard({ profile }: { profile: Profile }) {
+  const { refreshProfile } = useAuth();
+  const [username, setUsername] = useState(profile.username ?? "");
+  const [displayName, setDisplayName] = useState(profile.display_name ?? "");
+  const [bio, setBio] = useState(profile.bio ?? "");
+  const [saving, setSaving] = useState(false);
+  const [ok, setOk] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const validUsername = USERNAME_RE.test(username);
+  const changed =
+    username !== (profile.username ?? "") ||
+    displayName.trim() !== (profile.display_name ?? "") ||
+    bio.trim() !== (profile.bio ?? "");
+
+  return (
+    <Card
+      title="Profile"
+      description="How other collectors will see you once public profiles arrive."
+    >
+      <form
+        className="space-y-5"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!validUsername || !changed) return;
+          setSaving(true);
+          setOk(null);
+          setError(null);
+          const { error: err } = await supabase
+            .from("profiles")
+            .update({
+              username,
+              display_name: displayName.trim() || null,
+              bio: bio.trim() || null,
+            })
+            .eq("id", profile.id);
+          setSaving(false);
+          if (err) {
+            setError(
+              err.code === "23505"
+                ? "That username is taken. Try another."
+                : "Couldn't save your profile. Please try again.",
+            );
+            return;
+          }
+          setOk("Saved.");
+          await refreshProfile();
+        }}
+      >
+        <label className="block">
+          <span className="text-sm font-medium">Username</span>
+          <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+            <span className="text-muted">@</span>
+            <input
+              value={username}
+              onChange={(e) => {
+                setUsername(cleanUsername(e.target.value));
+                setOk(null);
+              }}
+              maxLength={24}
+              autoComplete="username"
+              className="ml-0.5 h-full flex-1 bg-transparent outline-none"
+              placeholder="shard_hunter"
+            />
+          </div>
+          <span className={`mt-1 block text-xs ${validUsername ? "text-muted" : "text-red-700"}`}>
+            3–24 characters: lowercase letters, numbers and underscores.
+          </span>
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-medium">Display name</span>
+          <span className="text-sm text-muted"> (optional)</span>
+          <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+            <input
+              value={displayName}
+              onChange={(e) => {
+                setDisplayName(e.target.value);
+                setOk(null);
+              }}
+              maxLength={DISPLAY_NAME_MAX}
+              autoComplete="nickname"
+              className="h-full flex-1 bg-transparent outline-none"
+              placeholder="Alex"
+            />
+          </div>
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-medium">Bio</span>
+          <span className="text-sm text-muted"> (optional)</span>
+          <div className={`mt-1 py-2.5 ${inputBox}`}>
+            <textarea
+              value={bio}
+              onChange={(e) => {
+                setBio(e.target.value);
+                setOk(null);
+              }}
+              maxLength={BIO_MAX}
+              rows={3}
+              className="block w-full resize-y bg-transparent outline-none"
+              placeholder="Chasing every Ultra-Rare…"
+            />
+          </div>
+          <span className="mt-1 block text-right text-xs text-muted tabular-nums">
+            {bio.length}/{BIO_MAX}
+          </span>
+        </label>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" disabled={!validUsername || !changed || saving} className={primaryButton}>
+            {saving ? "Saving…" : "Save profile"}
+          </button>
+          <Status ok={ok} error={error} />
+        </div>
+      </form>
+    </Card>
+  );
+}
+
+// --- Visibility ------------------------------------------------------------------
+
+function VisibilityCard({ profile }: { profile: Profile }) {
+  const { refreshProfile } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function choose(isPublic: boolean) {
+    if (isPublic === profile.is_public || saving) return;
+    setSaving(true);
+    setError(null);
+    const { error: err } = await supabase
+      .from("profiles")
+      .update({ is_public: isPublic })
+      .eq("id", profile.id);
+    if (err) setError("Couldn't change your visibility. Please try again.");
+    else await refreshProfile();
+    setSaving(false);
+  }
+
+  const options = [
+    {
+      value: false,
+      label: "Private",
+      text: "Only you can see your profile and collection.",
+    },
+    {
+      value: true,
+      label: "Public",
+      text: "Anyone can see your profile, the shards you own, your duplicates and your wishlist.",
+    },
+  ];
+
+  return (
+    <Card
+      title="Collection visibility"
+      description="Public profile pages are still to come. This decides whether your collection can appear on them."
+    >
+      <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
+        <legend className="sr-only">Who can see your collection</legend>
+        {options.map((o) => {
+          const active = profile.is_public === o.value;
+          return (
+            <label
+              key={o.label}
+              className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${
+                active ? "border-accent bg-accent-soft/40 ring-1 ring-accent" : "border-line hover:border-ink/30"
+              }`}
+            >
+              <input
+                type="radio"
+                name="visibility"
+                checked={active}
+                onChange={() => choose(o.value)}
+                className="mt-1 accent-[#5b3cf5]"
+              />
+              <span>
+                <span className="block font-semibold">{o.label}</span>
+                <span className="mt-0.5 block text-sm text-muted">{o.text}</span>
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <div className="mt-3">
+        <Status error={error} />
+      </div>
+    </Card>
+  );
+}
+
+// --- Email -----------------------------------------------------------------------
+
+function EmailCard() {
+  const { user } = useAuth();
+  const [email, setEmail] = useState("");
+  const [sending, setSending] = useState(false);
+  const [ok, setOk] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!user) return null;
+
+  const next = email.trim().toLowerCase();
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next) && next !== user.email;
+
+  return (
+    <Card title="Sign-in email" description="Shardfolio signs you in with links sent to this address.">
+      <p className="text-sm">
+        Current address: <span className="font-semibold">{user.email}</span>
+      </p>
+      {user.new_email && (
+        <p className="mt-2 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          Waiting for you to confirm the change to <strong>{user.new_email}</strong>. Open the
+          links in the emails we sent.
+        </p>
+      )}
+      <form
+        className="mt-5 flex flex-wrap items-end gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!valid) return;
+          setSending(true);
+          setOk(null);
+          setError(null);
+          const { error: err } = await supabase.auth.updateUser(
+            { email: next },
+            { emailRedirectTo: siteUrl("/account/") },
+          );
+          setSending(false);
+          if (err) {
+            setError(
+              /rate limit|too many/i.test(err.message)
+                ? "Too many emails were sent recently. Please try again later."
+                : /already/i.test(err.message)
+                  ? "That address is already used by another account."
+                  : "Couldn't start the change. Please try again.",
+            );
+            return;
+          }
+          setEmail("");
+          setOk(
+            "Check your inbox. You may get a confirmation link at both your current and new address; the change happens once confirmed.",
+          );
+        }}
+      >
+        <label className="block min-w-60 flex-1">
+          <span className="text-sm font-medium">New email address</span>
+          <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              className="h-full flex-1 bg-transparent outline-none"
+              placeholder="you@example.com"
+            />
+          </div>
+        </label>
+        <button type="submit" disabled={!valid || sending} className={`${primaryButton} h-11`}>
+          {sending ? "Sending…" : "Change email"}
+        </button>
+      </form>
+      <div className="mt-3">
+        <Status ok={ok} error={error} />
+      </div>
+    </Card>
+  );
+}
+
+// --- Export --------------------------------------------------------------------
+
+function ExportCard({ shards }: { shards: ExportShard[] }) {
+  const { loaded, holdings } = useCollection();
+  const rows = shards
+    .filter((s) => holdings.has(s.shard_id))
+    .map((s) => {
+      const h = holdings.get(s.shard_id)!;
+      return {
+        item_code: s.item_code,
+        name: s.name,
+        rarity: s.rarity,
+        set: s.set,
+        creator: s.creator,
+        drop_type: s.drop_type,
+        owned: h.qty_owned,
+        for_trade: h.qty_for_trade,
+        wishlist: h.on_wishlist,
+      };
+    });
+
+  function download(kind: "csv" | "json") {
+    const date = new Date().toISOString().slice(0, 10);
+    const body =
+      kind === "json"
+        ? JSON.stringify({ exported: date, shards: rows }, null, 2)
+        : toCsv(rows);
+    const blob = new Blob([body], {
+      type: kind === "json" ? "application/json" : "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `shardfolio-collection-${date}.${kind}`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <Card
+      title="Export your collection"
+      description="Download everything you've marked as owned or wishlisted. Opens in Excel, Google Sheets or Numbers."
+    >
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          disabled={!loaded || rows.length === 0}
+          onClick={() => download("csv")}
+          className={primaryButton}
+        >
+          Download CSV
+        </button>
+        <button
+          type="button"
+          disabled={!loaded || rows.length === 0}
+          onClick={() => download("json")}
+          className={outlineButton}
+        >
+          Download JSON
+        </button>
+        <span className="text-sm text-muted">
+          {!loaded ? "Loading…" : rows.length === 0 ? "Nothing to export yet." : `${rows.length} shards`}
+        </span>
+      </div>
+    </Card>
+  );
+}
+
+function toCsv(rows: Record<string, string | number | boolean>[]) {
+  if (!rows.length) return "";
+  const cell = (v: string | number | boolean) => {
+    const s = String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const headers = Object.keys(rows[0]);
+  // The byte-order mark makes Excel read the file as UTF-8.
+  return (
+    "﻿" +
+    [headers.join(","), ...rows.map((r) => headers.map((h) => cell(r[h])).join(","))].join("\r\n")
+  );
+}
+
+// --- Sessions ------------------------------------------------------------------
+
+function SessionsCard() {
+  const router = useRouter();
+  const { signOut } = useAuth();
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Card
+      title="Sign out everywhere"
+      description="Signs you out on every device and browser, including this one. Handy if you signed in on a shared computer."
+    >
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await signOut("global");
+          router.push("/");
+        }}
+        className={outlineButton}
+      >
+        {busy ? "Signing out…" : "Sign out on all devices"}
+      </button>
+    </Card>
+  );
+}
+
+// --- Delete --------------------------------------------------------------------
+
+function DeleteCard() {
+  const router = useRouter();
+  const { profile, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const confirmWord = profile?.username ?? "delete";
+
+  return (
+    <Card
+      title="Delete account"
+      danger
+      description="Permanently removes your account, profile and collection. This can't be undone."
+    >
+      {!open ? (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="h-10 rounded-full border border-red-300 px-5 text-sm font-semibold text-red-800 hover:bg-red-700 hover:text-white"
+        >
+          Delete my account…
+        </button>
+      ) : (
+        <form
+          className="space-y-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (typed !== confirmWord) return;
+            setBusy(true);
+            setError(null);
+            const { error: err } = await supabase.rpc("delete_my_account");
+            if (err) {
+              setBusy(false);
+              setError("Couldn't delete your account. Please try again.");
+              return;
+            }
+            await signOut("local");
+            router.push("/");
+          }}
+        >
+          <p className="text-sm">
+            Consider downloading your collection first. Type{" "}
+            <strong className="font-mono">{confirmWord}</strong> to confirm.
+          </p>
+          <div className={`flex h-11 max-w-sm items-center ${inputBox}`}>
+            <input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              autoFocus
+              autoComplete="off"
+              aria-label={`Type ${confirmWord} to confirm`}
+              className="h-full flex-1 bg-transparent outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={typed !== confirmWord || busy}
+              className="h-10 rounded-full bg-red-700 px-5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+            >
+              {busy ? "Deleting…" : "Delete forever"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setTyped("");
+              }}
+              className="text-sm font-medium text-muted hover:text-ink"
+            >
+              Cancel
+            </button>
+          </div>
+          <Status error={error} />
+        </form>
+      )}
+    </Card>
+  );
+}

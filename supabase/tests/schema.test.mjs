@@ -51,8 +51,8 @@ const BOB   = '00000000-0000-0000-0000-0000000000b0';
 await db.exec(`
   insert into auth.users (id) values ('${ADMIN}'), ('${ALICE}'), ('${BOB}');
   update public.profiles set role = 'admin', username = 'admin' where id = '${ADMIN}';
-  update public.profiles set username = 'alice' where id = '${ALICE}';
-  update public.profiles set username = 'bob', is_public = false where id = '${BOB}';
+  update public.profiles set username = 'alice', is_public = true where id = '${ALICE}';
+  update public.profiles set username = 'bob' where id = '${BOB}';
 
   insert into public.creators (name, code) values ('Cyberpunk 2077', 'CP');
   insert into public.creators (name, code, kind) values ('Some Artist', 'ART', 'artist');
@@ -74,6 +74,8 @@ await db.exec(`
 console.log('\nprofiles + seed');
 ok('profiles created by sign-up trigger',
   (await db.query(`select count(*)::int n from public.profiles`)).rows[0].n === 3);
+ok('new profiles start private',
+  (await db.query(`select is_public from public.profiles where id = '${BOB}'`)).rows[0].is_public === false);
 ok('lookup seeds present',
   (await db.query(`select (select count(*) from public.drop_types)::int d, (select count(*) from public.rarities)::int r`)).rows[0].d === 3);
 
@@ -114,7 +116,7 @@ console.log('\nanonymous visitor');
 await as('anon');
 ok('anon can read catalog', (await db.query(`select count(*)::int n from public.shard_catalog`)).rows[0].n === 2);
 await errs('anon cannot add catalog rows', `insert into public.creators (name, code) values ('X', 'X')`, 'permission|policy');
-ok('anon sees only public profiles', (await db.query(`select username from public.profiles order by 1`)).rows.map(r => r.username).join() === 'admin,alice');
+ok('anon sees only public profiles', (await db.query(`select username from public.profiles order by 1`)).rows.map(r => r.username).join() === 'alice');
 
 console.log('\nsigned-in user (alice)');
 await as('authenticated', ALICE);
@@ -131,6 +133,11 @@ await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, qty
 ok('user can add to own collection', true);
 await errs('user cannot add to someone else\'s collection',
   `insert into public.user_shards (user_id, shard_id, qty_owned) select '${BOB}', id, 1 from public.shards limit 1`, 'policy');
+await db.exec(`insert into public.user_shard_notes (user_id, shard_id, notes)
+               select '${ALICE}', id, 'paid too much' from public.shards where item_code = 'CP-NF-C1-SD'`);
+ok('user can add a note to own shard', (await db.query(`select count(*)::int n from public.user_shard_notes`)).rows[0].n === 1);
+await errs('user cannot add a note for someone else',
+  `insert into public.user_shard_notes (user_id, shard_id, notes) select '${BOB}', id, 'x' from public.shards limit 1`, 'policy');
 await errs('cannot trade more than owned',
   `update public.user_shards set qty_for_trade = 5 where user_id = '${ALICE}'`, 'check');
 
@@ -144,6 +151,20 @@ await as('authenticated', ALICE);
 ok("alice cannot see bob's private collection", (await db.query(`select count(*)::int n from public.user_shards where user_id = '${BOB}'`)).rows[0].n === 0);
 await as('anon');
 ok('anon sees only public collections', (await db.query(`select count(*)::int n from public.user_shards`)).rows[0].n === 1);
+await errs('anon cannot read notes', `select * from public.user_shard_notes`, 'permission');
+await errs('anon cannot delete accounts', `select public.delete_my_account()`, 'permission');
+await as('authenticated', BOB);
+ok("notes stay private even on a public collection",
+  (await db.query(`select count(*)::int n from public.user_shard_notes`)).rows[0].n === 0);
+
+console.log('\ndelete my account (bob)');
+await db.exec(`select public.delete_my_account()`);
+await asOwner();
+const bobGone = (await db.query(`select (select count(*) from auth.users where id = '${BOB}')::int a,
+                          (select count(*) from public.profiles where id = '${BOB}')::int p,
+                          (select count(*) from public.user_shards where user_id = '${BOB}')::int u`)).rows[0];
+ok('bob account, profile and collection gone', bobGone.a + bobGone.p + bobGone.u === 0);
+ok('other accounts untouched', (await db.query(`select count(*)::int n from auth.users`)).rows[0].n === 2);
 
 console.log('\nadmin');
 await as('authenticated', ADMIN);
@@ -160,9 +181,10 @@ ok('removed images hidden from visitors', (await db.query(`select count(*)::int 
 await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
-ok('alice profile + collection gone',
-  (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,
-                          (select count(*) from public.user_shards where user_id = '${ALICE}')::int u`)).rows[0].u === 0);
+const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,
+                          (select count(*) from public.user_shards where user_id = '${ALICE}')::int u,
+                          (select count(*) from public.user_shard_notes where user_id = '${ALICE}')::int n`)).rows[0];
+ok('alice profile, collection and notes gone', gone.p + gone.u + gone.n === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -63,6 +63,14 @@ export function UserMenu() {
           >
             My Collection
           </Link>
+          <Link
+            role="menuitem"
+            href="/account/"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 hover:bg-paper"
+          >
+            Account settings
+          </Link>
           {!profile?.username && (
             <Link
               role="menuitem"

@@ -99,13 +99,25 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               My Collection
             </p>
             <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
-              {profile?.username ? `@${profile.username}` : name}
+              {profile?.display_name || (profile?.username ? `@${profile.username}` : name)}
             </h1>
-            {!profile?.username && (
-              <Link href="/welcome/" className="mt-1 inline-block text-sm font-medium text-[#c7b4ff] hover:underline">
-                Choose a username →
-              </Link>
-            )}
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
+              {profile?.display_name && profile.username && <span>@{profile.username}</span>}
+              {!profile?.username && (
+                <Link href="/welcome/" className="font-medium text-[#c7b4ff] hover:underline">
+                  Choose a username →
+                </Link>
+              )}
+              {profile && (
+                <Link
+                  href="/account/"
+                  className="rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-medium text-white/80 hover:bg-white/10"
+                  title="Change who can see your collection"
+                >
+                  {profile.is_public ? "Public collection" : "Private collection"}
+                </Link>
+              )}
+            </p>
           </div>
         </div>
 

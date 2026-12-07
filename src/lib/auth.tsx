@@ -33,7 +33,8 @@ type AuthState = {
   /** Set when an emailed link was expired or already used. */
   linkError: string | null;
   clearLinkError: () => void;
-  signOut: () => Promise<void>;
+  /** "global" signs out on every device, not just this browser. */
+  signOut: (scope?: "local" | "global") => Promise<void>;
   refreshProfile: () => Promise<void>;
 };
 
@@ -129,8 +130,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       linkError,
       clearLinkError: () => setLinkError(null),
-      async signOut() {
-        await supabase.auth.signOut();
+      async signOut(scope = "local") {
+        await supabase.auth.signOut({ scope });
         setProfile(null);
       },
       refreshProfile: () => loadProfile(user?.id),

@@ -4,9 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { cleanUsername, USERNAME_RE } from "@/lib/profile";
 import { supabase } from "@/lib/supabase";
-
-const USERNAME_RE = /^[a-z0-9_]{3,24}$/;
 
 export function UsernameForm() {
   const router = useRouter();
@@ -62,7 +61,7 @@ export function UsernameForm() {
           <span className="text-muted">@</span>
           <input
             value={value}
-            onChange={(e) => setName(e.target.value.toLowerCase().replace(/\s/g, "_"))}
+            onChange={(e) => setName(cleanUsername(e.target.value))}
             maxLength={24}
             autoFocus
             autoComplete="username"

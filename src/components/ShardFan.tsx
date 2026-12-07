@@ -16,8 +16,8 @@ const LAYOUTS: Record<number, { rotate: number; x: number; y: number; z: number 
   ],
   4: [
     { rotate: -12, x: -100, y: 20, z: 1 },
-    { rotate: -4, x: -34, y: 4, z: 2 },
-    { rotate: 4, x: 34, y: 4, z: 3 },
+    { rotate: -4, x: -34, y: 4, z: 3 },
+    { rotate: 4, x: 34, y: 4, z: 2 },
     { rotate: 12, x: 100, y: 20, z: 2 },
   ],
   5: [
@@ -30,8 +30,8 @@ const LAYOUTS: Record<number, { rotate: number; x: number; y: number; z: number 
   6: [
     { rotate: -15, x: -170, y: 30, z: 1 },
     { rotate: -9, x: -104, y: 12, z: 2 },
-    { rotate: -3, x: -36, y: 2, z: 3 },
-    { rotate: 3, x: 36, y: 2, z: 4 },
+    { rotate: -3, x: -36, y: 2, z: 4 },
+    { rotate: 3, x: 36, y: 2, z: 3 },
     { rotate: 9, x: 104, y: 12, z: 2 },
     { rotate: 15, x: 170, y: 30, z: 1 },
   ],

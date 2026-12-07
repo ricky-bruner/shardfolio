@@ -55,12 +55,12 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const showcase = useMemo(() => {
     const usable = allShards.filter((s) => s.image_url && s.image_status !== "broken");
-    // The user's first favorites, left to right in their chosen order.
+    // The user's first favorites: #1 in the middle, then alternating sides.
     const favorites = usable
       .filter((s) => get(s.shard_id).is_favorite)
       .sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
     if (favorites.length) {
-      return { shards: favorites.slice(0, SHOWCASE_SIZE), favorites: true };
+      return { shards: centerFirst(favorites.slice(0, SHOWCASE_SIZE)), favorites: true };
     }
     // Otherwise a random pick from what they own, rarest in the middle.
     const picked = usable

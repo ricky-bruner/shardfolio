@@ -29,7 +29,7 @@ export function UserMenu() {
     return (
       <Link
         href="/signin/"
-        className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium text-white hover:bg-ink/85"
+        className="rounded-full bg-ink px-4 py-1.5 text-sm font-medium whitespace-nowrap text-white hover:bg-ink/85"
       >
         Sign in
       </Link>
@@ -94,7 +94,7 @@ export function Avatar({ name, size = 28 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex items-center justify-center rounded-full bg-accent-soft font-semibold text-accent uppercase"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#7c5cff] via-[#5b3cf5] to-[#2f8fd8] font-display font-bold text-white uppercase"
       style={{ width: size, height: size, fontSize: size * 0.42 }}
     >
       {name.slice(0, 1)}

@@ -9,7 +9,7 @@ export default async function CollectionPage() {
   // loaded in the browser after sign-in.
   const sets = groupIntoSets(await getCatalog());
   return (
-    <main className="mx-auto max-w-7xl px-4 pt-8 pb-8 sm:px-6">
+    <main>
       <CollectionView sets={sets} />
     </main>
   );

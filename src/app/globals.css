@@ -2,15 +2,16 @@
 
 /*
   Shardfolio palette: warm paper background so the art does the talking,
-  a violet accent of our own, and rarity colours that echo the physical
-  finishes (plain textured / holo / holo + gold).
+  a deep "night" for showcase bands, a violet accent of our own, and rarity
+  colours that echo the physical finishes (textured / holo / holo + gold).
 */
 @theme {
-  --color-paper: #f6f2eb;
+  --color-paper: #f4efe6;
   --color-surface: #ffffff;
-  --color-ink: #1d1b22;
+  --color-ink: #17151c;
+  --color-night: #121019;
   --color-muted: #6c6773;
-  --color-line: #e3ddd2;
+  --color-line: #e2dbcf;
   --color-accent: #5b3cf5;
   --color-accent-soft: #ece8fe;
   --color-common: #8a8592;
@@ -19,6 +20,7 @@
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-bricolage);
 }
 
 html {
@@ -30,15 +32,28 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-/* ---------- Rarity frames around shard art ---------- */
+.font-display {
+  font-variation-settings: "opsz" 96;
+}
+
+/* ---------- Shard plates ----------
+   Plates read as physical objects: a soft stacked shadow, a lift on hover,
+   and finishes that behave like the real thing. Commons are plain textured
+   metal; Rares get a holo edge and a rainbow sheen; Ultra-Rares get a gold
+   edge, a warm glow and a gold sheen. */
 
 .shard-frame {
   position: relative;
-  border-radius: 0.6rem;
-  padding: 3px;
-  background: var(--color-line);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 6px 18px -10px rgb(0 0 0 / 0.25);
-  transition: transform 160ms ease, box-shadow 160ms ease;
+  border-radius: 0.7rem;
+  padding: 2px;
+  background: #d9d2c5;
+  box-shadow:
+    0 1px 1px rgb(23 21 28 / 0.08),
+    0 4px 8px -2px rgb(23 21 28 / 0.12),
+    0 14px 24px -12px rgb(23 21 28 / 0.35);
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
+    box-shadow 220ms ease;
 }
 
 .shard-frame > img,
@@ -47,8 +62,21 @@ body {
   width: 100%;
   aspect-ratio: 5 / 7;
   object-fit: cover;
-  border-radius: 0.45rem;
-  background: #ebe6dd;
+  border-radius: calc(0.7rem - 2px);
+  background: #e9e3d8;
+}
+
+/* Sheen layer, shown on hover for Rares and Ultra-Rares. */
+.shard-frame::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: calc(0.7rem - 2px);
+  pointer-events: none;
+  opacity: 0;
+  background-size: 300% 300%;
+  background-position: 100% 100%;
+  transition: opacity 220ms ease;
 }
 
 .shard-frame[data-rarity="R"] {
@@ -58,10 +86,41 @@ body {
   );
 }
 
+.shard-frame[data-rarity="R"]::after {
+  mix-blend-mode: color-dodge;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(127 211 255 / 0.55) 40%,
+    rgb(182 156 255 / 0.55) 45%,
+    rgb(255 154 213 / 0.55) 50%,
+    rgb(255 224 138 / 0.55) 55%,
+    rgb(138 255 198 / 0.55) 60%,
+    transparent 70%
+  );
+}
+
 .shard-frame[data-rarity="U"] {
   background: conic-gradient(
     from var(--holo-angle, 0deg),
     #f7e08f, #c9962d, #fff3c4, #a87518, #f2cf6b, #f7e08f
+  );
+  box-shadow:
+    0 1px 1px rgb(23 21 28 / 0.08),
+    0 4px 8px -2px rgb(23 21 28 / 0.12),
+    0 14px 24px -12px rgb(23 21 28 / 0.35),
+    0 0 18px -6px rgb(214 168 60 / 0.55);
+}
+
+.shard-frame[data-rarity="U"]::after {
+  mix-blend-mode: overlay;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 243 196 / 0.7) 45%,
+    rgb(242 207 107 / 0.8) 50%,
+    rgb(255 243 196 / 0.7) 55%,
+    transparent 70%
   );
 }
 
@@ -77,10 +136,30 @@ body {
   }
 }
 
+@keyframes sheen {
+  from {
+    background-position: 100% 100%;
+  }
+  to {
+    background-position: 0% 0%;
+  }
+}
+
 .group:hover .shard-frame,
 .shard-frame:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 2px 4px rgb(0 0 0 / 0.08), 0 14px 28px -14px rgb(0 0 0 / 0.35);
+  transform: translateY(-4px);
+  box-shadow:
+    0 2px 2px rgb(23 21 28 / 0.08),
+    0 10px 16px -4px rgb(23 21 28 / 0.16),
+    0 26px 38px -16px rgb(23 21 28 / 0.45);
+}
+
+.group:hover .shard-frame[data-rarity="U"] {
+  box-shadow:
+    0 2px 2px rgb(23 21 28 / 0.08),
+    0 10px 16px -4px rgb(23 21 28 / 0.16),
+    0 26px 38px -16px rgb(23 21 28 / 0.45),
+    0 0 28px -4px rgb(214 168 60 / 0.7);
 }
 
 .group:hover .shard-frame[data-rarity="R"],
@@ -88,11 +167,52 @@ body {
   animation: holo-spin 3s linear infinite;
 }
 
+.group:hover .shard-frame[data-rarity="R"]::after,
+.group:hover .shard-frame[data-rarity="U"]::after {
+  opacity: 1;
+  animation: sheen 1.6s ease-out infinite;
+}
+
+/* Small rarity tag in the plate's top-left corner. */
+.rarity-tag {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1;
+  border-radius: 0.3rem;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.rarity-tag[data-rarity="C"] {
+  background: rgb(23 21 28 / 0.72);
+  color: #fff;
+  backdrop-filter: blur(4px);
+}
+
+.rarity-tag[data-rarity="R"] {
+  background: linear-gradient(100deg, #9fdcff, #c7b4ff 45%, #ffb3de);
+  color: #1b1530;
+}
+
+.rarity-tag[data-rarity="U"] {
+  background: linear-gradient(100deg, #fff0b8, #e2b54c 50%, #f7e08f);
+  color: #3a2806;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shard-frame,
   .group:hover .shard-frame {
     transition: none;
     transform: none;
+    animation: none !important;
+  }
+  .group:hover .shard-frame::after {
     animation: none !important;
   }
 }

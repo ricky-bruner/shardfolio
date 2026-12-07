@@ -82,7 +82,7 @@ export function UsernameForm() {
       <button
         type="submit"
         disabled={!valid || saving}
-        className="h-11 w-full rounded-xl bg-ink font-medium text-white hover:bg-ink/85 disabled:opacity-50"
+        className="h-11 w-full rounded-full bg-ink font-semibold text-white hover:bg-ink/85 disabled:opacity-50"
       >
         {saving ? "Saving…" : "Save username"}
       </button>

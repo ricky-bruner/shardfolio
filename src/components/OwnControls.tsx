@@ -38,7 +38,7 @@ export function OwnControls({
         <button
           type="button"
           onClick={() => update(shardId, { qty_owned: 1 })}
-          className={`${btn} rounded-full border border-line bg-surface px-2.5 font-medium hover:border-accent hover:text-accent`}
+          className={`${btn} rounded-full border border-ink/15 bg-surface px-3 font-semibold hover:border-ink hover:bg-ink hover:text-white`}
           aria-label={`Mark ${name} as owned`}
         >
           + Own
@@ -95,8 +95,22 @@ export function OwnControls({
   );
 }
 
-/** Dims art for shards the signed-in user doesn't own yet. */
-export function useIsMissing(shardId: number) {
+/** A check (or ×N) in the plate's top-right corner for shards you own. */
+export function OwnedMark({ shardId }: { shardId: number }) {
   const { signedIn, loaded, get } = useCollection();
-  return signedIn && loaded && get(shardId).qty_owned === 0;
+  const owned = signedIn && loaded ? get(shardId).qty_owned : 0;
+  if (owned === 0) return null;
+  return (
+    <span
+      className="absolute top-2 right-2 z-[2] inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white shadow-md ring-2 ring-white transition-transform group-hover:-translate-y-1"
+      title={owned > 1 ? `Owned · ${owned - 1} duplicate${owned > 2 ? "s" : ""}` : "Owned"}
+    >
+      {owned > 1 ? `×${owned}` : (
+        <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+      <span className="sr-only">Owned</span>
+    </span>
+  );
 }

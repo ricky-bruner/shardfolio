@@ -4,26 +4,26 @@ import { UserMenu } from "./UserMenu";
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+        <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <Logo />
-          <span className="text-lg">Shardfolio</span>
+          <span className="font-display text-xl font-extrabold">Shardfolio</span>
         </Link>
         <nav className="flex items-center gap-1 text-sm">
           <Link
             href="/"
-            className="rounded-full px-3 py-1.5 font-medium text-ink hover:bg-surface"
+            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
           >
             Catalog
           </Link>
           <Link
             href="/collection/"
-            className="rounded-full px-3 py-1.5 font-medium text-ink hover:bg-surface"
+            className="rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:px-3"
           >
             My Collection
           </Link>
         </nav>
-        <div className="ml-auto">
+        <div className="ml-auto shrink-0">
           <UserMenu />
         </div>
       </div>

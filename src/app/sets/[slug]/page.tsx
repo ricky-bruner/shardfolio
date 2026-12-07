@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OwnControls } from "@/components/OwnControls";
+import { OwnControls, OwnedMark } from "@/components/OwnControls";
+import { BandStat, PageBand } from "@/components/PageBand";
 import { SetProgressBadge } from "@/components/SetProgressBadge";
-import { RarityBadge, ShardArt } from "@/components/ShardTile";
+import { pickFeatured, ShardFan } from "@/components/ShardFan";
+import { ShardArt } from "@/components/ShardTile";
 import {
   getCatalog,
   groupIntoSets,
@@ -40,55 +42,70 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
   const set = (await getSets()).find((s) => s.slug === slug);
   if (!set) notFound();
 
-  return (
-    <main className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
-      <nav className="pt-6 text-sm text-muted">
-        <Link href="/" className="hover:text-accent">
-          Catalog
-        </Link>
-        <span className="mx-2">/</span>
-        <span>{set.dropType}s</span>
-      </nav>
+  const ultra = set.shards.filter((s) => s.rarity_code === "U").length;
+  const featured = pickFeatured(set.shards, 3);
 
-      <header className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-4 border-b border-line pb-6">
-        <div>
-          <p className="text-sm font-medium text-accent">{set.creator}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+  return (
+    <main>
+      <PageBand className="grid items-center gap-10 py-10 md:grid-cols-[1.3fr_1fr] md:py-14">
+        <div className="min-w-0">
+          <nav className="text-sm text-white/50">
+            <Link href="/" className="hover:text-white">
+              Catalog
+            </Link>
+            <span className="mx-2">/</span>
+            <span>{set.dropType}s</span>
+          </nav>
+          <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+            {set.creator}
+          </p>
+          <h1 className="font-display mt-2 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
             {set.name}
           </h1>
-          <p className="mt-2 text-muted">
+          <p className="mt-3 text-white/60">
             {set.dropType}
             {set.seriesName !== set.name && <> · {set.seriesName}</>}
           </p>
-        </div>
-        <dl className="flex gap-6 text-sm">
-          <Stat label="Designs" value={set.designCount} />
-          <Stat label={set.multiFinish ? "Finishes" : "Shards"} value={set.shards.length} />
-          <Stat label="Ultra-Rare" value={set.shards.filter((s) => s.rarity_code === "U").length} />
-        </dl>
-        <SetProgressBadge set={set} large />
-        {set.collections.length > 0 && (
-          <div className="ml-auto text-sm">
-            <p className="text-muted">Full-size plates on Displate</p>
-            <ul className="mt-1 space-y-0.5">
-              {set.collections.map((c) => (
-                <li key={c.url}>
-                  <a
-                    href={c.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="font-medium text-accent hover:underline"
-                  >
-                    {c.name} ↗
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+            <BandStat value={set.designCount} label="Designs" />
+            <BandStat value={set.shards.length} label={set.multiFinish ? "Finishes" : "Shards"} />
+            <BandStat value={ultra} label="Ultra-Rare" />
+          </dl>
+          <div className="mt-7 max-w-xs">
+            <SetProgressBadge set={set} large tone="dark" />
           </div>
-        )}
-      </header>
+          {set.collections.length > 0 && (
+            <div className="mt-7">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+                Full-size plates on Displate
+              </p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {set.collections.map((c) => (
+                  <li key={c.url}>
+                    <a
+                      href={c.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 items-center rounded-full border border-white/20 px-3.5 text-sm font-medium text-white/90 hover:border-white/60 hover:bg-white/5"
+                    >
+                      {c.name} ↗
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <ShardFan
+          shards={featured}
+          className="mx-auto hidden h-72 w-full max-w-sm sm:block md:h-80"
+          cardClass="w-32 md:w-40"
+        />
+      </PageBand>
 
-      {set.multiFinish ? <DesignRows set={set} /> : <ShardGrid shards={set.shards} />}
+      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        {set.multiFinish ? <DesignRows set={set} /> : <ShardGrid shards={set.shards} />}
+      </div>
     </main>
   );
 }
@@ -96,7 +113,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
 /** Secret Drops / Event Exclusives: one shard per design. */
 function ShardGrid({ shards }: { shards: CatalogShard[] }) {
   return (
-    <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
       {shards.map((s, i) => (
         <ShardCard key={s.shard_id} shard={s} priority={i < 6} />
       ))}
@@ -111,19 +128,19 @@ function DesignRows({ set }: { set: CatalogSet }) {
     designs.set(s.design_no, [...(designs.get(s.design_no) ?? []), s]);
   }
   return (
-    <div className="mt-8 space-y-10">
+    <div className="mt-10 grid gap-x-12 gap-y-14 md:grid-cols-2">
       {[...designs].map(([no, finishes], i) => (
         <section key={no}>
-          <h2 className="mb-3 flex items-baseline gap-3">
+          <h2 className="mb-5 flex min-w-0 items-baseline gap-3 border-b border-line pb-2">
             <span className="font-mono text-xs text-muted">#{no}</span>
-            <span className="text-lg font-semibold tracking-tight">
+            <span className="font-display truncate text-xl font-bold tracking-tight">
               {finishes[0].display_name}
             </span>
-            <span className="text-sm text-muted">
+            <span className="shrink-0 text-sm text-muted">
               {finishes.length} finish{finishes.length === 1 ? "" : "es"}
             </span>
           </h2>
-          <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
             {finishes.map((s) => (
               <ShardCard key={s.shard_id} shard={s} priority={i === 0} />
             ))}
@@ -136,14 +153,12 @@ function DesignRows({ set }: { set: CatalogSet }) {
 
 function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolean }) {
   return (
-    <figure className="group" id={shard.item_code}>
-      <ShardArt shard={shard} width={600} priority={priority} />
-      <figcaption className="mt-2.5 space-y-1.5 px-0.5">
-        <p className="text-sm font-medium leading-snug">{shard.display_name}</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <RarityBadge code={shard.rarity_code} />
-          <span className="font-mono text-[11px] text-muted">{shard.item_code}</span>
-        </div>
+    <figure className="group relative scroll-mt-20" id={shard.item_code}>
+      <ShardArt shard={shard} width={600} priority={priority} tag />
+      <OwnedMark shardId={shard.shard_id} />
+      <figcaption className="mt-3 space-y-1.5 px-0.5">
+        <p className="text-sm font-semibold leading-snug">{shard.display_name}</p>
+        <p className="font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
         {shard.finish && <p className="text-xs text-muted">{shard.finish}</p>}
         <OwnControls shardId={shard.shard_id} name={shard.display_name} size="md" />
         {shard.displate_art_url && (
@@ -158,14 +173,5 @@ function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolea
         )}
       </figcaption>
     </figure>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="text-muted">{label}</dt>
-      <dd className="text-xl font-semibold tabular-nums">{value}</dd>
-    </div>
   );
 }

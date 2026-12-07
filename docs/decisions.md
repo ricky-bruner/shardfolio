@@ -24,6 +24,14 @@ sign-in and data from the browser, protected by row-level security. Next.js
 is used in static-export mode so a move to Vercel later is a config change,
 not a rewrite.
 
+## Sign-in
+
+Email only, no passwords: Supabase emails a one-time link and code. Sessions
+persist, so people rarely sign in twice on the same browser. Emails go through
+custom SMTP (Brevo), set up in the Supabase dashboard only; the built-in sender
+allows about two emails an hour. Templates in Supabase include `{{ .Token }}`
+so the code can be typed on any device.
+
 ## Catalog source of truth
 
 The Supabase database is the master copy from day one. The workbook is

@@ -1,0 +1,93 @@
+import Link from "next/link";
+import type { CatalogShard } from "@/lib/catalog";
+import { ShardArt } from "./ShardTile";
+
+// Outer cards tilt out and sit lower. Indexed by how far from the middle.
+const LAYOUTS: Record<number, { rotate: number; x: number; y: number; z: number }[]> = {
+  1: [{ rotate: 0, x: 0, y: 0, z: 3 }],
+  2: [
+    { rotate: -6, x: -42, y: 6, z: 2 },
+    { rotate: 6, x: 42, y: 6, z: 3 },
+  ],
+  3: [
+    { rotate: -10, x: -70, y: 14, z: 1 },
+    { rotate: 0, x: 0, y: 0, z: 3 },
+    { rotate: 10, x: 70, y: 14, z: 2 },
+  ],
+  4: [
+    { rotate: -12, x: -100, y: 20, z: 1 },
+    { rotate: -4, x: -34, y: 4, z: 2 },
+    { rotate: 4, x: 34, y: 4, z: 3 },
+    { rotate: 12, x: 100, y: 20, z: 2 },
+  ],
+  5: [
+    { rotate: -14, x: -140, y: 22, z: 1 },
+    { rotate: -7, x: -72, y: 6, z: 2 },
+    { rotate: 0, x: 0, y: 0, z: 3 },
+    { rotate: 7, x: 72, y: 6, z: 2 },
+    { rotate: 14, x: 140, y: 22, z: 1 },
+  ],
+};
+
+/** A fanned hand of plates, each linking to its place on its set page. */
+export function ShardFan({
+  shards,
+  className = "",
+  cardClass = "w-36 md:w-44",
+  scale = 1,
+}: {
+  shards: CatalogShard[];
+  className?: string;
+  cardClass?: string;
+  scale?: number;
+}) {
+  const shown = shards.slice(0, 5);
+  const layout = LAYOUTS[shown.length];
+  if (!layout) return null;
+  return (
+    <div className={`relative ${className}`}>
+      {shown.map((s, i) => {
+        const f = layout[i];
+        return (
+          <Link
+            key={s.shard_id}
+            href={`/sets/${s.set_slug}/#${s.item_code}`}
+            className={`group absolute top-1/2 left-1/2 ${cardClass}`}
+            style={{
+              zIndex: f.z,
+              transform: `translate(calc(-50% + ${f.x * scale}px), calc(-50% + ${f.y}px)) rotate(${f.rotate}deg)`,
+            }}
+            title={`${s.creator} · ${s.display_name}`}
+          >
+            <ShardArt shard={s} width={400} priority />
+          </Link>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Ultra-Rares first, then Rares, then Commons; one per design. */
+export function pickFeatured(shards: CatalogShard[], count: number, oneBrandEach = false) {
+  const order = { U: 0, R: 1, C: 2 } as Record<string, number>;
+  const usable = shards
+    .filter((s) => s.image_url && s.image_status !== "broken")
+    .sort((a, b) => (order[a.rarity_code] ?? 3) - (order[b.rarity_code] ?? 3));
+  const picked: CatalogShard[] = [];
+  const seen = new Set<string>();
+  for (const s of usable) {
+    const key = oneBrandEach ? s.creator : String(s.design_id);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    picked.push(s);
+    if (picked.length === count) break;
+  }
+  // Put the rarest in the middle of the fan.
+  if (picked.length >= 3) {
+    const [first, ...rest] = picked;
+    const mid = Math.floor(picked.length / 2);
+    rest.splice(mid, 0, first);
+    return rest;
+  }
+  return picked;
+}

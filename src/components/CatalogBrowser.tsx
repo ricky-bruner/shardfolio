@@ -91,16 +91,26 @@ export function CatalogBrowser({ sets }: Props) {
   return (
     <div>
       {/* ---------- Filters ---------- */}
-      <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/90 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 shadow-[0_8px_16px_-14px_rgb(23_21_28/0.35)] backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-52 flex-1 sm:max-w-xs">
             <span className="sr-only">Search shards</span>
+            <svg
+              className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="m16 16 4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search name, set or item code"
-              className="h-9 w-full rounded-full border border-line bg-surface px-4 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
+              className="h-9 w-full rounded-full border border-line bg-surface pr-4 pl-9 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
             />
           </label>
 
@@ -127,6 +137,12 @@ export function CatalogBrowser({ sets }: Props) {
                 onClick={() => toggleRarity(code)}
                 ariaPressed
               >
+                <span
+                  className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
+                    code === "U" ? "bg-ultra" : code === "R" ? "bg-rare" : "bg-common"
+                  }`}
+                  aria-hidden="true"
+                />
                 {RARITY_LABEL[code]}
               </Chip>
             ))}
@@ -193,11 +209,16 @@ export function CatalogBrowser({ sets }: Props) {
         </p>
       ) : (
         sections.map((sec) => (
-          <section key={sec.code} className="mt-10">
-            <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-              {sec.name}s
-            </h2>
-            <div className="mt-4 space-y-12">
+          <section key={sec.code} className="mt-14">
+            <div className="flex items-end gap-4 border-b-2 border-ink pb-3">
+              <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+                {sec.name}s
+              </h2>
+              <span className="mb-1 text-sm text-muted">
+                {sec.sets.length} set{sec.sets.length === 1 ? "" : "s"}
+              </span>
+            </div>
+            <div className="mt-8 space-y-14">
               {sec.sets.map((v) => (
                 <SetSection key={v.set.slug} set={v.set} shards={v.shards} />
               ))}
@@ -212,31 +233,34 @@ export function CatalogBrowser({ sets }: Props) {
 function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shards"] }) {
   return (
     <article>
-      <header className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-lg font-semibold tracking-tight">
-          <Link href={`/sets/${set.slug}/`} className="hover:text-accent">
+      <header className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
             {set.creator}
-            <span className="text-muted"> · </span>
-            {set.name}
-          </Link>
-        </h3>
-        <span className="text-sm text-muted">
+          </p>
+          <h3 className="font-display mt-1 text-2xl font-bold tracking-tight">
+            <Link href={`/sets/${set.slug}/`} className="hover:text-accent">
+              {set.name}
+            </Link>
+          </h3>
+        </div>
+        <span className="mb-1 text-sm text-muted">
           {set.multiFinish
             ? `${set.designCount} designs · ${set.shards.length} finishes`
             : `${set.shards.length} shards`}
           {shards.length < set.shards.length && ` · ${shards.length} shown`}
         </span>
-        <div className="ml-auto flex items-center gap-5">
+        <div className="mb-0.5 ml-auto flex items-center gap-5">
           <SetProgressBadge set={set} />
           <Link
             href={`/sets/${set.slug}/`}
-            className="text-sm font-medium text-accent hover:underline"
+            className="inline-flex h-8 items-center rounded-full border border-ink/15 px-3.5 text-sm font-semibold hover:border-ink hover:bg-ink hover:text-white"
           >
             View set →
           </Link>
         </div>
       </header>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {shards.map((shard) => (
           <ShardTile key={shard.shard_id} shard={shard} />
         ))}

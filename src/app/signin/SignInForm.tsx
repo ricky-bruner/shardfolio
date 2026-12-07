@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth";
 const inputClass =
   "mt-1 h-11 w-full rounded-xl border border-line bg-surface px-4 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft";
 const buttonClass =
-  "h-11 w-full rounded-xl bg-ink font-medium text-white hover:bg-ink/85 disabled:opacity-60";
+  "h-11 w-full rounded-full bg-ink font-semibold text-white hover:bg-ink/85 disabled:opacity-60";
 
 function friendly(err: string) {
   if (/rate limit/i.test(err)) {
@@ -45,7 +45,7 @@ export function SignInForm() {
   if (status === "sent" || status === "verifying") {
     return (
       <form
-        className="mt-8 rounded-xl border border-line bg-surface p-5"
+        className="mt-8 rounded-2xl bg-paper p-5"
         onSubmit={async (e) => {
           e.preventDefault();
           setError(null);

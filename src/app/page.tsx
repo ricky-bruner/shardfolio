@@ -1,4 +1,7 @@
+import Link from "next/link";
 import { CatalogBrowser } from "@/components/CatalogBrowser";
+import { BandStat, PageBand } from "@/components/PageBand";
+import { pickFeatured, ShardFan } from "@/components/ShardFan";
 import { getCatalog, groupIntoSets } from "@/lib/catalog";
 
 export default async function CatalogPage() {
@@ -6,19 +9,59 @@ export default async function CatalogPage() {
   const shards = await getCatalog();
   const sets = groupIntoSets(shards);
   const designCount = new Set(shards.map((s) => s.design_id)).size;
+  const brandCount = new Set(shards.map((s) => s.creator)).size;
+  const showcase = pickFeatured(shards, 5, true);
 
   return (
-    <main className="mx-auto max-w-7xl px-4 pb-8 sm:px-6">
-      <section className="pt-10 pb-6">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Every Displate Shard
-        </h1>
-        <p className="mt-2 max-w-2xl text-muted">
-          {shards.length} shards across {sets.length} sets and {designCount} designs.
-          Browse by drop, brand or rarity.
-        </p>
-      </section>
-      <CatalogBrowser sets={sets} />
+    <main>
+      {/* ---------- Showcase band ---------- */}
+      <PageBand className="grid items-center gap-10 py-14 md:grid-cols-[1.05fr_1fr] md:py-20">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+            The fan-made Shard catalog
+          </p>
+          <h1 className="font-display mt-4 text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-6xl">
+            Every Displate Shard,
+            <br />
+            <span className="bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a] bg-clip-text text-transparent">
+              in one place.
+            </span>
+          </h1>
+          <p className="mt-5 max-w-lg text-base text-white/70 sm:text-lg">
+            Browse every drop by brand and rarity, mark what you own and see
+            how close you are to finishing each set.
+          </p>
+          <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4">
+            <BandStat value={shards.length} label="Shards" />
+            <BandStat value={sets.length} label="Sets" />
+            <BandStat value={designCount} label="Designs" />
+            <BandStat value={brandCount} label="Brands" />
+          </dl>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a
+              href="#catalog"
+              className="inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
+            >
+              Browse the catalog
+            </a>
+            <Link
+              href="/collection/"
+              className="inline-flex h-11 items-center rounded-full border border-white/25 px-6 font-semibold text-white hover:border-white/60 hover:bg-white/5"
+            >
+              Track your collection
+            </Link>
+          </div>
+        </div>
+
+        <ShardFan
+          shards={showcase}
+          className="mx-auto hidden h-80 w-full max-w-md sm:block md:h-96"
+        />
+      </PageBand>
+
+      <div id="catalog" className="mx-auto max-w-7xl scroll-mt-14 px-4 pb-12 sm:px-6">
+        <CatalogBrowser sets={sets} />
+      </div>
     </main>
   );
 }

@@ -6,6 +6,8 @@ import { useAuth } from "@/lib/auth";
 import type { CatalogSet, CatalogShard } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
 import { progressLabel, setProgress } from "@/lib/progress";
+import { BandStat, PageBand } from "./PageBand";
+import { pickFeatured, ShardFan } from "./ShardFan";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
@@ -39,24 +41,42 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   }, [allShards, sets, get]);
 
   if (!ready || (user && !loaded)) {
-    return <p className="py-24 text-center text-muted">Loading your collection…</p>;
+    return (
+      <PageBand className="py-16">
+        <p className="text-white/60">Loading your collection…</p>
+      </PageBand>
+    );
   }
 
   if (!user) {
     return (
-      <div className="mx-auto max-w-md py-20 text-center">
-        <h1 className="text-3xl font-semibold tracking-tight">My Collection</h1>
-        <p className="mt-3 text-muted">
-          Sign in to mark the shards you own, keep a wishlist and track your
-          progress on every set.
-        </p>
-        <Link
-          href="/signin/"
-          className="mt-6 inline-flex h-11 items-center rounded-xl bg-ink px-6 font-medium text-white hover:bg-ink/85"
-        >
-          Sign in
-        </Link>
-      </div>
+      <PageBand className="grid items-center gap-10 py-14 md:grid-cols-[1.1fr_1fr] md:py-20">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+            My Collection
+          </p>
+          <h1 className="font-display mt-4 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
+            Every shard you own,
+            <br />
+            every set you&apos;re chasing.
+          </h1>
+          <p className="mt-5 max-w-md text-white/70">
+            Sign in to mark the shards you own, keep a wishlist, count your
+            duplicates and track your progress on every set.
+          </p>
+          <Link
+            href="/signin/"
+            className="mt-8 inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
+          >
+            Sign in to start
+          </Link>
+        </div>
+        <ShardFan
+          shards={pickFeatured(allShards, 3, true)}
+          className="mx-auto hidden h-72 w-full max-w-sm sm:block"
+          cardClass="w-32 md:w-40"
+        />
+      </PageBand>
     );
   }
 
@@ -65,47 +85,70 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const wishlist = allShards.filter((s) => get(s.shard_id).on_wishlist);
   const duplicates = allShards.filter((s) => get(s.shard_id).qty_owned > 1);
 
-  return (
-    <div className="grid gap-8 lg:grid-cols-[16rem_1fr]">
-      {/* ---------- Profile card ---------- */}
-      <aside className="self-start rounded-2xl border border-line bg-surface p-5 shadow-sm lg:sticky lg:top-20">
-        <div className="flex flex-col items-center text-center">
-          <Avatar name={name} size={72} />
-          <p className="mt-3 text-lg font-semibold">
-            {profile?.username ? `@${profile.username}` : name}
-          </p>
-          {!profile?.username && (
-            <Link href="/welcome/" className="mt-1 text-sm font-medium text-accent hover:underline">
-              Choose a username
-            </Link>
-          )}
-        </div>
-        <dl className="mt-5 divide-y divide-line border-t border-line text-sm">
-          <StatRow label="Shards owned" value={stats.unique} of={allShards.length} />
-          <StatRow label="Commons" value={stats.byRarity.C} dot="bg-common" />
-          <StatRow label="Rares" value={stats.byRarity.R} dot="bg-rare" />
-          <StatRow label="Ultra-Rares" value={stats.byRarity.U} dot="bg-ultra" />
-          <StatRow label="Sets complete" value={stats.complete} of={sets.length} />
-          <StatRow label="Duplicates" value={stats.spares} />
-          <StatRow label="Wishlist" value={stats.wish} />
-        </dl>
-      </aside>
+  const pct = allShards.length ? Math.round((stats.unique / allShards.length) * 100) : 0;
 
-      {/* ---------- Tabs ---------- */}
-      <section>
-        <div className="flex flex-wrap items-center gap-1 border-b border-line">
-          <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
-            Owned
-          </TabButton>
-          <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
-            Sets
-          </TabButton>
-          <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
-            Wishlist
-          </TabButton>
-          <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
-            Duplicates
-          </TabButton>
+  return (
+    <>
+      <PageBand className="py-10 md:py-14">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+          <span className="rounded-full p-1 ring-2 ring-white/20">
+            <Avatar name={name} size={84} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+              My Collection
+            </p>
+            <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
+              {profile?.username ? `@${profile.username}` : name}
+            </h1>
+            {!profile?.username && (
+              <Link href="/welcome/" className="mt-1 inline-block text-sm font-medium text-[#c7b4ff] hover:underline">
+                Choose a username →
+              </Link>
+            )}
+          </div>
+        </div>
+
+        <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
+          <BandStat value={stats.unique} of={allShards.length} label="Shards owned" />
+          <BandStat value={stats.complete} of={sets.length} label="Sets complete" />
+          <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
+          <BandStat value={stats.byRarity.R} label="Rares" />
+          <BandStat value={stats.byRarity.C} label="Commons" />
+          <BandStat value={stats.spares} label="Duplicates" />
+          <BandStat value={stats.wish} label="Wishlist" />
+        </dl>
+
+        <div className="mt-8 max-w-xl">
+          <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+            <span>Catalog progress</span>
+            <span className="tabular-nums">{pct}%</span>
+          </div>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+      </PageBand>
+
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+            <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
+              Owned
+            </TabButton>
+            <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
+              Sets
+            </TabButton>
+            <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
+              Wishlist
+            </TabButton>
+            <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
+              Duplicates
+            </TabButton>
+          </div>
         </div>
 
         {error && (
@@ -114,7 +157,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           </p>
         )}
 
-        <div className="mt-6">
+        <div className="mt-8">
           {tab === "owned" && (
             <ShardGrid
               shards={owned}
@@ -144,7 +187,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           {tab === "sets" && <SetList sets={sets} hasAny={holdings.size > 0} />}
         </div>
       </section>
-    </div>
+    </>
   );
 }
 
@@ -153,7 +196,7 @@ function ShardGrid({ shards, empty }: { shards: CatalogShard[]; empty: React.Rea
     return <p className="py-16 text-center text-muted">{empty}</p>;
   }
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {shards.map((s) => (
         <ShardTile key={s.shard_id} shard={s} />
       ))}
@@ -191,13 +234,21 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
         {shown.map(({ set, p }) => {
           const pct = Math.round((p.owned / p.total) * 100);
           return (
-            <li key={set.slug} className="rounded-xl border border-line bg-surface p-4">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <Link href={`/sets/${set.slug}/`} className="font-semibold hover:text-accent">
-                  {set.creator} <span className="text-muted">·</span> {set.name}
-                </Link>
-                <span className="text-xs text-muted">{set.dropType}</span>
-                <span className={`ml-auto text-sm font-medium ${p.complete ? "text-emerald-700" : ""}`}>
+            <li key={set.slug} className="rounded-2xl border border-line bg-surface p-5 shadow-[0_6px_18px_-14px_rgb(23_21_28/0.35)]">
+              <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+                    {set.creator}
+                  </p>
+                  <Link
+                    href={`/sets/${set.slug}/`}
+                    className="font-display text-xl font-bold tracking-tight hover:text-accent"
+                  >
+                    {set.name}
+                  </Link>
+                </div>
+                <span className="mb-0.5 text-xs text-muted">{set.dropType}</span>
+                <span className={`mb-0.5 ml-auto text-sm font-semibold ${p.complete ? "text-emerald-700" : ""}`}>
                   {p.complete ? "Complete ✓" : progressLabel(set, p)}
                 </span>
               </div>
@@ -207,13 +258,13 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
                   style={{ width: `${pct}%` }}
                 />
               </div>
-              <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1">
+              <div className="mt-4 flex gap-2 overflow-x-auto pt-1 pb-2">
                 {set.shards.map((s) => {
                   const have = get(s.shard_id).qty_owned > 0;
                   return (
                     <div
                       key={s.shard_id}
-                      className={`w-12 shrink-0 ${have ? "" : "opacity-35 grayscale"}`}
+                      className={`w-14 shrink-0 ${have ? "" : "opacity-35 grayscale"}`}
                       title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}`}
                     >
                       <ShardArt shard={s} width={120} />
@@ -225,31 +276,6 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
           );
         })}
       </ul>
-    </div>
-  );
-}
-
-function StatRow({
-  label,
-  value,
-  of,
-  dot,
-}: {
-  label: string;
-  value: number;
-  of?: number;
-  dot?: string;
-}) {
-  return (
-    <div className="flex items-center justify-between py-2">
-      <dt className="flex items-center gap-2 text-muted">
-        {dot && <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />}
-        {label}
-      </dt>
-      <dd className="font-semibold tabular-nums">
-        {value}
-        {of !== undefined && <span className="font-normal text-muted"> / {of}</span>}
-      </dd>
     </div>
   );
 }
@@ -270,13 +296,13 @@ function TabButton({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`-mb-px border-b-2 px-4 py-2.5 text-sm font-medium ${
-        active ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
+      className={`inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-sm font-medium whitespace-nowrap transition-colors ${
+        active ? "bg-ink text-white" : "text-ink hover:bg-paper"
       }`}
     >
       {children}
       {count !== undefined && (
-        <span className="ml-1.5 rounded-full bg-paper px-1.5 text-xs tabular-nums text-muted">
+        <span className={`ml-1.5 rounded-full px-1.5 text-xs tabular-nums ${active ? "bg-white/20 text-white" : "bg-paper text-muted"}`}>
           {count}
         </span>
       )}

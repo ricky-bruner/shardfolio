@@ -1,35 +1,28 @@
 import { displateImage, RARITY_LABEL, type CatalogShard } from "@/lib/catalog";
-import { OwnControls } from "./OwnControls";
-
-export function RarityBadge({ code }: { code: CatalogShard["rarity_code"] }) {
-  const styles = {
-    C: "bg-surface text-common ring-line",
-    R: "bg-sky-50 text-rare ring-sky-200",
-    U: "bg-amber-50 text-ultra ring-amber-200",
-  } as const;
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ${styles[code] ?? styles.C}`}
-    >
-      {RARITY_LABEL[code] ?? code}
-    </span>
-  );
-}
+import { OwnControls, OwnedMark } from "./OwnControls";
 
 /** Portrait art inside its rarity frame. */
 export function ShardArt({
   shard,
   width,
   priority = false,
+  tag = false,
 }: {
   shard: CatalogShard;
   width: number;
   priority?: boolean;
+  /** Show the rarity label in the corner (off for tiny thumbnails). */
+  tag?: boolean;
 }) {
   const src =
     shard.image_status === "broken" ? null : displateImage(shard.image_url, width);
   return (
     <div className="shard-frame" data-rarity={shard.rarity_code}>
+      {tag && (
+        <span className="rarity-tag" data-rarity={shard.rarity_code}>
+          {RARITY_LABEL[shard.rarity_code] ?? shard.rarity_code}
+        </span>
+      )}
       {src ? (
         // Plain <img>: the site is a static export, and Displate's CDN already
         // resizes to the width we ask for, so next/image adds nothing here.
@@ -53,17 +46,19 @@ export function ShardArt({
 
 export function ShardTile({ shard }: { shard: CatalogShard }) {
   return (
-    <figure className="group min-w-0">
-      <ShardArt shard={shard} width={400} />
-      <figcaption className="mt-2 space-y-1 px-0.5">
-        <p className="truncate text-[13px] font-medium leading-tight" title={shard.display_name}>
+    <figure className="group relative min-w-0">
+      <ShardArt shard={shard} width={400} tag />
+      <OwnedMark shardId={shard.shard_id} />
+      <figcaption className="mt-3 px-0.5">
+        <p className="truncate text-sm font-semibold leading-tight" title={shard.display_name}>
           {shard.display_name}
         </p>
-        <div className="flex items-center justify-between gap-2">
-          <RarityBadge code={shard.rarity_code} />
-          <span className="font-mono text-[10.5px] text-muted">{shard.item_code}</span>
+        <p className="mt-0.5 font-mono text-[10.5px] tracking-wide text-muted">
+          {shard.item_code}
+        </p>
+        <div className="mt-2">
+          <OwnControls shardId={shard.shard_id} name={shard.display_name} />
         </div>
-        <OwnControls shardId={shard.shard_id} name={shard.display_name} />
       </figcaption>
     </figure>
   );

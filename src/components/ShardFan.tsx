@@ -27,6 +27,14 @@ const LAYOUTS: Record<number, { rotate: number; x: number; y: number; z: number 
     { rotate: 7, x: 72, y: 6, z: 2 },
     { rotate: 14, x: 140, y: 22, z: 1 },
   ],
+  6: [
+    { rotate: -15, x: -170, y: 30, z: 1 },
+    { rotate: -9, x: -104, y: 12, z: 2 },
+    { rotate: -3, x: -36, y: 2, z: 3 },
+    { rotate: 3, x: 36, y: 2, z: 4 },
+    { rotate: 9, x: 104, y: 12, z: 2 },
+    { rotate: 15, x: 170, y: 30, z: 1 },
+  ],
 };
 
 /** A fanned hand of plates, each linking to its place on its set page. */
@@ -41,7 +49,7 @@ export function ShardFan({
   cardClass?: string;
   scale?: number;
 }) {
-  const shown = shards.slice(0, 5);
+  const shown = shards.slice(0, 6);
   const layout = LAYOUTS[shown.length];
   if (!layout) return null;
   return (
@@ -65,6 +73,20 @@ export function ShardFan({
       })}
     </div>
   );
+}
+
+/**
+ * Order cards for the fan so the first ones land in the middle and the
+ * rest spread outwards: [a, b, c, d] becomes [c, a, b, d].
+ */
+export function centerFirst<T>(cards: T[]): T[] {
+  const out: T[] = new Array(cards.length);
+  const mid = Math.floor((cards.length - 1) / 2);
+  cards.forEach((card, i) => {
+    const step = Math.ceil(i / 2);
+    out[i % 2 === 0 ? mid - step : mid + step] = card;
+  });
+  return out;
 }
 
 /** Ultra-Rares first, then Rares, then Commons; one per design. */

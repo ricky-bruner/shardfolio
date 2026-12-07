@@ -305,7 +305,7 @@ function VisibilityCard({ profile }: { profile: Profile }) {
     {
       value: true,
       label: "Public",
-      text: "Anyone can see your profile, the shards you own, your duplicates and your wishlist.",
+      text: "Anyone can see your profile, the shards you own, your favorites, duplicates and wishlist.",
     },
   ];
 
@@ -441,6 +441,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
         drop_type: s.drop_type,
         owned: h.qty_owned,
         for_trade: h.qty_for_trade,
+        favorite: h.is_favorite,
         wishlist: h.on_wishlist,
       };
     });
@@ -465,7 +466,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
   return (
     <Card
       title="Export your collection"
-      description="Download everything you've marked as owned or wishlisted. Opens in Excel, Google Sheets or Numbers."
+      description="Download every shard you've marked as owned, favorite or wishlisted. Opens in Excel, Google Sheets or Numbers."
     >
       <div className="flex flex-wrap items-center gap-3">
         <button

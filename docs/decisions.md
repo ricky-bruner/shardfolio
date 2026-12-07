@@ -90,7 +90,7 @@ collections.
 | `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status. Unique per (design, rarity). |
 | `shard_images` | Images for a shard: source (`displate_cdn`, `hosted`, `user_photo`), URL or storage path, credit, uploader, primary flag, status (`active` / `broken` / `removed`). |
 | `profiles` | One per account: username, display name, avatar, bio, public/private (private by default), role (`user` / `admin`). |
-| `user_shards` | Per user per shard: quantity owned, quantity for trade, wishlist, hidden, acquired date. |
+| `user_shards` | Per user per shard: quantity owned, quantity for trade, favorite, wishlist, hidden, acquired date. |
 | `user_shard_notes` | A user's private note on a shard they've recorded. Its own table so notes stay private even when the collection is public. |
 
 **Set structures differ by drop type:**
@@ -106,6 +106,13 @@ Limited Drops are shown and tracked as rarity rows, each with its own count;
 the set counts as complete once any one rarity is complete, and its progress
 bar follows the rarity closest to done. Other set types have one rarity per
 design and show a single count.
+
+**Favorites and wishlist:** a favorite (heart) is a shard you love, owned
+or not; a wishlist entry (list icon) is one you want. Users arrange their
+favorites (`favorite_rank`); they sort first in My Collection in that order,
+and the fan at the top of it shows the first six, left to right. With
+no favorites it shows six owned shards, Ultra-Rares first, then Rares, then
+Commons, picked at random on each visit.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

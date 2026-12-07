@@ -138,6 +138,12 @@ await db.exec(`insert into public.user_shard_notes (user_id, shard_id, notes)
 ok('user can add a note to own shard', (await db.query(`select count(*)::int n from public.user_shard_notes`)).rows[0].n === 1);
 await errs('user cannot add a note for someone else',
   `insert into public.user_shard_notes (user_id, shard_id, notes) select '${BOB}', id, 'x' from public.shards limit 1`, 'policy');
+await db.exec(`update public.user_shards set is_favorite = true where user_id = '${ALICE}'`);
+ok('user can favorite a shard', (await db.query(`select count(*)::int n from public.user_shards where is_favorite`)).rows[0].n === 1);
+await db.exec(`update public.user_shards set favorite_rank = 3 where user_id = '${ALICE}'`);
+ok('user can order favorites', (await db.query(`select favorite_rank from public.user_shards where user_id = '${ALICE}'`)).rows[0].favorite_rank === 3);
+await errs('only favorites have a favorite order',
+  `update public.user_shards set is_favorite = false where user_id = '${ALICE}'`, 'check');
 await errs('cannot trade more than owned',
   `update public.user_shards set qty_for_trade = 5 where user_id = '${ALICE}'`, 'check');
 

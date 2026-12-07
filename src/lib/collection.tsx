@@ -17,9 +17,25 @@ export type Holding = {
   qty_owned: number;
   qty_for_trade: number;
   on_wishlist: boolean;
+  is_favorite: boolean;
+  /** Position among the user's favorites; lower comes first. */
+  favorite_rank: number | null;
 };
 
-const EMPTY: Holding = { qty_owned: 0, qty_for_trade: 0, on_wishlist: false };
+const EMPTY: Holding = {
+  qty_owned: 0,
+  qty_for_trade: 0,
+  on_wishlist: false,
+  is_favorite: false,
+  favorite_rank: null,
+};
+
+/** Sort favorites by the user's chosen order (unranked last). */
+export function byFavoriteRank(a: Holding, b: Holding) {
+  const ra = a.favorite_rank ?? Number.MAX_SAFE_INTEGER;
+  const rb = b.favorite_rank ?? Number.MAX_SAFE_INTEGER;
+  return ra - rb;
+}
 
 type CollectionState = {
   /** True once the user's collection has loaded (or there's no user). */
@@ -29,6 +45,8 @@ type CollectionState = {
   get: (shardId: number) => Holding;
   /** Change a shard's record; saved to the database right away. */
   update: (shardId: number, change: Partial<Holding>) => Promise<void>;
+  /** Save a new favorites order: shard ids, first to last. */
+  reorderFavorites: (shardIds: number[]) => Promise<void>;
   error: string | null;
 };
 
@@ -64,7 +82,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     let cancelled = false;
     supabase
       .from("user_shards")
-      .select("shard_id, qty_owned, qty_for_trade, on_wishlist")
+      .select("shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank")
       .eq("user_id", user.id)
       .range(0, 9999)
       .then(({ data, error: err }) => {
@@ -76,6 +94,8 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
             qty_owned: row.qty_owned,
             qty_for_trade: row.qty_for_trade,
             on_wishlist: row.on_wishlist,
+            is_favorite: row.is_favorite,
+            favorite_rank: row.favorite_rank,
           });
         }
         setState({ userId: user.id, map });
@@ -94,7 +114,14 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       const next: Holding = { ...before, ...change };
       next.qty_owned = Math.max(0, next.qty_owned);
       next.qty_for_trade = Math.min(Math.max(0, next.qty_for_trade), next.qty_owned);
-      const isEmpty = next.qty_owned === 0 && !next.on_wishlist;
+      // New favorites go to the end of the list; unfavoriting drops the place.
+      if (!next.is_favorite) next.favorite_rank = null;
+      else if (!before.is_favorite) {
+        let last = 0;
+        for (const h of holdingsRef.current.values()) last = Math.max(last, h.favorite_rank ?? 0);
+        next.favorite_rank = last + 1;
+      }
+      const isEmpty = next.qty_owned === 0 && !next.on_wishlist && !next.is_favorite;
 
       // Show the change immediately; roll back if saving fails.
       setHoldings((prev) => {
@@ -131,9 +158,34 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     [user, setHoldings],
   );
 
+  const reorderFavorites = useCallback(
+    async (shardIds: number[]) => {
+      if (!user) return;
+      const before = holdingsRef.current;
+      const rows = shardIds
+        .filter((id) => before.get(id)?.is_favorite)
+        .map((id, i) => ({ ...before.get(id)!, favorite_rank: i + 1, shard_id: id }));
+      setHoldings((prev) => {
+        const m = new Map(prev);
+        for (const { shard_id, ...h } of rows) m.set(shard_id, h);
+        return m;
+      });
+      setError(null);
+      const { error: err } = await supabase.from("user_shards").upsert(
+        rows.map((r) => ({ user_id: user.id, ...r })),
+        { onConflict: "user_id,shard_id" },
+      );
+      if (err) {
+        setError("Couldn't save the new order. Please try again.");
+        setHoldings(() => before);
+      }
+    },
+    [user, setHoldings],
+  );
+
   const value = useMemo<CollectionState>(
-    () => ({ loaded, signedIn: !!user, holdings, get, update, error }),
-    [loaded, user, holdings, get, update, error],
+    () => ({ loaded, signedIn: !!user, holdings, get, update, reorderFavorites, error }),
+    [loaded, user, holdings, get, update, reorderFavorites, error],
   );
 
   return (

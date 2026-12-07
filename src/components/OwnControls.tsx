@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCollection } from "@/lib/collection";
 
 /**
- * Owned count + wishlist toggle for one shard. Signed-out visitors get a
+ * Owned count plus favorite and wishlist toggles for one shard. Signed-out visitors get a
  * prompt to sign in instead.
  */
 export function OwnControls({
@@ -72,12 +72,12 @@ export function OwnControls({
       )}
       <button
         type="button"
-        onClick={() => update(shardId, { on_wishlist: !h.on_wishlist })}
-        aria-pressed={h.on_wishlist}
-        aria-label={h.on_wishlist ? `Remove ${name} from wishlist` : `Add ${name} to wishlist`}
-        title={h.on_wishlist ? "On your wishlist" : "Add to wishlist"}
+        onClick={() => update(shardId, { is_favorite: !h.is_favorite })}
+        aria-pressed={h.is_favorite}
+        aria-label={h.is_favorite ? `Remove ${name} from favorites` : `Add ${name} to favorites`}
+        title={h.is_favorite ? "One of your favorites" : "Favorite"}
         className={`${btn} inline-flex items-center justify-center rounded-full border ${
-          h.on_wishlist
+          h.is_favorite
             ? "border-pink-300 bg-pink-50 text-pink-600"
             : "border-line bg-surface text-muted hover:text-pink-600"
         }`}
@@ -85,10 +85,41 @@ export function OwnControls({
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M12 20.5s-7.5-4.6-9.4-9.3C1.3 7.9 3.4 4.5 6.8 4.5c2 0 3.5 1.1 4.2 2.4.7-1.3 2.2-2.4 4.2-2.4 3.4 0 5.5 3.4 4.2 6.7-1.9 4.7-9.4 9.3-9.4 9.3Z"
-            fill={h.on_wishlist ? "currentColor" : "none"}
+            fill={h.is_favorite ? "currentColor" : "none"}
             stroke="currentColor"
             strokeWidth="1.8"
           />
+        </svg>
+      </button>
+      <button
+        type="button"
+        onClick={() => update(shardId, { on_wishlist: !h.on_wishlist })}
+        aria-pressed={h.on_wishlist}
+        aria-label={h.on_wishlist ? `Remove ${name} from wishlist` : `Add ${name} to wishlist`}
+        title={h.on_wishlist ? "On your wishlist" : "Add to wishlist"}
+        className={`${btn} inline-flex items-center justify-center rounded-full border ${
+          h.on_wishlist
+            ? "border-accent/40 bg-accent-soft text-accent"
+            : "border-line bg-surface text-muted hover:text-accent"
+        }`}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 6h11M9 12h11M9 18h6" />
+          {h.on_wishlist ? (
+            <path d="M3.5 6h.01M3.5 12h.01M16.5 18.2l1.8 1.8 3.2-3.6" />
+          ) : (
+            <path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01M19 15.5v5M16.5 18h5" />
+          )}
         </svg>
       </button>
     </div>

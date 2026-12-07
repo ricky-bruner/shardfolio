@@ -89,7 +89,7 @@ export function progressLabel(p: SetProgress) {
   return `${p.owned}/${p.total}`;
 }
 
-export type OwnershipFilter = "all" | "owned" | "missing" | "wishlist" | "trade";
+export type OwnershipFilter = "all" | "owned" | "missing" | "favorites" | "wishlist" | "trade";
 
 export function matchesOwnership(
   shard: CatalogShard,
@@ -102,6 +102,8 @@ export function matchesOwnership(
       return h.qty_owned > 0;
     case "missing":
       return h.qty_owned === 0;
+    case "favorites":
+      return h.is_favorite;
     case "wishlist":
       return h.on_wishlist;
     case "trade":

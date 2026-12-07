@@ -4,14 +4,25 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import type { CatalogSet, CatalogShard } from "@/lib/catalog";
-import { useCollection } from "@/lib/collection";
+import { byFavoriteRank, useCollection } from "@/lib/collection";
 import { progressLabel, setProgress } from "@/lib/progress";
+import { FavoritesTab, SHOWCASE_SIZE } from "./FavoritesTab";
 import { BandStat, PageBand } from "./PageBand";
-import { pickFeatured, ShardFan } from "./ShardFan";
+import { centerFirst, pickFeatured, ShardFan } from "./ShardFan";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "wishlist" | "duplicates";
+type Tab = "owned" | "favorites" | "sets" | "wishlist" | "duplicates";
+
+const RARITY_ORDER: Record<string, number> = { U: 0, R: 1, C: 2 };
+
+/** A repeatable shuffle key: the same shard and seed always rank the same. */
+function shuffleRank(id: number, seed: number) {
+  let h = (id ^ seed) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
+  return (h ^ (h >>> 16)) >>> 0;
+}
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile } = useAuth();
@@ -39,6 +50,29 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
     const complete = sets.filter((set) => setProgress(set, get).complete).length;
     return { total, unique, spares, wish, byRarity, complete };
   }, [allShards, sets, get]);
+
+  // New random pick on each visit, but steady while you click around.
+  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const showcase = useMemo(() => {
+    const usable = allShards.filter((s) => s.image_url && s.image_status !== "broken");
+    // The user's first favorites, left to right in their chosen order.
+    const favorites = usable
+      .filter((s) => get(s.shard_id).is_favorite)
+      .sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
+    if (favorites.length) {
+      return { shards: favorites.slice(0, SHOWCASE_SIZE), favorites: true };
+    }
+    // Otherwise a random pick from what they own, rarest in the middle.
+    const picked = usable
+      .filter((s) => get(s.shard_id).qty_owned > 0)
+      .sort(
+        (a, b) =>
+          (RARITY_ORDER[a.rarity_code] ?? 3) - (RARITY_ORDER[b.rarity_code] ?? 3) ||
+          shuffleRank(a.shard_id, seed) - shuffleRank(b.shard_id, seed),
+      )
+      .slice(0, SHOWCASE_SIZE);
+    return { shards: centerFirst(picked), favorites: false };
+  }, [allShards, get, seed]);
 
   if (!ready || (user && !loaded)) {
     return (
@@ -81,68 +115,88 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   }
 
   const name = profile?.username ?? user.email ?? "You";
-  const owned = allShards.filter((s) => get(s.shard_id).qty_owned > 0);
-  const wishlist = allShards.filter((s) => get(s.shard_id).on_wishlist);
-  const duplicates = allShards.filter((s) => get(s.shard_id).qty_owned > 1);
+  // Favorites come first in every list, in the user's order; the rest keep
+  // catalog order (sort is stable).
+  const favoritesFirst = (list: CatalogShard[]) =>
+    [...list].sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
+  const owned = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 0));
+  const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
+  const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
+  const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
 
   const pct = allShards.length ? Math.round((stats.unique / allShards.length) * 100) : 0;
 
   return (
     <>
-      <PageBand className="py-10 md:py-14">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-          <span className="rounded-full p-1 ring-2 ring-white/20">
-            <Avatar name={name} size={84} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
-              My Collection
-            </p>
-            <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
-              {profile?.display_name || (profile?.username ? `@${profile.username}` : name)}
-            </h1>
-            <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
-              {profile?.display_name && profile.username && <span>@{profile.username}</span>}
-              {!profile?.username && (
-                <Link href="/welcome/" className="font-medium text-[#c7b4ff] hover:underline">
-                  Choose a username →
-                </Link>
-              )}
-              {profile && (
-                <Link
-                  href="/account/"
-                  className="rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-medium text-white/80 hover:bg-white/10"
-                  title="Change who can see your collection"
-                >
-                  {profile.is_public ? "Public collection" : "Private collection"}
-                </Link>
-              )}
-            </p>
+      <PageBand className="grid items-center gap-10 py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <span className="rounded-full p-1 ring-2 ring-white/20">
+              <Avatar name={name} size={84} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+                My Collection
+              </p>
+              <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
+                {profile?.display_name || (profile?.username ? `@${profile.username}` : name)}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
+                {profile?.display_name && profile.username && <span>@{profile.username}</span>}
+                {!profile?.username && (
+                  <Link href="/welcome/" className="font-medium text-[#c7b4ff] hover:underline">
+                    Choose a username →
+                  </Link>
+                )}
+                {profile && (
+                  <Link
+                    href="/account/"
+                    className="rounded-full border border-white/20 px-2.5 py-0.5 text-xs font-medium text-white/80 hover:bg-white/10"
+                    title="Change who can see your collection"
+                  >
+                    {profile.is_public ? "Public collection" : "Private collection"}
+                  </Link>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
+            <BandStat value={stats.unique} of={allShards.length} label="Shards owned" />
+            <BandStat value={stats.complete} of={sets.length} label="Sets complete" />
+            <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
+            <BandStat value={stats.byRarity.R} label="Rares" />
+            <BandStat value={stats.byRarity.C} label="Commons" />
+            <BandStat value={stats.spares} label="Duplicates" />
+            <BandStat value={stats.wish} label="Wishlist" />
+          </dl>
+
+          <div className="mt-8 max-w-xl">
+            <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+              <span>Catalog progress</span>
+              <span className="tabular-nums">{pct}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
         </div>
 
-        <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
-          <BandStat value={stats.unique} of={allShards.length} label="Shards owned" />
-          <BandStat value={stats.complete} of={sets.length} label="Sets complete" />
-          <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
-          <BandStat value={stats.byRarity.R} label="Rares" />
-          <BandStat value={stats.byRarity.C} label="Commons" />
-          <BandStat value={stats.spares} label="Duplicates" />
-          <BandStat value={stats.wish} label="Wishlist" />
-        </dl>
-
-        <div className="mt-8 max-w-xl">
-          <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
-            <span>Catalog progress</span>
-            <span className="tabular-nums">{pct}%</span>
-          </div>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
-            <div
-              className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]"
-              style={{ width: `${pct}%` }}
+        {showcase.shards.length > 0 && (
+          <div className="hidden sm:block">
+            <ShardFan
+              shards={showcase.shards}
+              className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
+              cardClass="w-32 md:w-40 xl:w-44"
             />
+            <p className="mt-2 text-center text-xs font-medium uppercase tracking-[0.14em] text-white/45">
+              {showcase.favorites ? "Your favorites" : "From your collection · tap ♥ to pick favorites"}
+            </p>
           </div>
-        </div>
+        )}
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
@@ -150,6 +204,9 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
+            </TabButton>
+            <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
+              Favorites
             </TabButton>
             <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
               Sets
@@ -184,10 +241,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               }
             />
           )}
+          {tab === "favorites" && <FavoritesTab shards={favorites} />}
           {tab === "wishlist" && (
             <ShardGrid
               shards={wishlist}
-              empty="Your wishlist is empty. Tap the heart on any shard to add it."
+              empty="Your wishlist is empty. Tap the list button on any shard to add it."
             />
           )}
           {tab === "duplicates" && (

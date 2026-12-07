@@ -176,6 +176,7 @@ export function CatalogBrowser({ sets }: Props) {
                 <option value="all">All shards</option>
                 <option value="owned">Owned</option>
                 <option value="missing">Missing</option>
+                <option value="favorites">Favorites</option>
                 <option value="wishlist">Wishlist</option>
                 <option value="trade">Duplicates</option>
               </select>

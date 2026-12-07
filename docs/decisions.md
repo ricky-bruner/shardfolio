@@ -111,9 +111,19 @@ design and show a single count.
 or not; a wishlist entry (list icon) is one you want. Users arrange their
 favorites (`favorite_rank`); they sort first in My Collection in that order,
 and the showcase at the top of it shows the first six. Each user picks its
-layout (`profiles.showcase_style`): `fan` (default; #1 just right of
-centre, then alternating sides outward) or `stacked` (two rows of three;
-#1–3 in front, #4–6 behind, each row with its first in the middle). With
+layout (`profiles.showcase_style`) from a dropdown:
+
+- `fan` (default): #1 just right of centre, then alternating sides outward.
+- `stacked`: two rows of three; #1–3 in front, #4–6 behind, each row with
+  its first in the middle.
+- `chaos`: plates tossed in a heap at wild angles and sizes, some nearly
+  upside down, #1 on top; re-thrown each visit or with "Throw again".
+  Each plate keeps its own scratches, grime and worn corner edge.
+  Hovering a plate picks it up.
+- `sleeved`: a neat 3 × 2 grid, each plate in a clear protective sleeve.
+- `binder`: a binder pocket page with ring holes; empty pockets stay empty.
+
+The neat layouts read left to right, top to bottom. With
 no favorites it shows six owned shards, Ultra-Rares first, then Rares, then
 Commons, picked at random on each visit.
 

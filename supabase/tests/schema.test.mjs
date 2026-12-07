@@ -128,6 +128,8 @@ await db.exec(`update public.profiles set bio = 'hi' where id = '${ALICE}'`);
 ok('user can edit own bio', (await db.query(`select bio from public.profiles where id = '${ALICE}'`)).rows[0].bio === 'hi');
 await db.exec(`update public.profiles set showcase_style = 'stacked' where id = '${ALICE}'`);
 ok('user can pick a showcase style', (await db.query(`select showcase_style from public.profiles where id = '${ALICE}'`)).rows[0].showcase_style === 'stacked');
+await db.exec(`update public.profiles set showcase_style = 'binder' where id = '${ALICE}'`);
+ok('newer showcase styles accepted', (await db.query(`select showcase_style from public.profiles where id = '${ALICE}'`)).rows[0].showcase_style === 'binder');
 await errs('unknown showcase style rejected', `update public.profiles set showcase_style = 'spiral' where id = '${ALICE}'`, 'check');
 const other = await db.query(`update public.profiles set bio = 'hacked' where id = '${BOB}' returning id`);
 ok("user cannot edit someone else's profile", other.rows.length === 0);

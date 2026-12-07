@@ -11,7 +11,7 @@ import {
 } from "react";
 import { supabase } from "./supabase";
 
-export type ShowcaseStyle = "fan" | "stacked";
+export type ShowcaseStyle = "fan" | "stacked" | "chaos" | "sleeved" | "binder";
 
 export type Profile = {
   id: string;

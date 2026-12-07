@@ -9,7 +9,8 @@ import { progressLabel, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
 import { FavoritesTab, SHOWCASE_SIZE } from "./FavoritesTab";
 import { BandStat, PageBand } from "./PageBand";
-import { centerFirst, pickFeatured, ShardFan, ShardStacks } from "./ShardFan";
+import { pickFeatured, ShardFan } from "./ShardFan";
+import { Showcase, SHOWCASE_STYLES } from "./Showcase";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
@@ -53,7 +54,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   }, [allShards, sets, get]);
 
   // New random pick on each visit, but steady while you click around.
-  const [seed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   const showcase = useMemo(() => {
     const usable = allShards.filter((s) => s.image_url && s.image_status !== "broken");
     // In priority order; each layout decides where #1, #2… go.
@@ -203,43 +204,35 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
         {showcase.shards.length > 0 && (
           <div className="hidden sm:block">
-            {showcaseStyle === "stacked" ? (
-              <ShardStacks
-                shards={showcase.shards}
-                className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
-                cardClass="w-32 md:w-36 xl:w-40"
-              />
-            ) : (
-              <ShardFan
-                shards={centerFirst(showcase.shards)}
-                className="mx-auto h-80 w-full max-w-[36rem] md:h-96 xl:h-[26rem]"
-                cardClass="w-32 md:w-40 xl:w-44"
-              />
-            )}
-            <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <Showcase shards={showcase.shards} style={showcaseStyle} seed={seed} />
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">
                 {showcase.favorites ? "Your favorites" : "From your collection · tap ♥ to pick favorites"}
               </p>
               {profile && (
-                <div
-                  role="group"
-                  aria-label="Showcase layout"
-                  className="inline-flex rounded-full border border-white/15 p-0.5 text-xs font-medium"
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-white/60">
+                  Layout
+                  <select
+                    value={showcaseStyle}
+                    onChange={(e) => chooseStyle(e.target.value as ShowcaseStyle)}
+                    className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white outline-none hover:bg-white/15 focus:border-white/50 [&>option]:text-ink"
+                  >
+                    {SHOWCASE_STYLES.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {showcaseStyle === "chaos" && (
+                <button
+                  type="button"
+                  onClick={() => setSeed((n) => (n + 1) % 2 ** 31)}
+                  className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
                 >
-                  {(["fan", "stacked"] as const).map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={showcaseStyle === v}
-                      onClick={() => chooseStyle(v)}
-                      className={`rounded-full px-3 py-1 ${
-                        showcaseStyle === v ? "bg-white text-ink" : "text-white/70 hover:text-white"
-                      }`}
-                    >
-                      {v === "fan" ? "Fan" : "Stacked"}
-                    </button>
-                  ))}
-                </div>
+                  Throw again
+                </button>
               )}
             </div>
           </div>

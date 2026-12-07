@@ -23,13 +23,29 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const description =
+  "Browse every Displate Shard and track your collection. Fan-made, not affiliated with Displate.";
+
 export const metadata: Metadata = {
+  // Absolute base for share images and links. Override with
+  // NEXT_PUBLIC_SITE_URL when building for somewhere else.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://shardfolio.com"),
   title: {
     default: "Shardfolio",
     template: "%s · Shardfolio",
   },
-  description:
-    "Browse every Displate Shard and track your collection. Fan-made, not affiliated with Displate.",
+  description,
+  applicationName: "Shardfolio",
+  openGraph: {
+    title: "Shardfolio: every Displate Shard in one place",
+    siteName: "Shardfolio",
+    type: "website",
+    locale: "en_US",
+    description,
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

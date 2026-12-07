@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { OwnControls, OwnedMark } from "@/components/OwnControls";
@@ -29,13 +29,24 @@ export async function generateStaticParams() {
 
 export async function generateMetadata(
   props: PageProps<"/sets/[slug]">,
+  parent: ResolvingMetadata,
 ): Promise<Metadata> {
   const { slug } = await props.params;
   const set = (await getSets()).find((s) => s.slug === slug);
   if (!set) return {};
+  const title = `${set.creator} · ${set.name}`;
+  const description = `All ${set.shards.length} shards in the ${set.creator} ${set.name} ${set.dropType}.`;
   return {
-    title: `${set.creator} · ${set.name}`,
-    description: `All ${set.shards.length} shards in the ${set.creator} ${set.name} ${set.dropType}.`,
+    title,
+    description,
+    // Keep the site-wide share image (setting openGraph here would drop it).
+    openGraph: {
+      title,
+      description,
+      siteName: "Shardfolio",
+      type: "website",
+      images: (await parent).openGraph?.images ?? [],
+    },
   };
 }
 

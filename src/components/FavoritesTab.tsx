@@ -141,7 +141,7 @@ export function FavoritesTab({ shards }: { shards: CatalogShard[] }) {
   );
 }
 
-function ArrowButton({
+export function ArrowButton({
   label,
   disabled,
   onClick,

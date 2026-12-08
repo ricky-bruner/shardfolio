@@ -526,3 +526,24 @@ body {
 .select-pill-light {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
 }
+
+/* --- Set ideas ------------------------------------------------------------ */
+
+/* An unfilled idea slot: a dashed pocket in its finish's colour. */
+.idea-slot-empty {
+  position: relative;
+  display: flex;
+  aspect-ratio: 5 / 7;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.7rem;
+  border: 1.5px dashed #b3aa9b;
+  background: rgb(23 21 28 / 0.03);
+  color: #8a8174;
+}
+.idea-slot-empty[data-rarity="R"] { border-color: #a99cf0; }
+.idea-slot-empty[data-rarity="U"] { border-color: #d6a93f; }
+/* Small stacked plates on idea tiles: a hairline frame so the art shows. */
+.idea-stacks .shard-frame { padding: 1px; }
+.idea-stacks .shard-frame > img,
+.idea-stacks .shard-frame > .shard-placeholder { border-radius: calc(0.7rem - 1px); }

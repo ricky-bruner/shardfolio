@@ -25,6 +25,18 @@ sign-in and data from the browser, protected by row-level security. Next.js
 is used in static-export mode so a move to Vercel later is a config change,
 not a rewrite.
 
+User content (set ideas, later public profiles) isn't known at build time,
+so it gets one page that reads an id from the address (`/ideas/view/?id=…`)
+instead of a pre-built page per item.
+
+One small server piece exists: the `displate-preview` Supabase Edge Function
+([`supabase/functions/`](../supabase/functions/)). When a signed-in user pastes
+a Displate design link into a set idea, it reads that one page's standard
+preview tags (name, artist, image), the way a chat app previews a link, and
+caches the result in `design_refs` so each design is fetched at most once.
+Images stay on Displate's CDN. Deploy it from the Supabase dashboard (Edge
+Functions → Deploy a new function → Via editor).
+
 ## Sign-in
 
 Email only, no passwords: Supabase emails a one-time link and code. Sessions
@@ -104,6 +116,10 @@ collections.
 | `user_shard_notes` | A user's private note on a shard they've recorded. Its own table so notes stay private even when the collection is public. |
 | `misprints` | A known misprint of one shard: kind (`box` = wrong art or name on the packaging, `shard` = the plate itself is wrong), label (what was printed instead), description, whether Displate replaced it, source link. Catalog data. |
 | `user_misprints` | Per user per misprint: quantity owned. |
+| `design_refs` | Displate designs pasted into set ideas: Displate id, name, artist, CDN image URL. Written only by the `displate-preview` function. |
+| `set_ideas` | A user's fan-made set: title, theme, drop type, `draft` / `published`, `hidden` (moderation). |
+| `set_idea_slots` | One artwork per slot: a catalog shard or a `design_refs` row. |
+| `set_idea_likes` / `set_idea_reports` | "Want this" votes and reports on published ideas. |
 
 **Set structures differ by drop type:**
 
@@ -157,6 +173,27 @@ amber chip on the art links to a "Known misprints" panel under the grid,
 where the correct art carries a "Printed as …" stamp (we have no images of
 the misprints themselves). Owned misprints get their own tab in My
 Collection and every known one is on the Oddities page (`/oddities/`).
+
+**Set ideas:** the first community feature. A user names a set, picks a
+drop type and fills its slots; the drop type fixes the shape, matching the
+real structures (Secret Drop 3 C / 2 R / 1 U, Limited Drop six designs in
+every finish, Artist Drop six Rares, Event Exclusive five Commons). A slot
+holds a catalog shard or a pasted Displate design, and the same design can't
+appear twice. Every design in an idea comes from one maker: Artist Drop ideas
+from one independent Displate artist, every other drop type from one licensed
+brand, and ideas are labelled with it. Displate marks each licensed design
+with its brand (`displate.com/licensed/<slug>`); `creators.displate_brand_slug`
+links each catalog brand to its Displate brand, so catalog shards and pasted
+designs of the same brand can mix. The database enforces this
+(`slot_maker()`), and the builder only offers designs that fit. Ideas start as drafts; publishing needs every slot filled and a
+username, which is shown on the idea even if the profile is private (the
+builder says so). Slots only change while an idea is a draft, so editing a
+published idea takes it down until it's republished; likes are kept. Others
+can "want" (like) a published idea and report it; who liked what stays
+private, only counts are shown. Admins hide ideas with `set_idea_hidden()`.
+At most 20 new ideas per user per day. Every idea says it's a fan idea, not a
+real or announced set. Pages: `/ideas/`, `/ideas/new/` (also edits with
+`?id=`), `/ideas/view/?id=`.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

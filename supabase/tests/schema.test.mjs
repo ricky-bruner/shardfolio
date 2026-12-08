@@ -22,6 +22,11 @@ await db.exec(`
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
+  -- Like Supabase: new tables, sequences and functions in public are fully
+  -- granted to anon and authenticated unless a migration revokes them.
+  alter default privileges in schema public grant all on tables to anon, authenticated;
+  alter default privileges in schema public grant all on sequences to anon, authenticated;
+  alter default privileges in schema public grant all on functions to anon, authenticated;
 `);
 
 for (const f of migrationFiles) {
@@ -54,7 +59,7 @@ await db.exec(`
   update public.profiles set username = 'alice', is_public = true where id = '${ALICE}';
   update public.profiles set username = 'bob' where id = '${BOB}';
 
-  insert into public.creators (name, code) values ('Cyberpunk 2077', 'CP');
+  insert into public.creators (name, code, displate_brand_slug) values ('Cyberpunk 2077', 'CP', 'cyberpunk-2077');
   insert into public.creators (name, code, kind) values ('Some Artist', 'ART', 'artist');
   insert into public.series (drop_type_id, name, code)
     select id, 'Neo Futures Collection', 'NF' from public.drop_types where code = 'SD';
@@ -164,7 +169,7 @@ await as('authenticated', ALICE);
 ok("alice cannot see bob's private collection", (await db.query(`select count(*)::int n from public.user_shards where user_id = '${BOB}'`)).rows[0].n === 0);
 await as('anon');
 ok('anon sees only public collections', (await db.query(`select count(*)::int n from public.user_shards`)).rows[0].n === 1);
-await errs('anon cannot read notes', `select * from public.user_shard_notes`, 'permission');
+ok('anon cannot read notes', (await db.query(`select count(*)::int n from public.user_shard_notes`)).rows[0].n === 0);
 await errs('anon cannot delete accounts', `select public.delete_my_account()`, 'permission');
 await as('authenticated', BOB);
 ok("notes stay private even on a public collection",
@@ -194,6 +199,135 @@ ok("alice cannot see bob's private misprints", (await db.query(`select count(*):
 await as('anon');
 ok('anon can read misprints', (await db.query(`select count(*)::int n from public.misprints`)).rows[0].n === 1);
 ok('anon sees only public owned misprints', (await db.query(`select count(*)::int n from public.user_misprints`)).rows[0].n === 1);
+await as('authenticated', BOB);
+
+console.log('\nset ideas');
+await asOwner();
+await db.exec(`
+  -- 1-6: licensed Cyberpunk designs; 11-13 by one artist; 21 by another; 31 another brand.
+  insert into public.design_refs (displate_id, name, artist_name, artist_nick, brand_slug, brand_name, image_url)
+  select g, 'Design ' || g, 'Cyberpunk 2077 Official', 'cyberpunk', 'cyberpunk-2077', 'Cyberpunk 2077 Official', 'https://cdn.displate.com/artwork/857x1200/d' || g || '.jpg'
+  from generate_series(1, 6) g;
+  insert into public.design_refs (displate_id, name, artist_name, artist_nick, image_url)
+  select g, 'Art ' || g, 'Some Artist', 'someartist', 'https://cdn.displate.com/artwork/857x1200/a' || g || '.jpg'
+  from generate_series(11, 13) g;
+  insert into public.design_refs (displate_id, name, artist_name, artist_nick, image_url)
+  values (21, 'Other art', 'Other Artist', 'otherartist', 'https://cdn.displate.com/artwork/857x1200/o.jpg');
+  insert into public.design_refs (displate_id, name, artist_name, artist_nick, brand_slug, brand_name, image_url)
+  values (31, 'Ciri', 'Witcher 3', 'witcher3', 'the-witcher', 'Witcher 3', 'https://cdn.displate.com/artwork/857x1200/w.jpg');
+`);
+const SD = `(select id from public.drop_types where code = 'SD')`;
+const EE = `(select id from public.drop_types where code = 'EE')`;
+const ref = (n) => `(select id from public.design_refs where displate_id = ${n})`;
+await as('authenticated', ALICE);
+await errs('users cannot add designs directly',
+  `insert into public.design_refs (displate_id, name, image_url) values (99, 'x', 'https://cdn.displate.com/x.jpg')`, 'permission denied|row-level security');
+const ideaA = (await db.query(`insert into public.set_ideas (author_id, title, theme, drop_type_id)
+  values ('${ALICE}', 'Neon Folklore', 'Old myths, city lights', ${SD}) returning id`)).rows[0].id;
+await errs('cannot post an idea as someone else',
+  `insert into public.set_ideas (author_id, title, drop_type_id) values ('${BOB}', 'x', ${SD})`, 'row-level security');
+await errs('cannot publish with empty slots',
+  `update public.set_ideas set status = 'published' where id = ${ideaA}`, 'fill every slot');
+await db.exec(`insert into public.set_idea_slots (idea_id, position, shard_id)
+  select ${ideaA}, 1, id from public.shards where item_code = 'CP-NF-C1-SD'`);
+await errs('same artwork twice in one idea is refused',
+  `insert into public.set_idea_slots (idea_id, position, shard_id)
+   select ${ideaA}, 2, id from public.shards where item_code = 'CP-NF-C1-SD'`, 'unique');
+await errs('a slot needs exactly one artwork',
+  `insert into public.set_idea_slots (idea_id, position) values (${ideaA}, 2)`, 'check');
+await errs('brand ideas refuse independent artists',
+  `insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${ideaA}, 2, ${ref(11)})`, 'one licensed brand');
+await errs('brand ideas refuse other brands',
+  `insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${ideaA}, 2, ${ref(31)})`, 'same brand');
+for (let p = 2; p <= 6; p++)
+  await db.exec(`insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${ideaA}, ${p}, ${ref(p)})`);
+ok('catalog shard and Displate designs of one brand mix', (await db.query(`select count(*)::int n from public.set_idea_slots where idea_id = ${ideaA}`)).rows[0].n === 6);
+const AD = `(select id from public.drop_types where code = 'AD')`;
+const adIdea = (await db.query(`insert into public.set_ideas (author_id, title, drop_type_id) values ('${ALICE}', 'Artist set', ${AD}) returning id`)).rows[0].id;
+await errs('artist ideas refuse licensed designs',
+  `insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${adIdea}, 1, ${ref(1)})`, 'independent artists');
+await errs('artist ideas refuse a second artist, even in one statement',
+  `insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${adIdea}, 1, ${ref(11)}), (${adIdea}, 2, ${ref(21)})`, 'same artist');
+await db.exec(`insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${adIdea}, 1, ${ref(11)}), (${adIdea}, 2, ${ref(12)})`);
+ok('one artist fills an artist idea', (await db.query(`select count(*)::int n from public.set_idea_slots where idea_id = ${adIdea}`)).rows[0].n === 2);
+await errs('switching an artist idea to a brand drop type is refused',
+  `update public.set_ideas set drop_type_id = ${SD} where id = ${adIdea}`, 'clear the slots');
+ok('card names the artist', (await db.query(`select maker_kind, maker_name from public.set_idea_cards where id = ${adIdea}`)).rows[0].maker_name === 'Some Artist');
+await db.exec(`delete from public.set_ideas where id = ${adIdea}`);
+await errs('cannot set published_at yourself', `update public.set_ideas set published_at = now() where id = ${ideaA}`, 'permission denied');
+await errs('cannot hide your own idea', `update public.set_ideas set hidden = true where id = ${ideaA}`, 'permission denied');
+await as('anon');
+ok('drafts are private', (await db.query(`select count(*)::int n from public.set_idea_cards`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+await db.exec(`update public.set_ideas set status = 'published' where id = ${ideaA}`);
+ok('publishing stamps published_at', (await db.query(`select published_at from public.set_ideas where id = ${ideaA}`)).rows[0].published_at !== null);
+await db.exec(`update public.set_idea_slots set design_ref_id = ${ref(1)} where idea_id = ${ideaA} and position = 2`);
+ok('slots are locked once published', (await db.query(`select design_ref_id = ${ref(2)} as same from public.set_idea_slots where idea_id = ${ideaA} and position = 2`)).rows[0].same === true);
+const rows = (await db.query(`select count(*)::int n from public.set_idea_slots where idea_id = ${ideaA}`)).rows[0].n;
+await db.exec(`delete from public.set_idea_slots where idea_id = ${ideaA}`);
+ok('published slots cannot be removed', (await db.query(`select count(*)::int n from public.set_idea_slots where idea_id = ${ideaA}`)).rows[0].n === rows && rows === 6);
+const eeIdea = (await db.query(`insert into public.set_ideas (author_id, title, drop_type_id) values ('${ALICE}', 'Five', ${EE}) returning id`)).rows[0].id;
+await errs('event exclusive ideas have five slots',
+  `insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${eeIdea}, 6, ${ref(1)})`, 'fewer slots');
+await errs('cannot like your own idea',
+  `insert into public.set_idea_likes (user_id, idea_id) values ('${ALICE}', ${ideaA})`, 'row-level security');
+
+await as('anon');
+const card = (await db.query(`select * from public.set_idea_cards`)).rows;
+ok('visitors see published ideas only', card.length === 1 && card[0].id === ideaA);
+ok('card names the catalog brand', card[0].maker_kind === 'brand' && card[0].maker_name === 'Cyberpunk 2077');
+ok('card shows author, drop type and likes', card[0].author_username === 'alice' && card[0].drop_type_code === 'SD' && card[0].like_count === 0 && card[0].is_mine === false);
+ok('visitors see published slots', (await db.query(`select count(*)::int n from public.set_idea_slots`)).rows[0].n === 6);
+await errs('visitors cannot read likes', `select * from public.set_idea_likes`, 'permission denied');
+
+await as('authenticated', BOB);
+await db.exec(`insert into public.set_idea_likes (user_id, idea_id) values ('${BOB}', ${ideaA})`);
+const bobCard = (await db.query(`select like_count, liked_by_me from public.set_idea_cards where id = ${ideaA}`)).rows[0];
+ok('likes are counted', bobCard.like_count === 1 && bobCard.liked_by_me === true);
+await errs('cannot like a draft',
+  `insert into public.set_idea_likes (user_id, idea_id) values ('${BOB}', ${eeIdea})`, 'row-level security');
+await db.exec(`update public.set_ideas set title = 'Hijacked' where id = ${ideaA}`);
+await db.exec(`delete from public.set_ideas where id = ${ideaA}`);
+await as('anon');
+ok('others cannot edit or delete an idea', (await db.query(`select title from public.set_idea_cards where id = ${ideaA}`)).rows[0]?.title === 'Neon Folklore');
+
+await as('authenticated', BOB);
+await db.exec(`insert into public.set_idea_reports (idea_id, reporter_id, reason) values (${ideaA}, '${BOB}', 'Not shard art')`);
+ok('reporters cannot read reports', (await db.query(`select count(*)::int n from public.set_idea_reports`)).rows[0].n === 0);
+await errs('only admins can hide ideas', `select public.set_idea_hidden(${ideaA}, true)`, 'only admins');
+// Bob's profile is private, but publishing shows his username.
+const ideaB = (await db.query(`insert into public.set_ideas (author_id, title, drop_type_id) values ('${BOB}', 'Bob set', ${EE}) returning id`)).rows[0].id;
+for (let p = 1; p <= 5; p++)
+  await db.exec(`insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${ideaB}, ${p}, ${ref(p)})`);
+await asOwner();
+await db.exec(`update public.profiles set username = null where id = '${BOB}'`);
+await as('authenticated', BOB);
+await errs('a username is needed to publish', `update public.set_ideas set status = 'published' where id = ${ideaB}`, 'username');
+await asOwner();
+await db.exec(`update public.profiles set username = 'bob' where id = '${BOB}'`);
+await as('authenticated', BOB);
+await db.exec(`update public.set_ideas set status = 'published' where id = ${ideaB}`);
+await as('anon');
+ok('private profiles still show their username on ideas', (await db.query(`select author_username from public.set_idea_cards where id = ${ideaB}`)).rows[0]?.author_username === 'bob');
+ok('private profile itself stays hidden', (await db.query(`select count(*)::int n from public.profiles where id = '${BOB}'`)).rows[0].n === 0);
+
+await as('authenticated', ADMIN);
+ok('admins read reports', (await db.query(`select count(*)::int n from public.set_idea_reports`)).rows[0].n === 1);
+await db.exec(`select public.set_idea_hidden(${ideaA}, true)`);
+await as('anon');
+ok('hidden ideas disappear', (await db.query(`select count(*)::int n from public.set_idea_cards where id = ${ideaA}`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+ok('authors still see their hidden idea', (await db.query(`select hidden from public.set_idea_cards where id = ${ideaA}`)).rows[0]?.hidden === true);
+
+await as('authenticated', BOB);
+let capped = false;
+try {
+  for (let i = 0; i < 20; i++)
+    await db.exec(`insert into public.set_ideas (author_id, title, drop_type_id) values ('${BOB}', 'Spam ${i}', ${SD})`);
+} catch (e) { capped = /too many/i.test(e.message); }
+ok('at most 20 new ideas a day', capped);
+await db.exec(`delete from public.set_ideas where title like 'Spam %'`);
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');

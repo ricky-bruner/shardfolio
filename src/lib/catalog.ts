@@ -6,7 +6,7 @@ export type CatalogShard = {
   item_code: string;
   variant_no: number;
   in_stock: boolean;
-  shard_status: "announced" | "released" | "retired";
+  shard_status: CatalogStatus;
   rarity: string;
   rarity_code: RarityCode;
   finish: string | null;
@@ -27,7 +27,7 @@ export type CatalogShard = {
   series_name: string;
   series_code: string;
   release_date: string | null;
-  series_status: "announced" | "released" | "retired";
+  series_status: CatalogStatus;
   drop_type: string;
   drop_type_code: DropTypeCode;
   creator_id: number;
@@ -54,7 +54,30 @@ export type Misprint = {
 };
 
 export type RarityCode = "C" | "R" | "U";
-export type DropTypeCode = "SD" | "LD" | "EE" | (string & {});
+
+/**
+ * teased: shown in Displate's promotional material, not announced;
+ * announced: officially coming; released: out; retired: no longer sold.
+ */
+export type CatalogStatus = "teased" | "announced" | "released" | "retired";
+/** The two "not out yet" states. */
+export type Unreleased = "teased" | "announced";
+
+export const UNRELEASED_LABEL: Record<Unreleased, string> = {
+  teased: "Teased",
+  announced: "Announced",
+};
+
+/**
+ * Whether a shard is out yet. Unreleased shards can be wishlisted and
+ * favorited but not owned, and stay out of totals and set progress.
+ */
+export function unreleased(s: CatalogShard): Unreleased | null {
+  if (s.shard_status === "teased" || s.series_status === "teased") return "teased";
+  if (s.shard_status === "announced" || s.series_status === "announced") return "announced";
+  return null;
+}
+export type DropTypeCode = "SD" | "LD" | "EE" | "AD" | (string & {});
 
 export type CatalogSet = {
   slug: string;
@@ -70,10 +93,12 @@ export type CatalogSet = {
   /** True when designs come in several finishes (Limited Drops). */
   multiFinish: boolean;
   collections: { name: string; url: string }[];
+  /** Set when none of the set is out yet. */
+  unreleased: Unreleased | null;
 };
 
 /** Display order for drop types; unknown types go last. */
-export const DROP_TYPE_ORDER: DropTypeCode[] = ["SD", "LD", "EE"];
+export const DROP_TYPE_ORDER: DropTypeCode[] = ["SD", "LD", "EE", "AD"];
 
 export const RARITY_LABEL: Record<RarityCode, string> = {
   C: "Common",
@@ -151,6 +176,7 @@ export function groupIntoSets(shards: CatalogShard[]): CatalogSet[] {
       designCount: designs.size,
       multiFinish: designs.size < list.length,
       collections: [...collections].map(([url, name]) => ({ url, name })),
+      unreleased: list.every((s) => unreleased(s)) ? unreleased(first) : null,
     });
     setSort.set(slug, first.set_sort);
   }

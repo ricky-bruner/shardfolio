@@ -13,7 +13,9 @@ import {
   groupIntoSets,
   type CatalogSet,
   type CatalogShard,
+  unreleased,
 } from "@/lib/catalog";
+import { UnreleasedBadge, unreleasedNote } from "@/components/UnreleasedBadge";
 import { rarityTiers } from "@/lib/progress";
 
 // Static export: every set page is generated at build time, nothing else.
@@ -89,9 +91,18 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
             )}
             <BandStat value={ultra} label="Ultra-Rare" />
           </dl>
-          <div className="mt-7 max-w-xs">
-            <SetProgressBadge set={set} large tone="dark" />
-          </div>
+          {set.unreleased ? (
+            <div className="mt-7 max-w-md">
+              <UnreleasedBadge status={set.unreleased} tone="dark" />
+              <p className="mt-2 text-sm text-white/60">
+                {unreleasedNote(set.unreleased)} You can wishlist these shards now.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-7 max-w-xs">
+              <SetProgressBadge set={set} large tone="dark" />
+            </div>
+          )}
           {set.collections.length > 0 && (
             <div className="mt-7">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/50">
@@ -172,7 +183,12 @@ function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolea
         <p className="text-sm font-semibold leading-snug">{shard.display_name}</p>
         <p className="font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
         {shard.finish && <p className="text-xs text-muted">{shard.finish}</p>}
-        <OwnControls shardId={shard.shard_id} name={shard.display_name} size="md" />
+        <OwnControls
+          shardId={shard.shard_id}
+          name={shard.display_name}
+          size="md"
+          canOwn={!unreleased(shard)}
+        />
         {shard.displate_art_url && (
           <a
             href={shard.displate_art_url}

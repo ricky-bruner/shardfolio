@@ -11,10 +11,13 @@ export function OwnControls({
   shardId,
   name,
   size = "sm",
+  canOwn = true,
 }: {
   shardId: number;
   name: string;
   size?: "sm" | "md";
+  /** False for shards that aren't out yet: wishlist and favorite only. */
+  canOwn?: boolean;
 }) {
   const { signedIn, loaded, get, update } = useCollection();
   const h = get(shardId);
@@ -34,7 +37,7 @@ export function OwnControls({
 
   return (
     <div className={`flex items-center gap-1.5 ${loaded ? "" : "pointer-events-none opacity-50"}`}>
-      {owned === 0 ? (
+      {!canOwn ? null : owned === 0 ? (
         <button
           type="button"
           onClick={() => update(shardId, { qty_owned: 1 })}

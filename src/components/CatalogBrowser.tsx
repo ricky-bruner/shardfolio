@@ -10,6 +10,7 @@ import {
 import { useCollection } from "@/lib/collection";
 import { matchesOwnership, rarityTiers, type OwnershipFilter } from "@/lib/progress";
 import { SetProgressBadge } from "./SetProgressBadge";
+import { UnreleasedBadge } from "./UnreleasedBadge";
 import { ShardTile } from "./ShardTile";
 import { TierHeading } from "./TierHeading";
 
@@ -252,6 +253,7 @@ function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shar
             : `${set.shards.length} shards`}
           {shards.length < set.shards.length && ` · ${shards.length} shown`}
         </span>
+        {set.unreleased && <UnreleasedBadge status={set.unreleased} />}
         <div className="mb-0.5 ml-auto flex items-center gap-5">
           <SetProgressBadge set={set} />
           <Link

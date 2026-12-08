@@ -70,7 +70,17 @@ and tested by `npm run test:db` (runs the migrations on PGlite, a real
 Postgres in WASM, and checks constraints and row-level security).
 
 Every table has an internal id plus `created_at` / `updated_at`. Catalog rows
-are never deleted; they use a `status`.
+are never deleted; they use a `status`:
+
+- `teased`: shown in Displate's promotional material, not announced.
+- `announced`: officially coming, not out yet.
+- `released`: out. `retired`: no longer sold.
+
+Teased and announced shards (or whole series) are "unreleased": they show
+a "Teased" / "Announced · not released" pill, can be wishlisted and
+favorited but not owned, and stay out of the headline totals, set progress
+and My Collection's Sets tab. This lets the site carry sets Displate has only
+shown so far (e.g. artist sets), so collectors can wishlist them early.
 
 **Item codes** (e.g. `CP-NF-U1-SD`) are stored as a unique column, not
 computed, because Displate's structure isn't regular enough to always derive
@@ -101,6 +111,9 @@ collections.
 - Limited Drop: 6 designs, each in every finish (C, R, U → 18 shards);
   Liberty Day has C and R only.
 - Event Exclusive: 5 Commons.
+- Artist Drop: sets by independent Displate artists (creator kind
+  `artist`); the structure varies by set. The first, Ellie MapleFox's, is six
+  Rares and is only teased so far.
 
 **Set progress:** a Limited Drop is really one set per rarity: collectors
 aim for every design in one rarity (all six Rares, say), not every card. So

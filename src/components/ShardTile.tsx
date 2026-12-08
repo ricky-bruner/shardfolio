@@ -1,4 +1,4 @@
-import { displateImage, RARITY_LABEL, type CatalogShard } from "@/lib/catalog";
+import { displateImage, RARITY_LABEL, unreleased, type CatalogShard } from "@/lib/catalog";
 import { MisprintIcon } from "./Misprints";
 import { OwnControls, OwnedMark } from "./OwnControls";
 
@@ -63,7 +63,7 @@ export function ShardTile({ shard }: { shard: CatalogShard }) {
           {shard.item_code}
         </p>
         <div className="mt-2">
-          <OwnControls shardId={shard.shard_id} name={shard.display_name} />
+          <OwnControls shardId={shard.shard_id} name={shard.display_name} canOwn={!unreleased(shard)} />
         </div>
       </figcaption>
     </figure>

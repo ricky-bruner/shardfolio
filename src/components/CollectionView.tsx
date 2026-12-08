@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
-import type { CatalogSet, CatalogShard, RarityCode } from "@/lib/catalog";
+import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { byFavoriteRank, useCollection } from "@/lib/collection";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
@@ -37,6 +37,10 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const [listView, setListView] = useState<ListView>("all");
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
+  // Totals, progress and the Sets tab only count what's actually out;
+  // teased / announced shards can still be wishlisted and favorited.
+  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
+  const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
 
   const stats = useMemo(() => {
     let total = 0;
@@ -54,9 +58,9 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
       }
       if (h.on_wishlist) wish++;
     }
-    const complete = sets.filter((set) => setProgress(set, get).complete).length;
+    const complete = releasedSets.filter((set) => setProgress(set, get).complete).length;
     return { total, unique, spares, wish, byRarity, complete };
-  }, [allShards, sets, get]);
+  }, [allShards, releasedSets, get]);
 
   // New random pick on each visit, but steady while you click around.
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
@@ -128,7 +132,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           </Link>
         </div>
         <ShardFan
-          shards={pickFeatured(allShards, 3, true)}
+          shards={pickFeatured(releasedShards, 3, true)}
           className="mx-auto hidden h-72 w-full max-w-sm sm:block"
           cardClass="w-32 md:w-40"
         />
@@ -150,7 +154,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
     s.misprints.filter((m) => misprintQty(m.id) > 0).map((m) => ({ m, s })),
   );
 
-  const pct = allShards.length ? Math.round((stats.unique / allShards.length) * 100) : 0;
+  const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
 
   return (
     <>
@@ -188,7 +192,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           </div>
 
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
-            <BandStat value={stats.unique} of={allShards.length} label="Shards owned" />
+            <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" />
             <BandStat value={stats.complete} of={sets.length} label="Sets complete" />
             <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
             <BandStat value={stats.byRarity.R} label="Rares" />
@@ -312,7 +316,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               empty="No duplicates yet. Use + on an owned shard to record extra copies."
             />
           )}
-          {tab === "sets" && <SetList sets={sets} hasAny={holdings.size > 0} />}
+          {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} />}
           {tab === "misprints" &&
             (misprints.length ? (
               <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

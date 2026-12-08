@@ -16,7 +16,8 @@ export function SetProgressBadge({
   tone?: "light" | "dark";
 }) {
   const { signedIn, loaded, get } = useCollection();
-  if (!signedIn || !loaded) return null;
+  // Nothing to track until it's out.
+  if (!signedIn || !loaded || set.unreleased) return null;
   const p = setProgress(set, get);
   const pct = p.total ? Math.round((p.owned / p.total) * 100) : 0;
   const dark = tone === "dark";

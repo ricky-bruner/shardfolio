@@ -2,15 +2,17 @@ import Link from "next/link";
 import { CatalogBrowser } from "@/components/CatalogBrowser";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
-import { getCatalog, groupIntoSets } from "@/lib/catalog";
+import { getCatalog, groupIntoSets, unreleased } from "@/lib/catalog";
 
 export default async function CatalogPage() {
   // Runs at build time: the catalog is baked into the static page.
   const shards = await getCatalog();
   const sets = groupIntoSets(shards);
-  const designCount = new Set(shards.map((s) => s.design_id)).size;
-  const brandCount = new Set(shards.map((s) => s.creator)).size;
-  const showcase = pickFeatured(shards, 5, true);
+  // Headline numbers and the showcase count only what's actually out.
+  const released = shards.filter((s) => !unreleased(s));
+  const designCount = new Set(released.map((s) => s.design_id)).size;
+  const brandCount = new Set(released.map((s) => s.creator)).size;
+  const showcase = pickFeatured(released, 5, true);
 
   return (
     <main>
@@ -32,8 +34,8 @@ export default async function CatalogPage() {
             how close you are to finishing each set.
           </p>
           <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={shards.length} label="Shards" />
-            <BandStat value={sets.length} label="Sets" />
+            <BandStat value={released.length} label="Shards" />
+            <BandStat value={sets.filter((s) => !s.unreleased).length} label="Sets" />
             <BandStat value={designCount} label="Designs" />
             <BandStat value={brandCount} label="Brands" />
           </dl>

@@ -77,7 +77,8 @@ ok('profiles created by sign-up trigger',
 ok('new profiles start private',
   (await db.query(`select is_public from public.profiles where id = '${BOB}'`)).rows[0].is_public === false);
 ok('lookup seeds present',
-  (await db.query(`select (select count(*) from public.drop_types)::int d, (select count(*) from public.rarities)::int r`)).rows[0].d === 3);
+  (await db.query(`select (select count(*) from public.drop_types)::int d, (select count(*) from public.rarities)::int r`)).rows[0].d === 4);
+ok('artist drop type seeded', (await db.query(`select count(*)::int n from public.drop_types where code = 'AD' and name = 'Artist Drop'`)).rows[0].n === 1);
 
 console.log('\nconstraints');
 await errs('duplicate item code rejected',
@@ -210,6 +211,11 @@ await db.exec(`insert into public.creators (name, code) values ('Halo', 'HALO')`
 ok('admin can add catalog rows', (await db.query(`select count(*)::int n from public.creators where code = 'HALO'`)).rows[0].n === 1);
 await db.exec(`update public.shards set status = 'retired' where item_code = 'CP-NF-U1-SD'`);
 ok('admin can edit catalog rows', (await db.query(`select status from public.shards where item_code = 'CP-NF-U1-SD'`)).rows[0].status === 'retired');
+await db.exec(`update public.series set status = 'teased' where code = 'NF'`);
+ok('series can be teased', (await db.query(`select status from public.series where code = 'NF'`)).rows[0].status === 'teased');
+await db.exec(`update public.series set status = 'announced' where code = 'NF'`);
+ok('announced still allowed', (await db.query(`select status from public.series where code = 'NF'`)).rows[0].status === 'announced');
+await db.exec(`update public.series set status = 'released' where code = 'NF'`);
 await errs('collected shard cannot be deleted (use status instead)',
   `delete from public.shards where item_code = 'CP-NF-C1-SD'`, 'foreign key');
 await db.exec(`update public.shard_images set status = 'removed'`);

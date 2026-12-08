@@ -22,6 +22,12 @@ export function SiteHeader() {
           >
             My Collection
           </Link>
+          <Link
+            href="/oddities/"
+            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
+          >
+            Oddities
+          </Link>
         </nav>
         <div className="ml-auto shrink-0">
           <UserMenu />

@@ -92,6 +92,8 @@ collections.
 | `profiles` | One per account: username, display name, avatar, bio, public/private (private by default), role (`user` / `admin`). |
 | `user_shards` | Per user per shard: quantity owned, quantity for trade, favorite, wishlist, hidden, acquired date. |
 | `user_shard_notes` | A user's private note on a shard they've recorded. Its own table so notes stay private even when the collection is public. |
+| `misprints` | A known misprint of one shard: kind (`box` = wrong art or name on the packaging, `shard` = the plate itself is wrong), label (what was printed instead), description, whether Displate replaced it, source link. Catalog data. |
+| `user_misprints` | Per user per misprint: quantity owned. |
 
 **Set structures differ by drop type:**
 
@@ -106,6 +108,12 @@ Limited Drops are shown and tracked as rarity rows, each with its own count;
 the set counts as complete once any one rarity is complete, and its progress
 bar follows the rarity closest to done. Other set types have one rarity per
 design and show a single count.
+
+In My Collection, the Sets tab shows each set as a row of pockets, one
+per design: owned plates fill their pocket, missing ones are empty dashed
+pockets. It filters by complete / incomplete and by drop type. Limited Drop
+cards show one rarity at a time (or All, stacked), opening on the rarity
+the user owns most of, the highest rarity on a tie, Ultra-Rare if none.
 
 **Favorites and wishlist:** a favorite (heart) is a shard you love, owned
 or not; a wishlist entry (list icon) is one you want. Users arrange their
@@ -127,10 +135,21 @@ The neat layouts read left to right, top to bottom. With
 no favorites it shows six owned shards, Ultra-Rares first, then Rares, then
 Commons, picked at random on each visit.
 
+**Misprints:** tracked apart from shards and never count toward completing
+a set: owning only the misprinted plate doesn't fill its slot. A misprint
+that hit several finishes is one row per shard. The catalog stays correct
+(e.g. the Witcher Fantasy C3 is listed as Ciri of Cintra even though its box
+showed The Wolf); the misprint records what went wrong. On a set page an
+amber chip on the art links to a "Known misprints" panel under the grid,
+where the correct art carries a "Printed as …" stamp (we have no images of
+the misprints themselves). Owned misprints get their own tab in My
+Collection and every known one is on the Oddities page (`/oddities/`).
+
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others
 only if the owner's profile is public. Profiles start private; users opt in
-on the account page. Notes are readable only by their owner. Users can only update their own
+on the account page. `misprints` follows the catalog rules and
+`user_misprints` the `user_shards` rules. Notes are readable only by their owner. Users can only update their own
 profile's username, display name, avatar, bio and visibility, never `role`,
 so nobody can make themselves an admin. A profile row is created
 automatically on sign-up; the user picks a username afterwards.

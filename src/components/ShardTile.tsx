@@ -1,4 +1,5 @@
 import { displateImage, RARITY_LABEL, type CatalogShard } from "@/lib/catalog";
+import { MisprintIcon } from "./Misprints";
 import { OwnControls, OwnedMark } from "./OwnControls";
 
 /** Portrait art inside its rarity frame. */
@@ -7,12 +8,15 @@ export function ShardArt({
   width,
   priority = false,
   tag = false,
+  children,
 }: {
   shard: CatalogShard;
   width: number;
   priority?: boolean;
   /** Show the rarity label in the corner (off for tiny thumbnails). */
   tag?: boolean;
+  /** Drawn over the art (misprint chip or stamp). */
+  children?: React.ReactNode;
 }) {
   const src =
     shard.image_status === "broken" ? null : displateImage(shard.image_url, width);
@@ -40,6 +44,7 @@ export function ShardArt({
           <span className="font-mono text-[11px] text-muted">{shard.item_code}</span>
         </div>
       )}
+      {children}
     </div>
   );
 }
@@ -50,8 +55,9 @@ export function ShardTile({ shard }: { shard: CatalogShard }) {
       <ShardArt shard={shard} width={400} tag />
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 px-0.5">
-        <p className="truncate text-sm font-semibold leading-tight" title={shard.display_name}>
-          {shard.display_name}
+        <p className="flex items-center gap-1 text-sm font-semibold leading-tight" title={shard.display_name}>
+          <span className="truncate">{shard.display_name}</span>
+          <MisprintIcon misprints={shard.misprints} />
         </p>
         <p className="mt-0.5 font-mono text-[10.5px] tracking-wide text-muted">
           {shard.item_code}

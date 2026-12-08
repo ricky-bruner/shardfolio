@@ -3,18 +3,20 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
-import type { CatalogSet, CatalogShard } from "@/lib/catalog";
+import type { CatalogSet, CatalogShard, RarityCode } from "@/lib/catalog";
 import { byFavoriteRank, useCollection } from "@/lib/collection";
-import { progressLabel, setProgress } from "@/lib/progress";
+import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
+import { Chip } from "./CatalogBrowser";
 import { FavoritesTab, SHOWCASE_SIZE } from "./FavoritesTab";
+import { MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { pickFeatured, ShardFan } from "./ShardFan";
 import { Showcase, SHOWCASE_STYLES } from "./Showcase";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints";
 
 const RARITY_ORDER: Record<string, number> = { U: 0, R: 1, C: 2 };
 
@@ -28,7 +30,7 @@ function shuffleRank(id: number, seed: number) {
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
-  const { loaded, get, holdings, error } = useCollection();
+  const { loaded, get, holdings, misprintQty, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
@@ -140,6 +142,10 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
   const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
   const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
+  // Owned misprints, in catalog order. Separate from set progress.
+  const misprints = allShards.flatMap((s) =>
+    s.misprints.filter((m) => misprintQty(m.id) > 0).map((m) => ({ m, s })),
+  );
 
   const pct = allShards.length ? Math.round((stats.unique / allShards.length) * 100) : 0;
 
@@ -257,6 +263,9 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
               Duplicates
             </TabButton>
+            <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
+              Misprints
+            </TabButton>
           </div>
         </div>
 
@@ -295,6 +304,23 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             />
           )}
           {tab === "sets" && <SetList sets={sets} hasAny={holdings.size > 0} />}
+          {tab === "misprints" &&
+            (misprints.length ? (
+              <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {misprints.map(({ m, s }) => (
+                  <MisprintTile key={m.id} misprint={m} shard={s} showSet />
+                ))}
+              </div>
+            ) : (
+              <p className="py-16 text-center text-muted">
+                No misprints yet. See the{" "}
+                <Link href="/oddities/" className="font-medium text-accent hover:underline">
+                  known misprints
+                </Link>{" "}
+                and press <strong>I have this</strong> on any you own. They don&apos;t count toward
+                your sets.
+              </p>
+            ))}
         </div>
       </section>
     </>
@@ -317,18 +343,58 @@ function ShardGrid({ shards, empty }: { shards: CatalogShard[]; empty: React.Rea
 function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
   const { get } = useCollection();
   const [showAll, setShowAll] = useState(false);
+  const [status, setStatus] = useState<"all" | "complete" | "incomplete">("all");
+  const [dropType, setDropType] = useState<string>("all");
 
   const rows = sets
     .map((set) => ({ set, p: setProgress(set, get) }))
     .sort((a, b) => b.p.owned / b.p.total - a.p.owned / a.p.total);
-  const started = rows.filter((r) => r.p.owned > 0);
-  const shown = showAll || !hasAny ? rows : started;
+  const started = rows.filter((r) => r.p.owned > 0 || r.p.tiers.some((t) => t.owned > 0));
+  const complete = started.filter((r) => r.p.complete).length;
+  // Drop types in catalog order (sets arrive sorted by drop type).
+  const dropTypes = [...new Map(sets.map((s) => [s.dropTypeCode, s.dropType]))];
+  const shown = (showAll || !hasAny ? rows : started).filter(
+    ({ set, p }) =>
+      (status === "all" || (status === "complete") === p.complete) &&
+      (dropType === "all" || set.dropTypeCode === dropType),
+  );
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between text-sm text-muted">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+          {(
+            [
+              ["all", "All sets"],
+              ["complete", "Complete"],
+              ["incomplete", "Incomplete"],
+            ] as const
+          ).map(([value, label]) => (
+            <Chip key={value} active={status === value} onClick={() => setStatus(value)}>
+              {label}
+            </Chip>
+          ))}
+        </div>
+        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+          <Chip active={dropType === "all"} onClick={() => setDropType("all")}>
+            All drops
+          </Chip>
+          {dropTypes.map(([code, name]) => (
+            <Chip key={code} active={dropType === code} onClick={() => setDropType(code)}>
+              {name}
+            </Chip>
+          ))}
+        </div>
+      </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
         <span>
           {started.length} of {sets.length} sets started
+          {complete > 0 && (
+            <>
+              {" · "}
+              <span className="font-semibold text-emerald-700">{complete} complete</span>
+            </>
+          )}
         </span>
         {hasAny && (
           <button
@@ -340,81 +406,205 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
           </button>
         )}
       </div>
-      <ul className="space-y-4">
-        {shown.map(({ set, p }) => {
-          const pct = Math.round((p.owned / p.total) * 100);
-          return (
-            <li key={set.slug} className="rounded-2xl border border-line bg-surface p-5 shadow-[0_6px_18px_-14px_rgb(23_21_28/0.35)]">
-              <div className="flex flex-wrap items-end gap-x-3 gap-y-1">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
-                    {set.creator}
-                  </p>
-                  <Link
-                    href={`/sets/${set.slug}/`}
-                    className="font-display text-xl font-bold tracking-tight hover:text-accent"
-                  >
-                    {set.name}
-                  </Link>
-                </div>
-                <span className="mb-0.5 text-xs text-muted">{set.dropType}</span>
-                <span className={`mb-0.5 ml-auto text-sm font-semibold ${p.complete ? "text-emerald-700" : ""}`}>
-                  {p.complete && !p.best ? "Complete ✓" : progressLabel(p)}
-                </span>
-              </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line">
-                <div
-                  className={`h-full rounded-full ${p.complete ? "bg-emerald-500" : "bg-accent"}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              {p.tiers.length > 0 ? (
-                <div className="mt-4 space-y-3">
-                  {p.tiers.map((t) => (
-                    <div key={t.code}>
-                      <p className="flex items-center gap-2 text-xs font-medium text-muted">
-                        <span className="rarity-tag !static !shadow-none" data-rarity={t.code}>
-                          {t.label}
-                        </span>
-                        <span className={`tabular-nums ${t.complete ? "font-semibold text-emerald-700" : ""}`}>
-                          {t.complete ? "Complete ✓" : `${t.owned}/${t.total}`}
-                        </span>
-                      </p>
-                      <Thumbs shards={t.shards} />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-4">
-                  <Thumbs shards={set.shards} />
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {shown.length ? (
+        <ul className="space-y-4">
+          {shown.map(({ set, p }) => (
+            <SetPocketRow key={set.slug} set={set} p={p} />
+          ))}
+        </ul>
+      ) : (
+        <p className="py-16 text-center text-muted">
+          No sets match these filters
+          {!showAll && hasAny ? " among the sets you've started" : ""}.
+        </p>
+      )}
     </div>
   );
 }
 
-/** A strip of mini plates; ones you don't own are greyed out. */
-function Thumbs({ shards }: { shards: CatalogShard[] }) {
+/**
+ * One set as a checklist: who and how far along on the left, then a slot
+ * for every design. Owned plates fill their pocket; missing ones leave an
+ * empty dashed pocket with a ghost of the art. Limited Drops show one
+ * rarity at a time, picked with the chips above the pockets.
+ */
+function SetPocketRow({ set, p }: { set: CatalogSet; p: ReturnType<typeof setProgress> }) {
+  const { get } = useCollection();
+  // null = follow the default, so it updates once the collection loads.
+  const [picked, setPicked] = useState<RarityCode | "all" | null>(null);
+  const ownedShards = set.shards.filter((s) => get(s.shard_id).qty_owned > 0);
+  const multi = p.tiers.length > 0;
+  const showAll = multi && picked === "all";
+  const tier = multi && !showAll
+    ? (p.tiers.find((t) => t.code === picked) ?? defaultTier(p.tiers))
+    : undefined;
+  // Limited Drops: the ring and count follow the rarity on show; with All,
+  // the rarity closest to done (as everywhere else).
+  const owned = tier ? tier.owned : p.owned;
+  const total = tier ? tier.total : p.total;
+  const complete = tier ? tier.complete : showAll ? !!p.best?.complete : p.complete;
+  const note = tier ? `${tier.label} set` : showAll && p.best ? `${p.best.label} is closest` : null;
+  return (
+    <li
+      className={`grid gap-5 rounded-2xl border bg-surface p-4 shadow-[0_6px_18px_-14px_rgb(23_21_28/0.35)] sm:p-5 md:grid-cols-[14rem_minmax(0,1fr)] ${
+        p.complete ? "border-emerald-300" : "border-line"
+      }`}
+    >
+      <div className="flex gap-4 md:flex-col md:gap-3">
+        <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-xl bg-night md:h-28 md:w-full">
+          {ownedShards.length > 0 ? (
+            <ShardFan
+              shards={rarestInFront(pickFeatured(ownedShards, 3))}
+              className="set-fan h-full w-full -translate-y-[9px]"
+              cardClass="w-12 md:w-14"
+              scale={0.45}
+            />
+          ) : (
+            <span className="absolute inset-0 grid place-items-center text-xs text-white/40">
+              Not started
+            </span>
+          )}
+        </div>
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+            {set.creator}
+          </p>
+          <Link
+            href={`/sets/${set.slug}/`}
+            className="font-display block text-lg leading-tight font-bold tracking-tight hover:text-accent"
+          >
+            {set.name}
+          </Link>
+          <p className="mt-0.5 text-xs text-muted">{set.dropType}</p>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            <ProgressRing owned={owned} total={total} complete={complete} />
+            <p className="text-sm leading-tight">
+              {complete ? (
+                <span className="font-semibold text-emerald-700">Complete</span>
+              ) : (
+                <span className="font-semibold">{total - owned} to go</span>
+              )}
+              {note && <span className="block text-xs text-muted">{note}</span>}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="min-w-0 self-center">
+        {multi ? (
+          <>
+            <div
+              className="mb-3 inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-paper p-0.5 [scrollbar-width:none]"
+              role="group"
+              aria-label={`Rarity to show for ${set.name}`}
+            >
+              <Chip active={showAll} onClick={() => setPicked("all")} ariaPressed>
+                All
+              </Chip>
+              {p.tiers.map((t) => (
+                <Chip key={t.code} active={t.code === tier?.code} onClick={() => setPicked(t.code)} ariaPressed>
+                  <span
+                    className={`mr-1.5 inline-block h-2 w-2 rounded-full ${
+                      t.code === "U" ? "bg-ultra" : t.code === "R" ? "bg-rare" : "bg-common"
+                    }`}
+                    aria-hidden="true"
+                  />
+                  {t.label}
+                  <span className={`ml-1.5 tabular-nums ${t.complete ? "font-semibold text-emerald-600" : "opacity-60"}`}>
+                    {t.complete ? "✓" : `${t.owned}/${t.total}`}
+                  </span>
+                </Chip>
+              ))}
+            </div>
+            {tier ? (
+              <Pockets shards={tier.shards} />
+            ) : (
+              <div className="space-y-4">
+                {p.tiers.map((t) => (
+                  <div key={t.code}>
+                    <p className="mb-1.5 flex items-center gap-2 text-xs font-medium text-muted">
+                      <span className="rarity-tag !static !shadow-none" data-rarity={t.code}>
+                        {t.label}
+                      </span>
+                      <span className={`tabular-nums ${t.complete ? "font-semibold text-emerald-700" : ""}`}>
+                        {t.complete ? "Complete ✓" : `${t.owned}/${t.total}`}
+                      </span>
+                    </p>
+                    <Pockets shards={t.shards} />
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <Pockets shards={set.shards} />
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** A row of pockets, one per design. */
+function Pockets({ shards }: { shards: CatalogShard[] }) {
   const { get } = useCollection();
   return (
-    <div className="flex gap-2 overflow-x-auto pt-1 pb-2">
+    <div className="grid grid-cols-[repeat(6,minmax(0,8.25rem))] gap-1.5 sm:gap-2.5">
       {shards.map((s) => {
-        const have = get(s.shard_id).qty_owned > 0;
+        const h = get(s.shard_id);
+        const have = h.qty_owned > 0;
         return (
-          <div
+          <Link
             key={s.shard_id}
-            className={`w-14 shrink-0 ${have ? "" : "opacity-35 grayscale"}`}
-            title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}`}
+            href={`/sets/${s.set_slug}/#${s.item_code}`}
+            className={`set-pocket group relative block ${have ? "" : "set-pocket-empty"}`}
+            title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}${h.on_wishlist ? " · on your wishlist" : ""}`}
           >
-            <ShardArt shard={s} width={120} />
-          </div>
+            <ShardArt shard={s} width={200} />
+            {h.qty_owned > 1 && (
+              <span className="absolute -top-1.5 -right-1.5 z-[3] rounded-full bg-accent px-1.5 text-[10px] font-bold text-white ring-2 ring-white">
+                ×{h.qty_owned}
+              </span>
+            )}
+            {!have && h.on_wishlist && (
+              <span
+                className="absolute -top-1.5 -right-1.5 z-[3] grid h-5 w-5 place-items-center rounded-full bg-accent-soft text-accent ring-2 ring-white"
+                aria-hidden="true"
+              >
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                  <path d="M9 6h11M9 12h11M9 18h6M4 6h.01M4 12h.01M4 18h.01" />
+                </svg>
+              </span>
+            )}
+          </Link>
         );
       })}
     </div>
+  );
+}
+
+/** Small ring showing owned / total, green when complete. */
+function ProgressRing({ owned, total, complete }: { owned: number; total: number; complete: boolean }) {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const frac = total ? owned / total : 0;
+  return (
+    <svg width="44" height="44" viewBox="0 0 44 44" className="shrink-0" role="img" aria-label={`${owned} of ${total}`}>
+      <circle cx="22" cy="22" r={r} fill="none" stroke="var(--color-line)" strokeWidth="5" />
+      <circle
+        cx="22"
+        cy="22"
+        r={r}
+        fill="none"
+        stroke={complete ? "#10b981" : "var(--color-accent)"}
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeDasharray={`${frac * c} ${c}`}
+        transform="rotate(-90 22 22)"
+      />
+      <text x="22" y="26" textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor">
+        {owned}/{total}
+      </text>
+    </svg>
   );
 }
 
@@ -446,4 +636,23 @@ function TabButton({
       )}
     </button>
   );
+}
+
+/**
+ * pickFeatured already puts the rarest of three in the middle. With only two,
+ * it comes first (left, underneath), so swap them to put it on top.
+ */
+function rarestInFront(cards: CatalogShard[]) {
+  return cards.length === 2 ? [cards[1], cards[0]] : cards;
+}
+
+/**
+ * Which rarity a Limited Drop card opens on: the one the user owns the most
+ * of (ties go to the rarer one), or Ultra-Rare if they own none.
+ */
+function defaultTier(tiers: RarityTier[]): RarityTier | undefined {
+  if (!tiers.length) return undefined;
+  const rarestFirst = [...tiers].reverse(); // tiers come Common first
+  const most = rarestFirst.reduce((top, t) => (t.owned > top.owned ? t : top));
+  return most.owned > 0 ? most : rarestFirst[0];
 }

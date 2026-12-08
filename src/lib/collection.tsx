@@ -47,6 +47,12 @@ type CollectionState = {
   update: (shardId: number, change: Partial<Holding>) => Promise<void>;
   /** Save a new favorites order: shard ids, first to last. */
   reorderFavorites: (shardIds: number[]) => Promise<void>;
+  /** How many of a misprint the user owns (0 if none). */
+  misprintQty: (misprintId: number) => number;
+  /** Misprint id -> quantity owned. Never counts toward set progress. */
+  ownedMisprints: Map<number, number>;
+  /** Set how many of a misprint the user owns; 0 removes it. */
+  setMisprintQty: (misprintId: number, qty: number) => Promise<void>;
   error: string | null;
 };
 
@@ -57,14 +63,20 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
   const userId = user?.id ?? null;
   // Holdings are tagged with the user they were loaded for, so switching
   // accounts (or signing out) never shows someone else's data.
-  const [state, setState] = useState<{ userId: string | null; map: Map<number, Holding> }>(
-    { userId: null, map: new Map() },
-  );
+  const [state, setState] = useState<{
+    userId: string | null;
+    map: Map<number, Holding>;
+    misprints: Map<number, number>;
+  }>({ userId: null, map: new Map(), misprints: new Map() });
   const [error, setError] = useState<string | null>(null);
   const isCurrent = state.userId === userId;
   const holdings = useMemo(
     () => (isCurrent ? state.map : new Map<number, Holding>()),
     [isCurrent, state.map],
+  );
+  const ownedMisprints = useMemo(
+    () => (isCurrent ? state.misprints : new Map<number, number>()),
+    [isCurrent, state.misprints],
   );
   const loaded = ready && (!userId || isCurrent);
   const setHoldings = useCallback(
@@ -72,6 +84,15 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       setState((s) => ({ ...s, map: fn(s.map) })),
     [],
   );
+  const setMisprints = useCallback(
+    (fn: (prev: Map<number, number>) => Map<number, number>) =>
+      setState((s) => ({ ...s, misprints: fn(s.misprints) })),
+    [],
+  );
+  const misprintsRef = useRef(ownedMisprints);
+  useEffect(() => {
+    misprintsRef.current = ownedMisprints;
+  }, [ownedMisprints]);
   const holdingsRef = useRef(holdings);
   useEffect(() => {
     holdingsRef.current = holdings;
@@ -80,14 +101,24 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!ready || !user) return;
     let cancelled = false;
-    supabase
-      .from("user_shards")
-      .select("shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank")
-      .eq("user_id", user.id)
-      .range(0, 9999)
-      .then(({ data, error: err }) => {
+    Promise.all([
+      supabase
+        .from("user_shards")
+        .select("shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank")
+        .eq("user_id", user.id)
+        .range(0, 9999),
+      supabase
+        .from("user_misprints")
+        .select("misprint_id, quantity")
+        .eq("user_id", user.id)
+        .range(0, 9999),
+    ]).then(([{ data, error: err }, mp]) => {
         if (cancelled) return;
         if (err) setError(err.message);
+        // PGRST205: the misprints migration hasn't been run yet.
+        else if (mp.error && mp.error.code !== "PGRST205") setError(mp.error.message);
+        const misprints = new Map<number, number>();
+        for (const row of mp.data ?? []) misprints.set(Number(row.misprint_id), row.quantity);
         const map = new Map<number, Holding>();
         for (const row of data ?? []) {
           map.set(Number(row.shard_id), {
@@ -98,7 +129,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
             favorite_rank: row.favorite_rank,
           });
         }
-        setState({ userId: user.id, map });
+        setState({ userId: user.id, map, misprints });
       });
     return () => {
       cancelled = true;
@@ -183,9 +214,61 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     [user, setHoldings],
   );
 
+  const misprintQty = useCallback((id: number) => ownedMisprints.get(id) ?? 0, [ownedMisprints]);
+
+  const setMisprintQty = useCallback(
+    async (misprintId: number, qty: number) => {
+      if (!user) return;
+      const before = misprintsRef.current.get(misprintId) ?? 0;
+      const next = Math.max(0, Math.floor(qty));
+      if (next === before) return;
+      setMisprints((prev) => {
+        const m = new Map(prev);
+        if (next === 0) m.delete(misprintId);
+        else m.set(misprintId, next);
+        return m;
+      });
+      setError(null);
+      const { error: err } =
+        next === 0
+          ? await supabase
+              .from("user_misprints")
+              .delete()
+              .eq("user_id", user.id)
+              .eq("misprint_id", misprintId)
+          : await supabase
+              .from("user_misprints")
+              .upsert(
+                { user_id: user.id, misprint_id: misprintId, quantity: next },
+                { onConflict: "user_id,misprint_id" },
+              );
+      if (err) {
+        setError("Couldn't save that change. Please try again.");
+        setMisprints((prev) => {
+          const m = new Map(prev);
+          if (before === 0) m.delete(misprintId);
+          else m.set(misprintId, before);
+          return m;
+        });
+      }
+    },
+    [user, setMisprints],
+  );
+
   const value = useMemo<CollectionState>(
-    () => ({ loaded, signedIn: !!user, holdings, get, update, reorderFavorites, error }),
-    [loaded, user, holdings, get, update, reorderFavorites, error],
+    () => ({
+      loaded,
+      signedIn: !!user,
+      holdings,
+      get,
+      update,
+      reorderFavorites,
+      misprintQty,
+      ownedMisprints,
+      setMisprintQty,
+      error,
+    }),
+    [loaded, user, holdings, get, update, reorderFavorites, misprintQty, ownedMisprints, setMisprintQty, error],
   );
 
   return (

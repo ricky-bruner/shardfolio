@@ -291,7 +291,7 @@ function TileGrid({ shards }: { shards: CatalogSet["shards"] }) {
   );
 }
 
-function Chip({
+export function Chip({
   active,
   onClick,
   children,

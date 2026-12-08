@@ -168,13 +168,40 @@ await as('authenticated', BOB);
 ok("notes stay private even on a public collection",
   (await db.query(`select count(*)::int n from public.user_shard_notes`)).rows[0].n === 0);
 
+console.log('\nmisprints');
+await as('authenticated', ADMIN);
+await db.exec(`insert into public.misprints (shard_id, kind, label, replaced)
+               select id, 'shard', 'Festive at Nite City', true from public.shards where item_code = 'CP-NF-C1-SD'`);
+ok('admin can add a misprint', (await db.query(`select count(*)::int n from public.misprints`)).rows[0].n === 1);
+await errs('unknown misprint kind rejected',
+  `insert into public.misprints (shard_id, kind, label) select id, 'sticker', 'x' from public.shards limit 1`, 'enum');
+await errs('misprint source must be a https link',
+  `update public.misprints set source_url = 'javascript:alert(1)'`, 'check');
+await as('authenticated', ALICE);
+await errs('user cannot add misprints',
+  `insert into public.misprints (shard_id, kind, label) select id, 'box', 'x' from public.shards limit 1`, 'policy');
+await db.exec(`insert into public.user_misprints (user_id, misprint_id, quantity) select '${ALICE}', id, 2 from public.misprints`);
+ok('user can mark a misprint as owned', (await db.query(`select quantity from public.user_misprints`)).rows[0].quantity === 2);
+await errs('misprint quantity must be positive', `update public.user_misprints set quantity = 0`, 'check');
+await errs("user cannot add to someone else's misprints",
+  `insert into public.user_misprints (user_id, misprint_id) select '${BOB}', id from public.misprints`, 'policy');
+await as('authenticated', BOB);
+await db.exec(`insert into public.user_misprints (user_id, misprint_id) select '${BOB}', id from public.misprints`);
+await as('authenticated', ALICE);
+ok("alice cannot see bob's private misprints", (await db.query(`select count(*)::int n from public.user_misprints where user_id = '${BOB}'`)).rows[0].n === 0);
+await as('anon');
+ok('anon can read misprints', (await db.query(`select count(*)::int n from public.misprints`)).rows[0].n === 1);
+ok('anon sees only public owned misprints', (await db.query(`select count(*)::int n from public.user_misprints`)).rows[0].n === 1);
+await as('authenticated', BOB);
+
 console.log('\ndelete my account (bob)');
 await db.exec(`select public.delete_my_account()`);
 await asOwner();
 const bobGone = (await db.query(`select (select count(*) from auth.users where id = '${BOB}')::int a,
                           (select count(*) from public.profiles where id = '${BOB}')::int p,
-                          (select count(*) from public.user_shards where user_id = '${BOB}')::int u`)).rows[0];
-ok('bob account, profile and collection gone', bobGone.a + bobGone.p + bobGone.u === 0);
+                          (select count(*) from public.user_shards where user_id = '${BOB}')::int u,
+                          (select count(*) from public.user_misprints where user_id = '${BOB}')::int m`)).rows[0];
+ok('bob account, profile, collection and misprints gone', bobGone.a + bobGone.p + bobGone.u + bobGone.m === 0);
 ok('other accounts untouched', (await db.query(`select count(*)::int n from auth.users`)).rows[0].n === 2);
 
 console.log('\nadmin');

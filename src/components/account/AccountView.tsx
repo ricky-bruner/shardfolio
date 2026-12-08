@@ -19,6 +19,7 @@ export type ExportShard = {
   set: string;
   creator: string;
   drop_type: string;
+  misprints: { id: number; kind: "box" | "shard"; label: string }[];
 };
 
 export function AccountView({ shards }: { shards: ExportShard[] }) {
@@ -305,7 +306,7 @@ function VisibilityCard({ profile }: { profile: Profile }) {
     {
       value: true,
       label: "Public",
-      text: "Anyone can see your profile, the shards you own, your favorites, duplicates and wishlist.",
+      text: "Anyone can see your profile, the shards you own, your favorites, duplicates, wishlist and misprints.",
     },
   ];
 
@@ -427,8 +428,8 @@ function EmailCard() {
 // --- Export --------------------------------------------------------------------
 
 function ExportCard({ shards }: { shards: ExportShard[] }) {
-  const { loaded, holdings } = useCollection();
-  const rows = shards
+  const { loaded, holdings, ownedMisprints } = useCollection();
+  const shardRows = shards
     .filter((s) => holdings.has(s.shard_id))
     .map((s) => {
       const h = holdings.get(s.shard_id)!;
@@ -445,13 +446,33 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
         wishlist: h.on_wishlist,
       };
     });
+  // Owned misprints, tracked apart from the shards themselves.
+  const misprintRows = shards.flatMap((s) =>
+    s.misprints
+      .filter((m) => ownedMisprints.has(m.id))
+      .map((m) => ({
+        item_code: s.item_code,
+        name: s.name,
+        rarity: s.rarity,
+        set: s.set,
+        creator: s.creator,
+        drop_type: s.drop_type,
+        misprint_kind: m.kind,
+        misprint: m.label,
+        owned: ownedMisprints.get(m.id)!,
+      })),
+  );
+  const count = shardRows.length + misprintRows.length;
 
   function download(kind: "csv" | "json") {
     const date = new Date().toISOString().slice(0, 10);
     const body =
       kind === "json"
-        ? JSON.stringify({ exported: date, shards: rows }, null, 2)
-        : toCsv(rows);
+        ? JSON.stringify({ exported: date, shards: shardRows, misprints: misprintRows }, null, 2)
+        : toCsv([
+            ...shardRows.map((r) => ({ ...r, misprint_kind: "", misprint: "" })),
+            ...misprintRows.map((r) => ({ ...r, for_trade: 0, favorite: false, wishlist: false })),
+          ]);
     const blob = new Blob([body], {
       type: kind === "json" ? "application/json" : "text/csv;charset=utf-8",
     });
@@ -466,12 +487,12 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
   return (
     <Card
       title="Export your collection"
-      description="Download every shard you've marked as owned, favorite or wishlisted. Opens in Excel, Google Sheets or Numbers."
+      description="Download every shard you've marked as owned, favorite or wishlisted, plus the misprints you own. Opens in Excel, Google Sheets or Numbers."
     >
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          disabled={!loaded || rows.length === 0}
+          disabled={!loaded || count === 0}
           onClick={() => download("csv")}
           className={primaryButton}
         >
@@ -479,14 +500,18 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
         </button>
         <button
           type="button"
-          disabled={!loaded || rows.length === 0}
+          disabled={!loaded || count === 0}
           onClick={() => download("json")}
           className={outlineButton}
         >
           Download JSON
         </button>
         <span className="text-sm text-muted">
-          {!loaded ? "Loading…" : rows.length === 0 ? "Nothing to export yet." : `${rows.length} shards`}
+          {!loaded
+            ? "Loading…"
+            : count === 0
+              ? "Nothing to export yet."
+              : `${shardRows.length} shards${misprintRows.length ? `, ${misprintRows.length} misprints` : ""}`}
         </span>
       </div>
     </Card>

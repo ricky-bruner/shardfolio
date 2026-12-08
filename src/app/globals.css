@@ -394,3 +394,117 @@ body {
     animation: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Misprints
+   --------------------------------------------------------------------------- */
+
+/* Amber chip along the bottom of the art (the rarity tag has the top). */
+.misprint-chip {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.35rem;
+  background: #fdf0d5;
+  color: #6b3d06;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px -2px rgb(23 21 28 / 0.4);
+}
+.misprint-chip:hover {
+  background: #fbe0a8;
+}
+
+/* A rubber stamp across the art: what was printed instead. */
+.misprint-stamp {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  z-index: 2;
+  width: fit-content;
+  max-width: 92%;
+  margin-inline: auto;
+  transform: translateY(-50%) rotate(-12deg);
+  padding: 0.25rem 0.5rem;
+  border: 2px solid #ef4444;
+  border-radius: 0.3rem;
+  background: rgb(127 29 29 / 0.62);
+  color: #fee2e2;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  pointer-events: none;
+}
+
+/* A misprint shown as its own tile: dashed amber outline. */
+.misprint-ghost > .shard-frame {
+  outline: 2px dashed #d08a1a;
+  outline-offset: 3px;
+}
+
+/* ---------------------------------------------------------------------------
+   My Collection · Sets: a pocket per design
+   --------------------------------------------------------------------------- */
+
+.set-pocket > .shard-frame {
+  border-radius: 0.45rem;
+  transition: transform 180ms ease;
+}
+.set-pocket > .shard-frame > img,
+.set-pocket > .shard-frame > .shard-placeholder {
+  border-radius: calc(0.45rem - 2px);
+}
+.set-pocket:hover > .shard-frame {
+  transform: translateY(-3px);
+}
+
+/* Missing: an empty dashed pocket with a faint ghost of the art. */
+.set-pocket-empty {
+  border-radius: 0.45rem;
+  outline: 1.5px dashed #b3aa9b;
+  outline-offset: -1px;
+  background: rgb(23 21 28 / 0.03);
+}
+.set-pocket-empty > .shard-frame {
+  background: transparent;
+  box-shadow: none;
+}
+.set-pocket-empty > .shard-frame > img,
+.set-pocket-empty > .shard-frame > .shard-placeholder {
+  opacity: 0.16;
+  filter: grayscale(1);
+  transition: opacity 180ms ease;
+}
+.set-pocket-empty:hover > .shard-frame > img {
+  opacity: 0.55;
+}
+.set-pocket-empty > .shard-frame::after {
+  display: none;
+}
+
+/* The little fan of owned plates beside each set: thinner rarity frames. */
+.set-fan .shard-frame {
+  padding: 1px;
+}
+.set-fan .shard-frame > img,
+.set-fan .shard-frame > .shard-placeholder,
+.set-fan .shard-frame::after {
+  border-radius: calc(0.7rem - 1px);
+}
+.set-fan .shard-frame::after {
+  inset: 1px;
+}

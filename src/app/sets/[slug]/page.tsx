@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { KnownMisprints, MisprintChip } from "@/components/Misprints";
 import { OwnControls, OwnedMark } from "@/components/OwnControls";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { SetProgressBadge } from "@/components/SetProgressBadge";
@@ -122,6 +123,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
 
       <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
         {set.multiFinish ? <RarityRows set={set} /> : <ShardGrid shards={set.shards} />}
+        <KnownMisprints shards={set.shards} />
       </div>
     </main>
   );
@@ -162,7 +164,9 @@ function RarityRows({ set }: { set: CatalogSet }) {
 function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolean }) {
   return (
     <figure className="group relative scroll-mt-20" id={shard.item_code}>
-      <ShardArt shard={shard} width={600} priority={priority} tag />
+      <ShardArt shard={shard} width={600} priority={priority} tag>
+        <MisprintChip misprints={shard.misprints} />
+      </ShardArt>
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 space-y-1.5 px-0.5">
         <p className="text-sm font-semibold leading-snug">{shard.display_name}</p>

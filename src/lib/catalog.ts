@@ -36,6 +36,21 @@ export type CatalogShard = {
   creator_kind: "licensed" | "artist";
   image_url: string | null;
   image_status: "active" | "broken" | "removed" | null;
+  /** Known misprints of this shard (added by getCatalog, not the view). */
+  misprints: Misprint[];
+};
+
+/** A known misprint: wrong art or name on the box, or on the plate itself. */
+export type Misprint = {
+  id: number;
+  shard_id: number;
+  kind: "box" | "shard";
+  /** What it says or shows instead, e.g. "Talia Young". */
+  label: string;
+  description: string | null;
+  /** Displate sent out corrected versions. */
+  replaced: boolean;
+  source_url: string | null;
 };
 
 export type RarityCode = "C" | "R" | "U";
@@ -68,13 +83,32 @@ export const RARITY_LABEL: Record<RarityCode, string> = {
 
 /** Every shard in the catalog. Runs at build time (static export). */
 export async function getCatalog(): Promise<CatalogShard[]> {
-  const { data, error } = await supabase
-    .from("shard_catalog")
-    .select("*")
-    .order("item_code")
-    .range(0, 9999); // past Supabase's default 1,000-row page
-  if (error) throw new Error(`Couldn't load the catalog: ${error.message}`);
-  return data as CatalogShard[];
+  const [shards, misprints] = await Promise.all([
+    supabase
+      .from("shard_catalog")
+      .select("*")
+      .order("item_code")
+      .range(0, 9999), // past Supabase's default 1,000-row page
+    supabase
+      .from("misprints")
+      .select("id, shard_id, kind, label, description, replaced, source_url")
+      .order("id"),
+  ]);
+  if (shards.error) throw new Error(`Couldn't load the catalog: ${shards.error.message}`);
+  // PGRST205: the misprints migration hasn't been run yet. Build without them.
+  if (misprints.error && misprints.error.code !== "PGRST205") {
+    throw new Error(`Couldn't load misprints: ${misprints.error.message}`);
+  }
+  const byShard = new Map<number, Misprint[]>();
+  for (const m of (misprints.data ?? []) as Misprint[]) {
+    const list = byShard.get(m.shard_id) ?? [];
+    list.push(m);
+    byShard.set(m.shard_id, list);
+  }
+  return (shards.data as Omit<CatalogShard, "misprints">[]).map((s) => ({
+    ...s,
+    misprints: byShard.get(s.shard_id) ?? [],
+  }));
 }
 
 const dropTypeRank = (code: string) => {

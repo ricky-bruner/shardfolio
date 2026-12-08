@@ -15,6 +15,7 @@ export default async function AccountPage() {
     set: s.set_name,
     creator: s.creator,
     drop_type: s.drop_type,
+    misprints: s.misprints.map((m) => ({ id: m.id, kind: m.kind, label: m.label })),
   }));
   return (
     <main>

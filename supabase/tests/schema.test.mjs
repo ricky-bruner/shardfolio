@@ -79,6 +79,7 @@ ok('new profiles start private',
 ok('lookup seeds present',
   (await db.query(`select (select count(*) from public.drop_types)::int d, (select count(*) from public.rarities)::int r`)).rows[0].d === 4);
 ok('artist drop type seeded', (await db.query(`select count(*)::int n from public.drop_types where code = 'AD' and name = 'Artist Drop'`)).rows[0].n === 1);
+ok('artist drop sorts before event exclusive', (await db.query(`select string_agg(code, ',' order by sort_order) s from public.drop_types`)).rows[0].s === 'SD,LD,AD,EE');
 
 console.log('\nconstraints');
 await errs('duplicate item code rejected',

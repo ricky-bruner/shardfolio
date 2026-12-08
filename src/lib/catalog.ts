@@ -77,7 +77,7 @@ export function unreleased(s: CatalogShard): Unreleased | null {
   if (s.shard_status === "announced" || s.series_status === "announced") return "announced";
   return null;
 }
-export type DropTypeCode = "SD" | "LD" | "EE" | "AD" | (string & {});
+export type DropTypeCode = "SD" | "LD" | "AD" | "EE" | (string & {});
 
 export type CatalogSet = {
   slug: string;
@@ -98,7 +98,7 @@ export type CatalogSet = {
 };
 
 /** Display order for drop types; unknown types go last. */
-export const DROP_TYPE_ORDER: DropTypeCode[] = ["SD", "LD", "EE", "AD"];
+export const DROP_TYPE_ORDER: DropTypeCode[] = ["SD", "LD", "AD", "EE"];
 
 export const RARITY_LABEL: Record<RarityCode, string> = {
   C: "Common",

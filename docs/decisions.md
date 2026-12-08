@@ -91,7 +91,7 @@ collections.
 | Table | Purpose |
 |---|---|
 | `creators` | Who a set belongs to. `kind` = `licensed` (Cyberpunk 2077, Halo…) or `artist` (for the possible future Artist Drop line). Name, code, Displate URL. |
-| `drop_types` | Secret Drop (SD), Limited Drop (LD), Event Exclusive (EE), later Artist Drop. |
+| `drop_types` | Secret Drop (SD), Limited Drop (LD), Artist Drop (AD), Event Exclusive (EE), in that order. |
 | `rarities` | Common / Rare / Ultra-Rare, with finish description and sort order. A table so a new rarity is just a row. |
 | `series` | A release (Series 001, Neo Futures Collection, Chaos Tarot Drop…): drop type, release date, status, store price. |
 | `sets` | The unit people complete: series × creator, with its own name and a URL `slug` (e.g. `cyberpunk-2077-neo-futures`). A series can hold more than one set for the same creator (Warhammer Series 001 = Space Marine 2 + 40K Emblems). |
@@ -110,10 +110,10 @@ collections.
 - Secret Drop: 6 designs, each in one rarity (3 C, 2 R, 1 U).
 - Limited Drop: 6 designs, each in every finish (C, R, U → 18 shards);
   Liberty Day has C and R only.
-- Event Exclusive: 5 Commons.
 - Artist Drop: sets by independent Displate artists (creator kind
   `artist`); the structure varies by set. The first, Ellie MapleFox's, is six
   Rares and is only teased so far.
+- Event Exclusive: 5 Commons.
 
 **Set progress:** a Limited Drop is really one set per rarity: collectors
 aim for every design in one rarity (all six Rares, say), not every card. So

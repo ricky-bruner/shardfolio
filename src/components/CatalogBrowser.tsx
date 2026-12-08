@@ -154,7 +154,7 @@ export function CatalogBrowser({ sets }: Props) {
             <select
               value={creator}
               onChange={(e) => setCreator(e.target.value)}
-              className="h-9 rounded-full border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
+              className="select-pill h-9 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
             >
               <option value={ALL}>All brands</option>
               {creators.map((c) => (
@@ -171,7 +171,7 @@ export function CatalogBrowser({ sets }: Props) {
               <select
                 value={ownership}
                 onChange={(e) => setOwnership(e.target.value as OwnershipFilter)}
-                className="h-9 rounded-full border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
+                className="select-pill h-9 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
               >
                 <option value="all">All shards</option>
                 <option value="owned">Owned</option>

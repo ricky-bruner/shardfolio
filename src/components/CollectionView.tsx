@@ -224,7 +224,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
                   <select
                     value={showcaseStyle}
                     onChange={(e) => chooseStyle(e.target.value as ShowcaseStyle)}
-                    className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white outline-none hover:bg-white/15 focus:border-white/50 [&>option]:text-ink"
+                    className="select-pill select-pill-light h-8 rounded-full border border-white/20 bg-white/10 pl-3.5 text-xs font-semibold text-white outline-none hover:bg-white/15 focus:border-white/50 [&>option]:text-ink"
                   >
                     {SHOWCASE_STYLES.map((o) => (
                       <option key={o.value} value={o.value}>

@@ -32,6 +32,9 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
   const { loaded, get, holdings, misprintQty, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
+  // Wishlist and Duplicates: one grid, or split up by set. Shared, so the
+  // choice carries over between the two tabs.
+  const [listView, setListView] = useState<ListView>("all");
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
 
@@ -292,14 +295,20 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           )}
           {tab === "favorites" && <FavoritesTab shards={favorites} />}
           {tab === "wishlist" && (
-            <ShardGrid
+            <ViewableShards
               shards={wishlist}
+              sets={sets}
+              view={listView}
+              onView={setListView}
               empty="Your wishlist is empty. Tap the list button on any shard to add it."
             />
           )}
           {tab === "duplicates" && (
-            <ShardGrid
+            <ViewableShards
               shards={duplicates}
+              sets={sets}
+              view={listView}
+              onView={setListView}
               empty="No duplicates yet. Use + on an owned shard to record extra copies."
             />
           )}
@@ -336,6 +345,81 @@ function ShardGrid({ shards, empty }: { shards: CatalogShard[]; empty: React.Rea
       {shards.map((s) => (
         <ShardTile key={s.shard_id} shard={s} />
       ))}
+    </div>
+  );
+}
+
+type ListView = "all" | "sets";
+
+/** A shard list with a choice of one grid (All) or a section per set. */
+function ViewableShards({
+  shards,
+  sets,
+  view,
+  onView,
+  empty,
+}: {
+  shards: CatalogShard[];
+  sets: CatalogSet[];
+  view: ListView;
+  onView: (v: ListView) => void;
+  empty: React.ReactNode;
+}) {
+  if (shards.length === 0) return <ShardGrid shards={shards} empty={empty} />;
+  const ids = new Set(shards.map((s) => s.shard_id));
+  // Sets in catalog order; inside each, the set page's order.
+  const groups = sets
+    .map((set) => ({ set, shards: set.shards.filter((s) => ids.has(s.shard_id)) }))
+    .filter((g) => g.shards.length > 0);
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted">
+          {shards.length} shard{shards.length === 1 ? "" : "s"}
+          {" · "}
+          {groups.length} set{groups.length === 1 ? "" : "s"}
+        </p>
+        <div
+          className="flex items-center gap-1 rounded-full border border-line bg-surface p-0.5"
+          role="group"
+          aria-label="View"
+        >
+          <Chip active={view === "all"} onClick={() => onView("all")} ariaPressed>
+            All
+          </Chip>
+          <Chip active={view === "sets"} onClick={() => onView("sets")} ariaPressed>
+            By set
+          </Chip>
+        </div>
+      </div>
+      {view === "all" ? (
+        <ShardGrid shards={shards} empty={empty} />
+      ) : (
+        <div className="space-y-12">
+          {groups.map(({ set, shards: list }) => (
+            <section key={set.slug}>
+              <div className="mb-4 flex flex-wrap items-end gap-x-3 gap-y-1 border-b border-line pb-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-accent">
+                    {set.creator}
+                  </p>
+                  <Link
+                    href={`/sets/${set.slug}/`}
+                    className="font-display text-xl font-bold tracking-tight hover:text-accent"
+                  >
+                    {set.name}
+                  </Link>
+                </div>
+                <span className="mb-0.5 text-xs text-muted">{set.dropType}</span>
+                <span className="mb-0.5 ml-auto text-sm text-muted tabular-nums">
+                  {list.length} shard{list.length === 1 ? "" : "s"}
+                </span>
+              </div>
+              <ShardGrid shards={list} empty={empty} />
+            </section>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

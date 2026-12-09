@@ -18,6 +18,36 @@ import {
 import { IdeaStacks } from "./IdeaArt";
 
 type Sort = "top" | "new";
+type View = "community" | "mine";
+
+/** One side of the Community / Your ideas toggle. */
+function ViewTab({
+  active,
+  onClick,
+  count,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  count: number | null;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`flex h-10 items-center gap-2 rounded-full px-5 font-display text-base font-bold tracking-tight transition-colors ${
+        active ? "bg-ink text-white" : "text-ink hover:bg-paper"
+      }`}
+    >
+      {children}
+      {count != null && (
+        <span className={`text-sm font-semibold ${active ? "text-white/60" : "text-muted"}`}>{count}</span>
+      )}
+    </button>
+  );
+}
 
 export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
   const { ready, user } = useAuth();
@@ -29,6 +59,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
   const [error, setError] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("top");
   const [drop, setDrop] = useState<string | null>(null);
+  const [view, setView] = useState<View>("community");
 
   useEffect(() => {
     if (!ready) return;
@@ -50,20 +81,24 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
     };
   }, [ready, user?.id, shardsById]);
 
-  const published = useMemo(() => {
-    const list = (data?.cards ?? []).filter(
-      (c) => c.status === "published" && !c.hidden && (!drop || c.drop_type_code === drop),
-    );
+  const community = useMemo(
+    () => (data?.cards ?? []).filter((c) => c.status === "published" && !c.hidden),
+    [data],
+  );
+  const mine = useMemo(() => (data?.cards ?? []).filter((c) => c.is_mine), [data]);
+  // Signed out (or signed out since) there are no ideas of your own to show.
+  const showing: View = user ? view : "community";
+
+  const shown = useMemo(() => {
+    const when = (c: IdeaCard) => c.published_at ?? c.updated_at;
+    const list = (showing === "mine" ? mine : community).filter((c) => !drop || c.drop_type_code === drop);
     return list.sort((a, b) =>
       sort === "top"
-        ? b.like_count - a.like_count || (b.published_at ?? "").localeCompare(a.published_at ?? "")
-        : (b.published_at ?? "").localeCompare(a.published_at ?? ""),
+        ? b.like_count - a.like_count || when(b).localeCompare(when(a))
+        : when(b).localeCompare(when(a)),
     );
-  }, [data, sort, drop]);
-  const mine = (data?.cards ?? []).filter((c) => c.is_mine);
-  const totalLikes = (data?.cards ?? [])
-    .filter((c) => c.status === "published" && !c.hidden)
-    .reduce((n, c) => n + c.like_count, 0);
+  }, [showing, mine, community, sort, drop]);
+  const totalLikes = community.reduce((n, c) => n + c.like_count, 0);
 
   return (
     <>
@@ -78,7 +113,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
             structures and art from Displate artists. Mark the ones you want.
           </p>
           <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={data ? published.length : "–"} label="Ideas" />
+            <BandStat value={data ? community.length : "–"} label="Ideas" />
             <BandStat value={data ? totalLikes : "–"} label="Wants" />
           </dl>
         </div>
@@ -90,21 +125,23 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
         </Link>
       </PageBand>
 
-      <div className="mx-auto max-w-7xl space-y-12 px-4 pt-10 pb-12 sm:px-6">
-        {error && <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-
-        {mine.length > 0 && (
-          <section>
-            <h2 className="font-display text-2xl font-bold tracking-tight">Your ideas</h2>
-            <IdeaGrid cards={mine} slots={data!.slots} showStatus />
-          </section>
-        )}
+      <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6">
+        {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-display text-2xl font-bold tracking-tight">
-              {mine.length > 0 ? "Everyone's ideas" : "All ideas"}
-            </h2>
+            {user ? (
+              <div className="flex gap-1 rounded-full border border-line bg-surface p-1" role="group" aria-label="Whose ideas">
+                <ViewTab active={showing === "community"} onClick={() => setView("community")} count={data ? community.length : null}>
+                  Community
+                </ViewTab>
+                <ViewTab active={showing === "mine"} onClick={() => setView("mine")} count={data ? mine.length : null}>
+                  Your ideas
+                </ViewTab>
+              </div>
+            ) : (
+              <h2 className="font-display text-2xl font-bold tracking-tight">Community ideas</h2>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
                 <Chip active={drop === null} onClick={() => setDrop(null)}>
@@ -127,13 +164,26 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
             </div>
           </div>
           {!data && !error && <p className="py-16 text-center text-muted">Loading ideas…</p>}
-          {data && published.length === 0 && (
+          {data && shown.length === 0 && (
             <div className="py-16 text-center">
-              <p className="font-medium">No set ideas {drop ? "of this drop type " : ""}yet.</p>
-              <p className="mt-1 text-sm text-muted">Pick six designs you&apos;d love as shards and be the first.</p>
+              {showing === "mine" ? (
+                <>
+                  <p className="font-medium">
+                    {drop ? "You have no ideas of this drop type." : "You haven't suggested a set yet."}
+                  </p>
+                  <Link href="/ideas/new/" className="mt-2 inline-block text-sm font-medium text-accent hover:underline">
+                    Start a new idea
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <p className="font-medium">No set ideas {drop ? "of this drop type " : ""}yet.</p>
+                  <p className="mt-1 text-sm text-muted">Pick six designs you&apos;d love as shards and be the first.</p>
+                </>
+              )}
             </div>
           )}
-          {data && <IdeaGrid cards={published} slots={data.slots} />}
+          {data && <IdeaGrid cards={shown} slots={data.slots} showStatus={showing === "mine"} />}
         </section>
       </div>
     </>

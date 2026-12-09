@@ -1,6 +1,8 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ShardMarket } from "@/components/market/ShardMarket";
+import { FinishChips } from "@/components/FinishChips";
 import { KnownMisprints, MisprintChip } from "@/components/Misprints";
 import { OwnControls, OwnedMark } from "@/components/OwnControls";
 import { BandStat, PageBand } from "@/components/PageBand";
@@ -180,9 +182,12 @@ function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolea
       </ShardArt>
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 space-y-1.5 px-0.5">
-        <p className="text-sm font-semibold leading-snug">{shard.display_name}</p>
+        <p className="line-clamp-2 min-h-[2lh] text-sm font-semibold leading-snug" title={shard.display_name}>
+          {shard.display_name}
+        </p>
         <p className="font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
-        {shard.finish && <p className="text-xs text-muted">{shard.finish}</p>}
+        <FinishChips finish={shard.finish} />
+        {!unreleased(shard) && <ShardMarket shard={shard} />}
         <OwnControls
           shardId={shard.shard_id}
           name={shard.display_name}

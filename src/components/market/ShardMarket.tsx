@@ -1,0 +1,391 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import type { CatalogShard } from "@/lib/catalog";
+import {
+  deleteSale,
+  formatUsd,
+  loadSales,
+  marketSearches,
+  reportSale,
+  today,
+  useShardValues,
+  VENUE_LABEL,
+  type ShardSale,
+  type Venue,
+} from "@/lib/market";
+import { ShardArt } from "../ShardTile";
+
+/**
+ * A shard's value under its card. Opens the market panel: value, recent
+ * sales, marketplace searches and a form to report a sale.
+ */
+export function ShardMarket({ shard }: { shard: CatalogShard }) {
+  const values = useShardValues();
+  const v = values?.get(shard.shard_id);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+        className="group/value flex items-baseline gap-1.5 text-left text-xs"
+        aria-label={`Market for ${shard.display_name}`}
+      >
+        {v ? (
+          <>
+            <span className="font-semibold text-emerald-700 tabular-nums">{formatUsd(v.value)}</span>
+            <span className="text-muted group-hover/value:text-accent">
+              {v.sales} {v.sales === 1 ? "sale" : "sales"} ›
+            </span>
+          </>
+        ) : (
+          <span className="text-muted group-hover/value:text-accent">
+            {values ? "No sales yet ›" : "Market ›"}
+          </span>
+        )}
+      </button>
+      <dialog
+        ref={dialog}
+        onClose={() => setOpen(false)}
+        onClick={(e) => {
+          // A click on the backdrop (the dialog itself, not its content) closes it.
+          if (e.target === e.currentTarget) e.currentTarget.close();
+        }}
+        className="m-auto w-[min(44rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
+      >
+        {open && <MarketPanel shard={shard} onClose={() => dialog.current?.close()} />}
+      </dialog>
+    </>
+  );
+}
+
+function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => void }) {
+  const values = useShardValues();
+  const v = values?.get(shard.shard_id);
+  const [sales, setSales] = useState<ShardSale[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const reload = useCallback(() => {
+    loadSales(shard.shard_id)
+      .then(setSales)
+      .catch(() => setFailed(true));
+  }, [shard.shard_id]);
+  useEffect(reload, [reload]);
+
+  return (
+    <div className="grid gap-6 p-6 sm:grid-cols-[9rem_minmax(0,1fr)]">
+      <div className="hidden sm:block">
+        <ShardArt shard={shard} width={300} priority tag />
+      </div>
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{shard.creator}</p>
+            <h2 className="font-display mt-1 text-2xl leading-tight font-bold">{shard.display_name}</h2>
+            <p className="mt-1 font-mono text-[11px] tracking-wide text-muted">
+              {shard.item_code} · {shard.rarity}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="-mr-2 -mt-2 grid h-9 w-9 shrink-0 place-items-center rounded-full text-xl text-muted hover:bg-black/5 hover:text-ink"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="mt-5 rounded-xl border border-line bg-surface p-4">
+          {v ? (
+            <div className="flex flex-wrap items-end gap-x-8 gap-y-3">
+              <div>
+                <p className="text-xs font-medium uppercase tracking-[0.12em] text-muted">Value</p>
+                <p className="font-display text-3xl font-bold text-emerald-700 tabular-nums">{formatUsd(v.value)}</p>
+              </div>
+              <p className="text-sm text-muted">
+                Median of the last {Math.min(5, v.sales)} of {v.sales} {v.sales === 1 ? "sale" : "sales"}
+                <br />
+                {formatUsd(v.low)}–{formatUsd(v.high)} · last sold {shortDate(v.last_sold_on)}
+              </p>
+              {v.sales < 3 && (
+                <p className="w-full text-xs text-amber-700">
+                  Few sales so far: treat this as a rough guide.
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              No sales reported yet. If you&rsquo;ve sold or bought this shard, or seen it sell, report it
+              and it becomes the first price on record.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {marketSearches(shard).map((m) => (
+            <a
+              key={m.label}
+              href={m.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center rounded-full border border-ink/15 bg-surface px-3.5 text-sm font-medium hover:border-ink"
+            >
+              {m.label} ↗
+            </a>
+          ))}
+        </div>
+
+        <section className="mt-6">
+          <h3 className="text-sm font-semibold">Recent sales</h3>
+          {failed ? (
+            <p className="mt-2 text-sm text-muted">Couldn&rsquo;t load sales. Try again later.</p>
+          ) : !sales ? (
+            <p className="mt-2 text-sm text-muted">Loading…</p>
+          ) : sales.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">None yet.</p>
+          ) : (
+            <ul className="mt-2 max-h-56 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface">
+              {sales.map((s) => (
+                <SaleRow key={s.id} sale={s} onDeleted={reload} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <ReportForm shard={shard} onReported={reload} />
+
+        <p className="mt-5 text-[11px] leading-relaxed text-muted">
+          Values come from sales collectors report: the median of the last five, so one odd sale
+          never sets the price. Shardfolio doesn&rsquo;t buy or sell anything.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function SaleRow({ sale, onDeleted }: { sale: ShardSale; onDeleted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <li className="flex items-center gap-3 px-3 py-2 text-sm">
+      <span className="w-24 shrink-0 text-muted tabular-nums">{shortDate(sale.sold_on, true)}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {sale.listing_url ? (
+          <a
+            href={sale.listing_url}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="hover:text-accent hover:underline"
+          >
+            {VENUE_LABEL[sale.venue]} ↗
+          </a>
+        ) : (
+          VENUE_LABEL[sale.venue]
+        )}
+      </span>
+      {sale.is_mine && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await deleteSale(sale.id);
+              onDeleted();
+            } catch {
+              setBusy(false);
+            }
+          }}
+          className="text-xs text-muted hover:text-red-600 disabled:opacity-50"
+        >
+          Remove
+        </button>
+      )}
+      <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{formatUsd(sale.price)}</span>
+    </li>
+  );
+}
+
+function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: () => void }) {
+  const { user } = useAuth();
+  const [price, setPrice] = useState("");
+  const [soldOn, setSoldOn] = useState(today);
+  const [venue, setVenue] = useState<Venue>("ebay");
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Folded away until wanted: most visits are to look, not to report.
+  const [open, setOpen] = useState(false);
+
+  if (!user) {
+    return (
+      <p className="mt-6 text-sm text-muted">
+        <Link href="/signin/" className="font-medium text-accent hover:underline">
+          Sign in
+        </Link>{" "}
+        to report a sale.
+      </p>
+    );
+  }
+
+  const field =
+    "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent";
+
+  if (!open) {
+    return (
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setMessage(null);
+            setOpen(true);
+          }}
+          className="inline-flex h-8 items-center rounded-full border border-ink/15 bg-surface px-3.5 text-sm font-medium hover:border-ink"
+        >
+          + Report a sale
+        </button>
+        {message?.ok && (
+          <p role="status" className="text-sm text-emerald-700">
+            {message.text}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="mt-6"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const amount = Number(price);
+        if (!(amount > 0)) {
+          setMessage({ ok: false, text: "Enter what the shard sold for." });
+          return;
+        }
+        setBusy(true);
+        setMessage(null);
+        try {
+          await reportSale(user.id, {
+            shardId: shard.shard_id,
+            price: Math.round(amount * 100) / 100,
+            soldOn,
+            venue,
+            listingUrl: url.trim() || null,
+          });
+          setPrice("");
+          setUrl("");
+          setMessage({ ok: true, text: "Thanks! The sale is on record." });
+          setOpen(false);
+          onReported();
+        } catch (err) {
+          setMessage({ ok: false, text: err instanceof Error ? err.message : "Couldn't save that sale." });
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold">Report a sale</h3>
+        <button
+          type="button"
+          onClick={() => {
+            setMessage(null);
+            setOpen(false);
+          }}
+          className="text-xs font-medium text-muted hover:text-ink"
+        >
+          Cancel
+        </button>
+      </div>
+      <p className="mt-0.5 text-xs text-muted">
+        One shard, in US dollars: what the buyer paid, without shipping. Yours or one you saw sell.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[7rem_9.5rem_minmax(0,1fr)]">
+        <label className="text-xs font-medium text-muted">
+          Price ($)
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            max="99999"
+            step="0.01"
+            required
+            autoFocus
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className={`${field} mt-1 text-ink`}
+          />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Sold on
+          <input
+            type="date"
+            required
+            min="2024-01-01"
+            max={today()}
+            value={soldOn}
+            onChange={(e) => setSoldOn(e.target.value)}
+            className={`${field} mt-1 text-ink`}
+          />
+        </label>
+        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-1">
+          Where
+          <select
+            value={venue}
+            onChange={(e) => setVenue(e.target.value as Venue)}
+            className={`${field} mt-1 text-ink`}
+          >
+            {(Object.keys(VENUE_LABEL) as Venue[]).map((k) => (
+              <option key={k} value={k}>
+                {VENUE_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-3">
+          Listing link <span className="font-normal">(optional, lets others check it)</span>
+          <input
+            type="url"
+            placeholder="https://www.ebay.com/itm/…"
+            pattern="https://.*"
+            maxLength={500}
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+            className={`${field} mt-1 text-ink`}
+          />
+        </label>
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          type="submit"
+          disabled={busy}
+          className="h-9 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-accent disabled:opacity-50"
+        >
+          {busy ? "Saving…" : "Report sale"}
+        </button>
+        {message && (
+          <p role="status" className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-600"}`}>
+            {message.text}
+          </p>
+        )}
+      </div>
+    </form>
+  );
+}
+
+function shortDate(iso: string, withYear = false) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(withYear ? { year: "numeric" } : {}),
+  });
+}

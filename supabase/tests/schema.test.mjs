@@ -432,6 +432,57 @@ await errs('collectors cannot write events themselves',
 await asOwner();
 await db.exec(`delete from public.user_shards where shard_id = ${u1} and user_id in ('${ALICE}', '${BOB}')`);
 
+console.log('\nshard sales and values');
+const sale = (uid, shard, price, day, extra = '') => db.exec(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue${extra ? ', listing_url' : ''})
+  values ('${uid}', ${shard}, ${price}, '${day}', 'ebay'${extra ? `, '${extra}'` : ''})`);
+await as('authenticated', ALICE);
+for (const [p, d] of [[20, '2026-10-01'], [25, '2026-10-05'], [30, '2026-10-09'], [400, '2026-10-12'], [22, '2026-10-15'], [5, '2025-01-01']]) await sale(ALICE, c1, p, d);
+await as('anon');
+let val = (await db.query(`select * from public.shard_values where shard_id = ${c1}`)).rows[0];
+ok('value is the median of the last five sales', Number(val.value) === 25 && val.sales === 6, JSON.stringify(val));
+ok('low, high and last sale are reported', Number(val.low) === 5 && Number(val.high) === 400 && String(val.last_sold_on).includes('2026') );
+const pub = (await db.query(`select * from public.shard_sales_public where shard_id = ${c1}`)).rows;
+ok('visitors see sales without who reported them', pub.length === 6 && !('reporter_id' in pub[0]) && pub.every(r => r.is_mine === false));
+await errs('visitors cannot read the reports table', `select * from public.shard_sales`, 'permission');
+await errs('visitors cannot report sales', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${c1}, 9, '2026-10-01', 'ebay')`, 'permission');
+await as('authenticated', BOB);
+await errs('nobody reports as someone else', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${c1}, 9, '2026-10-01', 'ebay')`, 'row-level security');
+ok('collectors only see their own reports', (await db.query(`select count(*)::int n from public.shard_sales`)).rows[0].n === 0);
+await errs('a sale cannot be in the future', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${BOB}', ${c1}, 9, current_date + 5, 'ebay')`, 'future');
+await errs('prices must be positive', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${BOB}', ${c1}, 0, '2026-10-01', 'ebay')`, 'check');
+await errs('venue must be known', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${BOB}', ${c1}, 9, '2026-10-01', 'craigslist')`, 'check');
+await errs('links must be https', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, listing_url) values ('${BOB}', ${c1}, 9, '2026-10-01', 'ebay', 'javascript:alert(1)')`, 'check');
+await sale(BOB, u1, 150, '2026-11-01', 'https://www.ebay.com/itm/1');
+await errs('the same listing only counts once', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, listing_url) values ('${BOB}', ${u1}, 155, '2026-11-02', 'ebay', 'https://www.ebay.com/itm/1')`, 'duplicate|unique');
+await errs('the same report twice is refused', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${BOB}', ${u1}, 150, '2026-11-01', 'mercari')`, 'duplicate|unique');
+await errs('reporters cannot hide or edit reports', `update public.shard_sales set price = 1`, 'permission');
+await asOwner();
+await db.exec(`update public.series set status = 'announced' where code = 'NF'`);
+await as('authenticated', BOB);
+await errs('unreleased shards cannot have sales', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${BOB}', ${c1}, 9, '2026-10-01', 'ebay')`, 'out yet');
+await asOwner();
+await db.exec(`update public.series set status = 'released' where code = 'NF'`);
+await as('authenticated', BOB);
+ok('your own reports are marked as yours', (await db.query(`select bool_and(is_mine) b from public.shard_sales_public where shard_id = ${u1}`)).rows[0].b === true);
+await errs('only admins hide sales', `select public.shard_sale_hidden((select id from public.shard_sales_public where price = 400), true)`, 'admins');
+await as('authenticated', ADMIN);
+await db.exec(`select public.shard_sale_hidden((select id from public.shard_sales_public where price = 400), true)`);
+await as('anon');
+val = (await db.query(`select * from public.shard_values where shard_id = ${c1}`)).rows[0];
+ok('hidden sales drop out of values and lists', Number(val.value) === 22 && val.sales === 5 && (await db.query(`select count(*)::int n from public.shard_sales_public where price = 400`)).rows[0].n === 0, JSON.stringify(val));
+await as('authenticated', ALICE);
+await db.exec(`delete from public.shard_sales where price = 5`);
+ok('collectors can delete their own reports', (await db.query(`select count(*)::int n from public.shard_sales`)).rows[0].n === 5);
+await as('authenticated', BOB);
+const bobDel = await db.query(`delete from public.shard_sales where reporter_id = '${ALICE}' returning id`);
+ok("collectors cannot delete others' reports", bobDel.rows.length === 0);
+await asOwner();
+await db.exec(`delete from public.shard_sales where reporter_id = '${ALICE}'`);
+await db.exec(`set request.jwt.claim.sub = '${ALICE}'`);
+for (let i = 0; i < 30; i++) await db.exec(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${c1}, ${10 + i}, '2026-10-01', 'ebay')`);
+await errs('at most 30 reports a day', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${c1}, 99, '2026-10-01', 'ebay')`, 'most sales');
+await db.exec(`delete from public.shard_sales where reporter_id = '${ALICE}'`);
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');
@@ -442,6 +493,7 @@ const bobGone = (await db.query(`select (select count(*) from auth.users where i
                           (select count(*) from public.user_shards where user_id = '${BOB}')::int u,
                           (select count(*) from public.user_misprints where user_id = '${BOB}')::int m`)).rows[0];
 ok('bob account, profile, collection and misprints gone', bobGone.a + bobGone.p + bobGone.u + bobGone.m === 0);
+ok('bob\'s sale reports gone with his account', (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${BOB}'`)).rows[0].n === 0);
 ok('other accounts untouched', (await db.query(`select count(*)::int n from auth.users`)).rows[0].n === 2);
 
 console.log('\nadmin');
@@ -455,6 +507,14 @@ ok('series can be teased', (await db.query(`select status from public.series whe
 await db.exec(`update public.series set status = 'announced' where code = 'NF'`);
 ok('announced still allowed', (await db.query(`select status from public.series where code = 'NF'`)).rows[0].status === 'announced');
 await db.exec(`update public.series set status = 'released' where code = 'NF'`);
+await db.exec(`update public.shards set finish = 'textured + holo + chrome' where item_code = 'CP-NF-U1-SD'`);
+const fin = Object.fromEntries((await db.query(`select item_code, finish from public.shard_catalog`)).rows.map(r => [r.item_code, r.finish]));
+ok("a shard's own finish overrides its rarity's", fin['CP-NF-U1-SD'] === 'textured + holo + chrome');
+ok("other shards keep their rarity's finish", fin['CP-NF-C1-SD'] === '3D textured');
+await db.exec(`update public.shards set finish = null where item_code = 'CP-NF-U1-SD'`);
+await as('authenticated', ALICE);
+await errs('only admins set finishes', `update public.shards set finish = 'chrome' where item_code = 'CP-NF-C1-SD' returning 1/0`, 'permission|division');
+await as('authenticated', ADMIN);
 await errs('collected shard cannot be deleted (use status instead)',
   `delete from public.shards where item_code = 'CP-NF-C1-SD'`, 'foreign key');
 await db.exec(`update public.shard_images set status = 'removed'`);

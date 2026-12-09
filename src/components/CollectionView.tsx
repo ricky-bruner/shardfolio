@@ -7,6 +7,7 @@ import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from 
 import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
 import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { collectorHref } from "@/lib/collector";
+import { collectionWorth, formatUsd, useShardValues } from "@/lib/market";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
 import { Chip } from "./CatalogBrowser";
@@ -36,6 +37,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
 
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
+  const values = useShardValues();
+  const worth = useMemo(
+    () => (values ? collectionWorth(holdings, values) : null),
+    [holdings, values],
+  );
 
   // New random pick on each visit, but steady while you click around.
   // In priority order; each layout decides where #1, #2… go.
@@ -159,6 +165,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <BandStat value={stats.byRarity.R} label="Rares" />
             <BandStat value={stats.byRarity.C} label="Commons" />
             <BandStat value={stats.spares} label="Duplicates" />
+            {worth && worth.value > 0 && <BandStat value={formatUsd(worth.value)} label="Est. value" />}
             <BandStat value={stats.wish} label="Wishlist" />
           </dl>
 

@@ -13,7 +13,9 @@ each section.
   logo, header or fonts.
 - **Accounts from day one.**
 - **Out of v1:** tracking sealed packs/boxes; prices.
-- **Later expansion:** prices from average eBay sold listings, plus an eBay
+- **Market (added later):** Shardfolio is a meeting place and price guide,
+  never a shop: no transactions on the site. See "Market" below.
+- **Later expansion:** prices from eBay sold listings, plus an eBay
   listing helper that gives sellers consistent titles (including the item
   code) so sales can be matched to exact shards.
 
@@ -109,7 +111,7 @@ collections.
 | `sets` | The unit people complete: series × creator, with its own name and a URL `slug` (e.g. `cyberpunk-2077-neo-futures`). A series can hold more than one set for the same creator (Warhammer Series 001 = Space Marine 2 + 40K Emblems). |
 | `displate_collections` | Displate's own collection names and URLs, stored once. |
 | `designs` | An artwork in a set: design number, name exactly as Displate writes it (typos included), optional `display_name`, optional artist credit, Displate art URL, collection. |
-| `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status. Unique per (design, rarity). |
+| `shards` | A design in one rarity — what people collect. Item code, variant number, in-stock, status, and an optional finish that overrides the rarity's (Cyberpunk Edgerunner II Ultra-Rares are chrome, not gold; set by hand, the import leaves it alone). Unique per (design, rarity). |
 | `shard_images` | Images for a shard: source (`displate_cdn`, `hosted`, `user_photo`), URL or storage path, credit, uploader, primary flag, status (`active` / `broken` / `removed`). |
 | `profiles` | One per account: username, display name, avatar, bio, public/private (private by default), role (`user` / `admin`). |
 | `user_shards` | Per user per shard: quantity owned, quantity for trade, favorite, wishlist, hidden, acquired date. |
@@ -123,6 +125,9 @@ collections.
 | `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). Private profiles never appear. |
 | `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
 | `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
+| `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
+| `shard_sales_public` (view) | Every visible report without who made it, plus whether it's yours (so you can remove it). |
+| `shard_values` (view) | Per shard: value (median of the last five sales), number of sales, low, high, last sale. |
 
 **Set structures differ by drop type:**
 
@@ -228,6 +233,37 @@ as completed the first time it's complete (same rule as everywhere else);
 completions from before the log started aren't known.
 
 Held for later: following, messaging, profile comments.
+
+## Market
+
+Shardfolio is the meet-and-greet and the price guide for the shard market;
+no money changes hands on the site. Compared with series-level trackers,
+the edge is knowing every design and rarity by item code.
+
+**Values from reported sales (first step):** any signed-in collector can
+report what a shard sold for, theirs or one they saw. A shard's value is the
+median of its last five reports, so one odd sale never sets it, and every
+value shows how many sales it rests on and their range (fewer than three is
+flagged as a rough guide). Reports are public without the reporter's name.
+Guard rails: released shards only, no future dates, prices in US dollars
+without shipping, a listing link counts once, the same report twice is
+refused, at most 30 reports a day each, and admins can hide a wrong report
+(`shard_sale_hidden`). On set pages each released shard shows its value and
+opens a market panel: value, recent sales, eBay (listings and sold) and
+Mercari searches, and the report form. My Collection shows an estimated
+value (every copy owned, at today's values; unsold shards count as nothing).
+
+**Data sources:** Mercari has no public API and scraping breaks its terms,
+so Mercari only comes in through links and reports. eBay's Browse API
+(active listings) is open to developers and is the planned next source, run
+as a scheduled job outside the static site; eBay's sold-price API
+(Marketplace Insights) needs eBay's approval. Seller photos are linked, never
+re-hosted.
+
+**Next:** eBay listings matched to shards; a listing-title helper so sales
+can be matched to exact shards; for sale / for trade flags on duplicates
+and "who has this"; sealed-box expected value and cost to finish a set; and
+watch alerts.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

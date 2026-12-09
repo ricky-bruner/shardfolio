@@ -2,6 +2,7 @@
 
 import type { CatalogShard, RarityCode } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
+import { FinishChips, finishStyle } from "./FinishChips";
 
 /**
  * Heading for one rarity run of a Limited Drop ("Rare set"), with the
@@ -32,7 +33,7 @@ export function TierHeading({
         size === "md" ? "mb-5 border-b border-line pb-2" : "mb-3"
       }`}
     >
-      <span className={`rarity-tag !static ${size === "md" ? "!text-xs" : ""}`} data-rarity={code}>
+      <span className={`rarity-tag !static ${size === "md" ? "!text-xs" : ""}`} data-rarity={code} data-finish={finishStyle(finish)}>
         {label}
       </span>
       <span
@@ -44,7 +45,7 @@ export function TierHeading({
       >
         {shards.length} designs
       </span>
-      {finish && <span className="text-xs text-muted">{finish}</span>}
+      <FinishChips finish={finish} />
       {signedIn && loaded && (
         <span className="ml-auto flex items-center gap-2 text-xs">
           <span

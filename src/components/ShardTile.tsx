@@ -1,4 +1,5 @@
 import { displateImage, RARITY_LABEL, unreleased, type CatalogShard } from "@/lib/catalog";
+import { finishStyle } from "./FinishChips";
 import { MisprintIcon } from "./Misprints";
 import { OwnControls, OwnedMark } from "./OwnControls";
 
@@ -21,9 +22,9 @@ export function ShardArt({
   const src =
     shard.image_status === "broken" ? null : displateImage(shard.image_url, width);
   return (
-    <div className="shard-frame" data-rarity={shard.rarity_code}>
+    <div className="shard-frame" data-rarity={shard.rarity_code} data-finish={finishStyle(shard.finish)}>
       {tag && (
-        <span className="rarity-tag" data-rarity={shard.rarity_code}>
+        <span className="rarity-tag" data-rarity={shard.rarity_code} data-finish={finishStyle(shard.finish)}>
           {RARITY_LABEL[shard.rarity_code] ?? shard.rarity_code}
         </span>
       )}

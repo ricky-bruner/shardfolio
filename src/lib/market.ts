@@ -1,0 +1,197 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import type { CatalogShard } from "./catalog";
+import { supabase } from "./supabase";
+
+/** One row of `shard_values`: a shard's value from reported sales. */
+export type ShardValue = {
+  shard_id: number;
+  /** Median of the last five sales, in US dollars. */
+  value: number;
+  sales: number;
+  low: number;
+  high: number;
+  last_sold_on: string;
+};
+
+export type Venue = "ebay" | "mercari" | "private" | "other";
+
+export const VENUE_LABEL: Record<Venue, string> = {
+  ebay: "eBay",
+  mercari: "Mercari",
+  private: "Private sale",
+  other: "Elsewhere",
+};
+
+/** One row of `shard_sales_public`: a reported sale, without who reported it. */
+export type ShardSale = {
+  id: number;
+  shard_id: number;
+  price: number;
+  sold_on: string;
+  venue: Venue;
+  listing_url: string | null;
+  is_mine: boolean;
+};
+
+// --- values: loaded once per visit, shared by every component ----------------
+
+type ValueMap = Map<number, ShardValue>;
+let values: ValueMap | null = null;
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+async function fetchValues() {
+  const { data, error } = await supabase.from("shard_values").select("*");
+  if (error) throw error;
+  const next: ValueMap = new Map();
+  for (const r of data ?? []) {
+    next.set(Number(r.shard_id), {
+      shard_id: Number(r.shard_id),
+      value: Number(r.value),
+      sales: Number(r.sales),
+      low: Number(r.low),
+      high: Number(r.high),
+      last_sold_on: r.last_sold_on,
+    });
+  }
+  values = next;
+  listeners.forEach((l) => l());
+}
+
+function ensureValues() {
+  loading ??= fetchValues().catch(() => {
+    // Leave values unset; the next component to mount tries again.
+    loading = null;
+  });
+}
+
+/** Reload values after a report was added or removed. */
+export function refreshValues() {
+  loading = fetchValues().catch(() => {
+    loading = null;
+  });
+  return loading;
+}
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** Every shard's value, or null while loading. */
+export function useShardValues(): ValueMap | null {
+  useEffect(ensureValues, []);
+  return useSyncExternalStore(
+    subscribe,
+    () => values,
+    () => null,
+  );
+}
+
+// --- sales --------------------------------------------------------------------
+
+export async function loadSales(shardId: number): Promise<ShardSale[]> {
+  const { data, error } = await supabase
+    .from("shard_sales_public")
+    .select("*")
+    .eq("shard_id", shardId)
+    .order("sold_on", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    ...r,
+    id: Number(r.id),
+    shard_id: Number(r.shard_id),
+    price: Number(r.price),
+  }));
+}
+
+export type SaleReport = {
+  shardId: number;
+  price: number;
+  soldOn: string;
+  venue: Venue;
+  listingUrl: string | null;
+};
+
+export async function reportSale(userId: string, r: SaleReport) {
+  const { error } = await supabase.from("shard_sales").insert({
+    reporter_id: userId,
+    shard_id: r.shardId,
+    price: r.price,
+    sold_on: r.soldOn,
+    venue: r.venue,
+    listing_url: r.listingUrl,
+  });
+  if (error) throw new Error(saleError(error));
+  await refreshValues();
+}
+
+export async function deleteSale(id: number) {
+  const { error } = await supabase.from("shard_sales").delete().eq("id", id);
+  if (error) throw new Error(error.message);
+  await refreshValues();
+}
+
+function saleError(e: { code?: string; message: string }) {
+  if (e.code === "23505") return "That sale is already on record.";
+  if (e.code === "23514") return "Check the price, date and link.";
+  // Messages raised by the check_shard_sale trigger are written for people.
+  return e.message;
+}
+
+/**
+ * What a collection is worth at today's values: every copy owned, counting
+ * only shards that have sold. `unpriced` is how many owned shards haven't.
+ */
+export function collectionWorth(
+  holdings: Map<number, { qty_owned: number }>,
+  values: Map<number, ShardValue>,
+) {
+  let value = 0;
+  let unpriced = 0;
+  for (const [id, h] of holdings) {
+    if (h.qty_owned <= 0) continue;
+    const v = values.get(id);
+    if (v) value += v.value * h.qty_owned;
+    else unpriced++;
+  }
+  return { value: Math.round(value * 100) / 100, unpriced };
+}
+
+// --- display ------------------------------------------------------------------
+
+/** $25, $24.50, $1,240. */
+export function formatUsd(n: number) {
+  const cents = !Number.isInteger(n) && n < 1000 ? 2 : 0;
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: cents,
+    maximumFractionDigits: cents,
+  }).format(n);
+}
+
+/** What collectors would type to find this shard on a marketplace. */
+export function searchTerms(s: CatalogShard) {
+  const tier = s.rarity_code === "U" ? " ultra rare" : s.rarity_code === "R" ? " rare" : "";
+  return `displate shard ${s.creator} ${s.display_name}${tier}`;
+}
+
+export function marketSearches(s: CatalogShard) {
+  const q = encodeURIComponent(searchTerms(s));
+  return [
+    { label: "eBay listings", href: `https://www.ebay.com/sch/i.html?_nkw=${q}` },
+    { label: "eBay sold", href: `https://www.ebay.com/sch/i.html?_nkw=${q}&LH_Sold=1&LH_Complete=1` },
+    { label: "Mercari", href: `https://www.mercari.com/search/?keyword=${q}` },
+  ];
+}
+
+/** Today as yyyy-mm-dd in the visitor's time zone, for the date field. */
+export function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}

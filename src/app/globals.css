@@ -40,7 +40,8 @@ body {
    Plates read as physical objects: a soft stacked shadow, a lift on hover,
    and finishes that behave like the real thing. Commons are plain textured
    metal; Rares get a holo edge and a rainbow sheen; Ultra-Rares get a gold
-   edge, a warm glow and a gold sheen. */
+   edge, a warm glow and a gold sheen; chrome Ultra-Rares get the same
+   treatment in silver. */
 
 .shard-frame {
   position: relative;
@@ -124,6 +125,39 @@ body {
   );
 }
 
+/* Chrome Ultra-Rares (data-finish="chrome"): the gold treatment in silver. */
+.shard-frame[data-rarity="U"][data-finish="chrome"] {
+  background: conic-gradient(
+    from var(--holo-angle, 0deg),
+    #eef1f4, #98a2ac, #ffffff, #74808b, #d3dae1, #eef1f4
+  );
+  box-shadow:
+    0 1px 1px rgb(23 21 28 / 0.08),
+    0 4px 8px -2px rgb(23 21 28 / 0.12),
+    0 14px 24px -12px rgb(23 21 28 / 0.35),
+    0 0 18px -6px rgb(140 158 178 / 0.55);
+}
+
+.shard-frame[data-rarity="U"][data-finish="chrome"]::after {
+  mix-blend-mode: overlay;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.7) 45%,
+    rgb(214 222 230 / 0.8) 50%,
+    rgb(255 255 255 / 0.7) 55%,
+    transparent 70%
+  );
+}
+
+.group:hover .shard-frame[data-rarity="U"][data-finish="chrome"] {
+  box-shadow:
+    0 2px 2px rgb(23 21 28 / 0.08),
+    0 10px 16px -4px rgb(23 21 28 / 0.16),
+    0 26px 38px -16px rgb(23 21 28 / 0.45),
+    0 0 28px -4px rgb(140 158 178 / 0.7);
+}
+
 @property --holo-angle {
   syntax: "<angle>";
   inherits: false;
@@ -205,6 +239,11 @@ body {
 .rarity-tag[data-rarity="U"] {
   background: linear-gradient(100deg, #fff0b8, #e2b54c 50%, #f7e08f);
   color: #3a2806;
+}
+
+.rarity-tag[data-rarity="U"][data-finish="chrome"] {
+  background: linear-gradient(100deg, #f6f8fa, #a7b1bb 50%, #e3e9ef);
+  color: #1d232a;
 }
 
 /* --- Showcase: sleeves and binder pages --------------------------------- */

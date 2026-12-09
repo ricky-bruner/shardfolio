@@ -25,9 +25,9 @@ sign-in and data from the browser, protected by row-level security. Next.js
 is used in static-export mode so a move to Vercel later is a config change,
 not a rewrite.
 
-User content (set ideas, later public profiles) isn't known at build time,
-so it gets one page that reads an id from the address (`/ideas/view/?id=…`)
-instead of a pre-built page per item.
+User content (set ideas, collectors' pages) isn't known at build time,
+so it gets one page that reads an id from the address (`/ideas/view/?id=…`,
+`/collector/?u=<username>`) instead of a pre-built page per item.
 
 One small server piece exists: the `displate-preview` Supabase Edge Function
 ([`supabase/functions/`](../supabase/functions/)). When a signed-in user pastes
@@ -120,6 +120,7 @@ collections.
 | `set_ideas` | A user's fan-made set: title, theme, drop type, `draft` / `published`, `hidden` (moderation). |
 | `set_idea_slots` | One artwork per slot: a catalog shard or a `design_refs` row. |
 | `set_idea_likes` / `set_idea_reports` | "Want this" votes and reports on published ideas. |
+| `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, and up to six shard ids for their tile. Private profiles never appear. |
 
 **Set structures differ by drop type:**
 
@@ -194,6 +195,24 @@ private, only counts are shown. Admins hide ideas with `set_idea_hidden()`.
 At most 20 new ideas per user per day. Every idea says it's a fan idea, not a
 real or announced set. Pages: `/ideas/`, `/ideas/new/` (also edits with
 `?id=`), `/ideas/view/?id=`.
+
+**Community:** the nav's Community link opens two tabs, Collectors
+(`/community/`) and Set ideas (`/ideas/`). Collectors is a directory of
+public collections (search by name; sort by most shards, most sets
+complete, recently active or newest), each a tile with their favorites (or
+rarest shards). A collector's page (`/collector/?u=<username>`) is My
+Collection read-only: profile card, stats, their showcase in their chosen
+layout, and the Owned, Sets, Favorites, Wishlist, Duplicates, Misprints and
+Set ideas tabs. Signed-in visitors see which shards they have too, and
+spares they could offer. Public means listed: there's no unlisted option.
+A private or unknown username shows "Collector not found" (the database
+doesn't say which). Your own page loads even while private, with a note.
+Usernames on set ideas link to the author's page only when it is public.
+Each collector styles their card from the "Your card" tab in My Collection,
+with a live preview: a layout (`profiles.card_style`, or null to follow their
+showcase) and one of the site's own backgrounds (`profiles.card_background`,
+listed in `src/lib/cardBackgrounds.ts`; the database accepts only those).
+Held for later: following, activity feeds, trade matching, profile comments.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

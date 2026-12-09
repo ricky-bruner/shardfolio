@@ -21,6 +21,10 @@ export type Profile = {
   bio: string | null;
   is_public: boolean;
   showcase_style: ShowcaseStyle;
+  /** Collector card layout in Community; null = same as the showcase. */
+  card_style: ShowcaseStyle | null;
+  /** Collector card background (src/lib/cardBackgrounds.ts). */
+  card_background: string;
   role: "user" | "admin";
   created_at: string;
 };
@@ -77,7 +81,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     const { data } = await supabase
       .from("profiles")
-      .select("id, username, display_name, avatar_url, bio, is_public, showcase_style, role, created_at")
+      // All columns: your own row. Missing newer columns just come back
+      // undefined rather than failing the whole profile.
+      .select("*")
       .eq("id", userId)
       .maybeSingle();
     setProfile((data as Profile | null) ?? null);

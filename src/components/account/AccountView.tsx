@@ -175,7 +175,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
   return (
     <Card
       title="Profile"
-      description="How other collectors will see you once public profiles arrive."
+      description="How other collectors see you on your public page and in Community."
     >
       <form
         className="space-y-5"
@@ -301,19 +301,19 @@ function VisibilityCard({ profile }: { profile: Profile }) {
     {
       value: false,
       label: "Private",
-      text: "Only you can see your profile and collection.",
+      text: "Only you can see your profile and collection. You aren't listed in Community.",
     },
     {
       value: true,
       label: "Public",
-      text: "Anyone can see your profile, the shards you own, your favorites, duplicates, wishlist and misprints.",
+      text: "You're listed in Community, and anyone can see your page: the shards you own, your favorites, duplicates, wishlist and misprints. Notes stay private.",
     },
   ];
 
   return (
     <Card
       title="Collection visibility"
-      description="Public profile pages are still to come. This decides whether your collection can appear on them."
+      description="Whether your collection has a public page and is listed in Community."
     >
       <fieldset disabled={saving} className="grid gap-3 sm:grid-cols-2">
         <legend className="sr-only">Who can see your collection</legend>

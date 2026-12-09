@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
+import { CommunityTabs } from "@/components/community/CommunityTabs";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { useAuth } from "@/lib/auth";
 import type { CatalogShard } from "@/lib/catalog";
@@ -104,8 +105,8 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Community</p>
-          <h1 className="font-display mt-2 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
+          <CommunityTabs active="ideas" />
+          <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Set ideas
           </h1>
           <p className="mt-3 max-w-xl text-white/60">
@@ -190,7 +191,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
   );
 }
 
-function IdeaGrid({
+export function IdeaGrid({
   cards,
   slots,
   showStatus = false,

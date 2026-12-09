@@ -4,11 +4,14 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
-import { byFavoriteRank, useCollection } from "@/lib/collection";
+import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
+import { collectionStats, pickShowcase } from "@/lib/collectionStats";
+import { collectorHref } from "@/lib/collector";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
 import { Chip } from "./CatalogBrowser";
-import { FavoritesTab, SHOWCASE_SIZE } from "./FavoritesTab";
+import { CollectorCardEditor } from "./CollectorCardEditor";
+import { FavoritesTab } from "./FavoritesTab";
 import { MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { pickFeatured, ShardFan } from "./ShardFan";
@@ -16,17 +19,7 @@ import { Showcase, SHOWCASE_STYLES } from "./Showcase";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints";
-
-const RARITY_ORDER: Record<string, number> = { U: 0, R: 1, C: 2 };
-
-/** A repeatable shuffle key: the same shard and seed always rank the same. */
-function shuffleRank(id: number, seed: number) {
-  let h = (id ^ seed) >>> 0;
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return (h ^ (h >>> 16)) >>> 0;
-}
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "card";
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
@@ -42,49 +35,12 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
 
-  const stats = useMemo(() => {
-    let total = 0;
-    let unique = 0;
-    let spares = 0;
-    let wish = 0;
-    const byRarity = { C: 0, R: 0, U: 0 } as Record<string, number>;
-    for (const s of allShards) {
-      const h = get(s.shard_id);
-      if (h.qty_owned > 0) {
-        unique++;
-        total += h.qty_owned;
-        spares += h.qty_owned - 1;
-        byRarity[s.rarity_code] = (byRarity[s.rarity_code] ?? 0) + 1;
-      }
-      if (h.on_wishlist) wish++;
-    }
-    const complete = releasedSets.filter((set) => setProgress(set, get).complete).length;
-    return { total, unique, spares, wish, byRarity, complete };
-  }, [allShards, releasedSets, get]);
+  const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
 
   // New random pick on each visit, but steady while you click around.
+  // In priority order; each layout decides where #1, #2… go.
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
-  const showcase = useMemo(() => {
-    const usable = allShards.filter((s) => s.image_url && s.image_status !== "broken");
-    // In priority order; each layout decides where #1, #2… go.
-    // The user's first favorites come first.
-    const favorites = usable
-      .filter((s) => get(s.shard_id).is_favorite)
-      .sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
-    if (favorites.length) {
-      return { shards: favorites.slice(0, SHOWCASE_SIZE), favorites: true };
-    }
-    // Otherwise a random pick from what they own, rarest first.
-    const picked = usable
-      .filter((s) => get(s.shard_id).qty_owned > 0)
-      .sort(
-        (a, b) =>
-          (RARITY_ORDER[a.rarity_code] ?? 3) - (RARITY_ORDER[b.rarity_code] ?? 3) ||
-          shuffleRank(a.shard_id, seed) - shuffleRank(b.shard_id, seed),
-      )
-      .slice(0, SHOWCASE_SIZE);
-    return { shards: picked, favorites: false };
-  }, [allShards, get, seed]);
+  const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
 
   // Shown straight away when changed; saved to the profile in the background.
   const [styleChoice, setStyleChoice] = useState<ShowcaseStyle | null>(null);
@@ -187,6 +143,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
                     {profile.is_public ? "Public collection" : "Private collection"}
                   </Link>
                 )}
+                {profile?.is_public && profile.username && (
+                  <Link href={collectorHref(profile.username)} className="font-medium text-[#c7b4ff] hover:underline">
+                    See your public page →
+                  </Link>
+                )}
               </p>
             </div>
           </div>
@@ -273,6 +234,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
               Misprints
             </TabButton>
+            {profile && (
+              <TabButton active={tab === "card"} onClick={() => setTab("card")}>
+                Your card
+              </TabButton>
+            )}
           </div>
         </div>
 
@@ -316,7 +282,8 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               empty="No duplicates yet. Use + on an owned shard to record extra copies."
             />
           )}
-          {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} />}
+          {tab === "card" && <CollectorCardEditor allShards={allShards} get={get} stats={stats} />}
+          {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} get={get} />}
           {tab === "misprints" &&
             (misprints.length ? (
               <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
@@ -340,36 +307,53 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   );
 }
 
-function ShardGrid({ shards, empty }: { shards: CatalogShard[]; empty: React.ReactNode }) {
+/** Draws one shard in a grid: the full tile, with own controls, by default. */
+export type TileRenderer = (shard: CatalogShard) => React.ReactNode;
+
+const defaultTile: TileRenderer = (s) => <ShardTile key={s.shard_id} shard={s} />;
+
+export function ShardGrid({
+  shards,
+  empty,
+  tile = defaultTile,
+}: {
+  shards: CatalogShard[];
+  empty: React.ReactNode;
+  tile?: TileRenderer;
+}) {
   if (shards.length === 0) {
     return <p className="py-16 text-center text-muted">{empty}</p>;
   }
   return (
     <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {shards.map((s) => (
-        <ShardTile key={s.shard_id} shard={s} />
+        <div key={s.shard_id} className="min-w-0">
+          {tile(s)}
+        </div>
       ))}
     </div>
   );
 }
 
-type ListView = "all" | "sets";
+export type ListView = "all" | "sets";
 
 /** A shard list with a choice of one grid (All) or a section per set. */
-function ViewableShards({
+export function ViewableShards({
   shards,
   sets,
   view,
   onView,
   empty,
+  tile,
 }: {
   shards: CatalogShard[];
   sets: CatalogSet[];
   view: ListView;
   onView: (v: ListView) => void;
   empty: React.ReactNode;
+  tile?: TileRenderer;
 }) {
-  if (shards.length === 0) return <ShardGrid shards={shards} empty={empty} />;
+  if (shards.length === 0) return <ShardGrid shards={shards} empty={empty} tile={tile} />;
   const ids = new Set(shards.map((s) => s.shard_id));
   // Sets in catalog order; inside each, the set page's order.
   const groups = sets
@@ -397,7 +381,7 @@ function ViewableShards({
         </div>
       </div>
       {view === "all" ? (
-        <ShardGrid shards={shards} empty={empty} />
+        <ShardGrid shards={shards} empty={empty} tile={tile} />
       ) : (
         <div className="space-y-12">
           {groups.map(({ set, shards: list }) => (
@@ -419,7 +403,7 @@ function ViewableShards({
                   {list.length} shard{list.length === 1 ? "" : "s"}
                 </span>
               </div>
-              <ShardGrid shards={list} empty={empty} />
+              <ShardGrid shards={list} empty={empty} tile={tile} />
             </section>
           ))}
         </div>
@@ -428,8 +412,21 @@ function ViewableShards({
   );
 }
 
-function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
-  const { get } = useCollection();
+/**
+ * Set progress as pocket rows. `get` reads the collection being shown (yours
+ * in My Collection, someone else's on their page); `self` picks the wording.
+ */
+export function SetList({
+  sets,
+  hasAny,
+  get,
+  self = true,
+}: {
+  sets: CatalogSet[];
+  hasAny: boolean;
+  get: (shardId: number) => Holding;
+  self?: boolean;
+}) {
   const [showAll, setShowAll] = useState(false);
   const [status, setStatus] = useState<"all" | "complete" | "incomplete">("all");
   const [dropType, setDropType] = useState<string>("all");
@@ -490,20 +487,20 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
             onClick={() => setShowAll((v) => !v)}
             className="font-medium text-accent hover:underline"
           >
-            {showAll ? "Only sets I've started" : "Show all sets"}
+            {showAll ? (self ? "Only sets I've started" : "Only sets they've started") : "Show all sets"}
           </button>
         )}
       </div>
       {shown.length ? (
         <ul className="space-y-4">
           {shown.map(({ set, p }) => (
-            <SetPocketRow key={set.slug} set={set} p={p} />
+            <SetPocketRow key={set.slug} set={set} p={p} get={get} self={self} />
           ))}
         </ul>
       ) : (
         <p className="py-16 text-center text-muted">
           No sets match these filters
-          {!showAll && hasAny ? " among the sets you've started" : ""}.
+          {!showAll && hasAny ? ` among the sets ${self ? "you've" : "they've"} started` : ""}.
         </p>
       )}
     </div>
@@ -516,8 +513,17 @@ function SetList({ sets, hasAny }: { sets: CatalogSet[]; hasAny: boolean }) {
  * empty dashed pocket with a ghost of the art. Limited Drops show one
  * rarity at a time, picked with the chips above the pockets.
  */
-function SetPocketRow({ set, p }: { set: CatalogSet; p: ReturnType<typeof setProgress> }) {
-  const { get } = useCollection();
+function SetPocketRow({
+  set,
+  p,
+  get,
+  self,
+}: {
+  set: CatalogSet;
+  p: ReturnType<typeof setProgress>;
+  get: (shardId: number) => Holding;
+  self: boolean;
+}) {
   // null = follow the default, so it updates once the collection loads.
   const [picked, setPicked] = useState<RarityCode | "all" | null>(null);
   const ownedShards = set.shards.filter((s) => get(s.shard_id).qty_owned > 0);
@@ -605,7 +611,7 @@ function SetPocketRow({ set, p }: { set: CatalogSet; p: ReturnType<typeof setPro
               ))}
             </div>
             {tier ? (
-              <Pockets shards={tier.shards} />
+              <Pockets shards={tier.shards} get={get} self={self} />
             ) : (
               <div className="space-y-4">
                 {p.tiers.map((t) => (
@@ -618,14 +624,14 @@ function SetPocketRow({ set, p }: { set: CatalogSet; p: ReturnType<typeof setPro
                         {t.complete ? "Complete ✓" : `${t.owned}/${t.total}`}
                       </span>
                     </p>
-                    <Pockets shards={t.shards} />
+                    <Pockets shards={t.shards} get={get} self={self} />
                   </div>
                 ))}
               </div>
             )}
           </>
         ) : (
-          <Pockets shards={set.shards} />
+          <Pockets shards={set.shards} get={get} self={self} />
         )}
       </div>
     </li>
@@ -633,8 +639,15 @@ function SetPocketRow({ set, p }: { set: CatalogSet; p: ReturnType<typeof setPro
 }
 
 /** A row of pockets, one per design. */
-function Pockets({ shards }: { shards: CatalogShard[] }) {
-  const { get } = useCollection();
+function Pockets({
+  shards,
+  get,
+  self,
+}: {
+  shards: CatalogShard[];
+  get: (shardId: number) => Holding;
+  self: boolean;
+}) {
   return (
     <div className="grid grid-cols-[repeat(6,minmax(0,8.25rem))] gap-1.5 sm:gap-2.5">
       {shards.map((s) => {
@@ -645,7 +658,7 @@ function Pockets({ shards }: { shards: CatalogShard[] }) {
             key={s.shard_id}
             href={`/sets/${s.set_slug}/#${s.item_code}`}
             className={`set-pocket group relative block ${have ? "" : "set-pocket-empty"}`}
-            title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}${h.on_wishlist ? " · on your wishlist" : ""}`}
+            title={`${s.display_name} (${s.rarity})${have ? "" : " · missing"}${h.on_wishlist ? ` · on ${self ? "your" : "their"} wishlist` : ""}`}
           >
             <ShardArt shard={s} width={200} />
             {h.qty_owned > 1 && (
@@ -696,7 +709,7 @@ function ProgressRing({ owned, total, complete }: { owned: number; total: number
   );
 }
 
-function TabButton({
+export function TabButton({
   active,
   onClick,
   count,

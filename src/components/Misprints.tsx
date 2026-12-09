@@ -211,13 +211,16 @@ export function MisprintTile({
   misprint: m,
   shard,
   showSet = false,
+  ownerQty,
 }: {
   misprint: Misprint;
   shard: CatalogShard;
   showSet?: boolean;
+  /** Someone else's count, on their page: shown read-only, no controls. */
+  ownerQty?: number;
 }) {
   const { signedIn, misprintQty } = useCollection();
-  const qty = signedIn ? misprintQty(m.id) : 0;
+  const qty = ownerQty ?? (signedIn ? misprintQty(m.id) : 0);
   return (
     <figure className="group relative min-w-0">
       <Link href={`/sets/${shard.set_slug}/#misprint-${m.id}`} className="misprint-ghost block">
@@ -243,9 +246,11 @@ export function MisprintTile({
             {shard.creator} · {shard.set_name}
           </p>
         )}
-        <div className="mt-2">
-          <MisprintOwnControl misprint={m} name={shard.display_name} />
-        </div>
+        {ownerQty === undefined && (
+          <div className="mt-2">
+            <MisprintOwnControl misprint={m} name={shard.display_name} />
+          </div>
+        )}
       </figcaption>
     </figure>
   );

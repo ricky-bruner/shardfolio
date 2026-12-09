@@ -7,6 +7,7 @@ import { OwnedMark } from "@/components/OwnControls";
 import { PageBand } from "@/components/PageBand";
 import { useAuth } from "@/lib/auth";
 import type { CatalogShard } from "@/lib/catalog";
+import { collectorHref, isPublicCollector } from "@/lib/collector";
 import {
   artCredit,
   artistLink,
@@ -36,6 +37,20 @@ export function IdeaView({ shards }: { shards: CatalogShard[] }) {
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState("");
   const [reported, setReported] = useState(false);
+  // The author's name links to their page only if their collection is public.
+  const [authorPublic, setAuthorPublic] = useState<{ name: string; ok: boolean } | null>(null);
+  const author = card?.author_username ?? null;
+
+  useEffect(() => {
+    if (!author) return;
+    let cancelled = false;
+    isPublicCollector(author).then((ok) => {
+      if (!cancelled) setAuthorPublic({ name: author, ok });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [author]);
 
   useEffect(() => {
     if (!ready || !Number.isInteger(id) || id <= 0) return;
@@ -137,7 +152,14 @@ export function IdeaView({ shards }: { shards: CatalogShard[] }) {
           </h1>
           {card.theme && <p className="mt-3 max-w-xl text-white/70">{card.theme}</p>}
           <p className="mt-4 text-sm text-white/60">
-            by <span className="font-semibold text-white">@{card.author_username ?? "unknown"}</span>
+            by{" "}
+            {author && authorPublic?.name === author && authorPublic.ok ? (
+              <Link href={collectorHref(author)} className="font-semibold text-white hover:underline">
+                @{author}
+              </Link>
+            ) : (
+              <span className="font-semibold text-white">@{author ?? "unknown"}</span>
+            )}
             {card.published_at && ` · ${timeAgo(card.published_at)}`}
           </p>
 

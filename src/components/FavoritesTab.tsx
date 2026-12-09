@@ -3,10 +3,8 @@
 import { useState } from "react";
 import type { CatalogShard } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
+import { SHOWCASE_SIZE } from "@/lib/collectionStats";
 import { ShardArt, ShardTile } from "./ShardTile";
-
-/** How many favorites fill the showcase at the top of My Collection. */
-export const SHOWCASE_SIZE = 6;
 
 /**
  * The Favorites tab. `shards` arrive in the user's chosen order. Arrange mode

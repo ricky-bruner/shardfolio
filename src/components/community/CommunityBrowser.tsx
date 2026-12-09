@@ -1,0 +1,310 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Chip } from "@/components/CatalogBrowser";
+import { BandStat, PageBand } from "@/components/PageBand";
+import { Showcase } from "@/components/Showcase";
+import { Avatar } from "@/components/UserMenu";
+import { type ShowcaseStyle, useAuth } from "@/lib/auth";
+import type { CatalogShard } from "@/lib/catalog";
+import { cardBackgroundCss } from "@/lib/cardBackgrounds";
+import { type CollectorCard, collectorHref, loadCollectorCards } from "@/lib/collector";
+import { timeAgo } from "@/lib/ideas";
+import { CommunityTabs } from "./CommunityTabs";
+
+type Sort = "shards" | "sets" | "active" | "new";
+
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "shards", label: "Most shards" },
+  { value: "sets", label: "Most sets complete" },
+  { value: "active", label: "Recently active" },
+  { value: "new", label: "Newest" },
+];
+
+export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
+  const { ready, user, profile } = useAuth();
+  const shardsById = useMemo(() => new Map(shards.map((s) => [s.shard_id, s])), [shards]);
+  const [cards, setCards] = useState<CollectorCard[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [sort, setSort] = useState<Sort>("shards");
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    loadCollectorCards()
+      .then((c) => {
+        if (!cancelled) {
+          setCards(c);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError("Couldn't load collectors. Try refreshing the page.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, user?.id, profile?.is_public]);
+
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase().replace(/^@/, "");
+    const list = (cards ?? []).filter(
+      (c) =>
+        !term ||
+        c.username.includes(term) ||
+        (c.display_name ?? "").toLowerCase().includes(term),
+    );
+    const by: Record<Sort, (a: CollectorCard, b: CollectorCard) => number> = {
+      shards: (a, b) => b.unique_owned - a.unique_owned || b.sets_complete - a.sets_complete,
+      sets: (a, b) => b.sets_complete - a.sets_complete || b.unique_owned - a.unique_owned,
+      active: (a, b) => b.last_active_at.localeCompare(a.last_active_at),
+      new: (a, b) => b.joined_at.localeCompare(a.joined_at),
+    };
+    return [...list].sort(by[sort]);
+  }, [cards, q, sort]);
+
+  const tracked = (cards ?? []).reduce((n, c) => n + c.unique_owned, 0);
+
+  return (
+    <>
+      <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
+        <div>
+          <CommunityTabs active="collectors" />
+          <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
+            Collectors
+          </h1>
+          <p className="mt-3 max-w-xl text-white/60">
+            Browse other collectors&apos; shelves: what they own, what they&apos;re still
+            chasing and what they have spare.
+          </p>
+          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+            <BandStat value={cards ? cards.length : "–"} label="Public collections" />
+            <BandStat value={cards ? tracked : "–"} label="Shards shown" />
+          </dl>
+        </div>
+        <YourPageLink />
+      </PageBand>
+
+      <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6">
+        {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Find a collector"
+            aria-label="Find a collector by name"
+            className="h-10 w-full max-w-xs rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+          />
+          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            {SORTS.map((s) => (
+              <Chip key={s.value} active={sort === s.value} onClick={() => setSort(s.value)}>
+                {s.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
+
+        {!cards && !error && <p className="py-16 text-center text-muted">Loading collectors…</p>}
+        {cards && shown.length === 0 && (
+          <div className="py-16 text-center">
+            <p className="font-medium">
+              {q.trim() ? "No public collector matches that name." : "No public collections yet."}
+            </p>
+            {!q.trim() && (
+              <p className="mt-1 text-sm text-muted">
+                Make yours public on the{" "}
+                <Link href="/account/" className="font-medium text-accent hover:underline">
+                  account page
+                </Link>{" "}
+                to be the first.
+              </p>
+            )}
+          </div>
+        )}
+        {cards && shown.length > 0 && (
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {shown.map((c) => (
+              <CollectorTile
+                key={c.username}
+                card={c}
+                shardsById={shardsById}
+                isMe={!!profile && profile.username === c.username}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Your own way in: your page if public, else how to get listed. */
+function YourPageLink() {
+  const { user, profile } = useAuth();
+  const pill =
+    "inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90";
+  if (!user) {
+    return (
+      <Link href="/signin/" className={pill}>
+        Sign in to share yours
+      </Link>
+    );
+  }
+  if (!profile?.username) {
+    return (
+      <Link href="/welcome/" className={pill}>
+        Choose a username to join
+      </Link>
+    );
+  }
+  if (!profile.is_public) {
+    return (
+      <div className="max-w-xs text-right">
+        <Link href="/account/" className={pill}>
+          Make your collection public
+        </Link>
+        <p className="mt-2 text-xs text-white/50">Yours is private, so it isn&apos;t listed here.</p>
+      </div>
+    );
+  }
+  return (
+    <Link href={collectorHref(profile.username)} className={pill}>
+      View your page
+    </Link>
+  );
+}
+
+/**
+ * A collector's card in the directory: their showcase in the layout and on
+ * the background they picked. `preview` draws it without a link (for the
+ * Card tab in My Collection).
+ */
+export function CollectorTile({
+  card,
+  shardsById,
+  isMe,
+  preview = false,
+}: {
+  card: CollectorCard;
+  shardsById: Map<number, CatalogShard>;
+  isMe: boolean;
+  preview?: boolean;
+}) {
+  const plates = card.showcase_ids
+    .map((id) => shardsById.get(id))
+    .filter((s): s is CatalogShard => !!s && !!s.image_url && s.image_status !== "broken");
+  const name = card.display_name || `@${card.username}`;
+  return (
+    <div
+      className={`group relative overflow-hidden rounded-2xl border border-line bg-surface ${
+        preview ? "shadow-lg" : "transition-shadow hover:shadow-lg"
+      }`}
+    >
+      <div className="relative h-56 overflow-hidden" style={{ background: cardBackgroundCss(card.card_background) }}>
+        {plates.length > 0 ? (
+          <MiniShowcase
+            shards={plates}
+            style={card.card_style ?? card.showcase_style}
+            seed={hash(card.username)}
+          />
+        ) : (
+          <p className="relative grid h-full place-items-center text-sm text-white/50">Just getting started</p>
+        )}
+        {isMe && (
+          <span className="absolute top-3 left-3 z-[1] rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-ink">
+            You
+          </span>
+        )}
+      </div>
+      <div className="flex items-start gap-3 p-4">
+        <Avatar name={card.display_name || card.username} size={38} />
+        <div className="min-w-0 flex-1">
+          <h3 className={`truncate font-semibold ${preview ? "" : "group-hover:text-accent"}`} title={name}>
+            {name}
+          </h3>
+          <p className="truncate text-xs text-muted">
+            {card.display_name ? `@${card.username} · ` : ""}active {timeAgo(card.last_active_at)}
+          </p>
+          <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+            <span>
+              <strong className="tabular-nums">{card.unique_owned}</strong> shards
+            </span>
+            <span>
+              <strong className="tabular-nums">{card.sets_complete}</strong> sets complete
+            </span>
+            {card.duplicates > 0 && (
+              <span>
+                <strong className="tabular-nums">{card.duplicates}</strong> spare
+              </span>
+            )}
+            {card.idea_count > 0 && (
+              <span>
+                <strong className="tabular-nums">{card.idea_count}</strong> idea{card.idea_count === 1 ? "" : "s"}
+              </span>
+            )}
+          </p>
+        </div>
+      </div>
+      {/* One link over the whole tile; the showcase's own plate links are inert. */}
+      {!preview && (
+        <Link href={collectorHref(card.username)} aria-label={name} className="absolute inset-0 z-[2] rounded-2xl" />
+      )}
+    </div>
+  );
+}
+
+/** The width the full-size showcase is laid out at before scaling down. */
+const SHOWCASE_WIDTH = 576;
+
+/**
+ * The collector's own showcase, in the layout they picked, drawn at full
+ * size and scaled down to fit the tile.
+ */
+function MiniShowcase({ shards, style, seed }: { shards: CatalogShard[]; style: ShowcaseStyle; seed: number }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+
+  useLayoutEffect(() => {
+    const o = outer.current;
+    const i = inner.current;
+    if (!o || !i) return;
+    const fit = () => {
+      const pad = 0.9; // a little breathing room around the plates
+      setScale(Math.min(o.clientWidth / SHOWCASE_WIDTH, o.clientHeight / Math.max(1, i.offsetHeight)) * pad);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(o);
+    ro.observe(i);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={outer} className="absolute inset-0">
+      <div
+        ref={inner}
+        inert
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-1/2"
+        style={{
+          width: SHOWCASE_WIDTH,
+          transform: `translate(-50%, -50%) scale(${scale})`,
+          opacity: scale ? 1 : 0,
+        }}
+      >
+        <Showcase shards={shards} style={style} seed={seed} />
+      </div>
+    </div>
+  );
+}
+
+/** A steady number from a username, so each collector's Chaos pile stays put. */
+function hash(text: string) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+}

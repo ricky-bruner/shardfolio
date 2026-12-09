@@ -1,0 +1,339 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
+import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
+import { collectionStats, pickShowcase } from "@/lib/collectionStats";
+import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
+import { loadSlots, type IdeaCard, type SlotArt } from "@/lib/ideas";
+import { supabase } from "@/lib/supabase";
+import { type ListView, SetList, ShardGrid, TabButton, ViewableShards } from "./CollectionView";
+import { IdeaGrid } from "./ideas/IdeasBrowser";
+import { MisprintIcon, MisprintTile } from "./Misprints";
+import { BandStat, PageBand } from "./PageBand";
+import { Showcase } from "./Showcase";
+import { ShardArt } from "./ShardTile";
+import { Avatar } from "./UserMenu";
+
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "ideas";
+
+const NONE: Holding = {
+  qty_owned: 0,
+  qty_for_trade: 0,
+  on_wishlist: false,
+  is_favorite: false,
+  favorite_rank: null,
+};
+
+/**
+ * A collector's public page (/collector/?u=name): their collection, read
+ * only, laid out like My Collection. Signed-in visitors see which of the
+ * shards they own too.
+ */
+export function CollectorView({ sets }: { sets: CatalogSet[] }) {
+  const username = (useSearchParams().get("u") ?? "").trim().toLowerCase();
+  const { ready, user } = useAuth();
+  const [found, setFound] = useState<{ username: string; collector: Collector | null } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("owned");
+  const [listView, setListView] = useState<ListView>("all");
+  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+
+  useEffect(() => {
+    if (!ready || !username) return;
+    let cancelled = false;
+    loadCollector(username)
+      .then((collector) => {
+        if (cancelled) return;
+        setFound({ username, collector });
+        setError(null);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Couldn't load this collection. Try refreshing the page.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, username, user?.id]);
+
+  // Only trust what was loaded for the username in the address.
+  const collector = found?.username === username ? found.collector : undefined;
+  const holdings = collector?.holdings;
+  const get = useCallback((id: number) => holdings?.get(id) ?? NONE, [holdings]);
+
+  const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
+  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
+  const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
+  const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
+  const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
+
+  if (!username || collector === null) {
+    return (
+      <div className="mx-auto max-w-xl px-4 py-24 text-center">
+        <h1 className="font-display text-3xl font-bold">Collector not found</h1>
+        <p className="mt-2 text-muted">
+          {username ? (
+            <>
+              There&apos;s no public collection called <strong>@{username}</strong>. It may be private.
+            </>
+          ) : (
+            "This link is missing a collector's name."
+          )}
+        </p>
+        <Link href="/community/" className="mt-6 inline-block font-medium text-accent hover:underline">
+          Browse collectors
+        </Link>
+      </div>
+    );
+  }
+  if (!collector) {
+    return (
+      <PageBand className="py-16">
+        <p className="text-white/60">{error ?? "Loading collection…"}</p>
+      </PageBand>
+    );
+  }
+
+  const { profile } = collector;
+  const isMe = user?.id === profile.id;
+  const name = profile.display_name || `@${profile.username}`;
+  const favoritesFirst = (list: CatalogShard[]) =>
+    [...list].sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
+  const owned = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 0));
+  const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
+  const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
+  const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
+  const misprints = allShards.flatMap((s) =>
+    s.misprints.filter((m) => (collector.misprints.get(m.id) ?? 0) > 0).map((m) => ({ m, s })),
+  );
+  const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
+  const tile = (s: CatalogShard) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} />;
+
+  return (
+    <>
+      <PageBand className="grid items-center gap-10 py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+        <div className="min-w-0">
+          {isMe && (
+            <p className="mb-6 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/10 px-3.5 py-2 text-sm text-white/80">
+              {profile.is_public
+                ? "This is how other collectors see your collection."
+                : "Your collection is private: only you can see this page."}
+              <Link href="/collection/" className="font-semibold text-[#c7b4ff] hover:underline">
+                Go to My Collection
+              </Link>
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+            <span className="rounded-full p-1 ring-2 ring-white/20">
+              <Avatar name={profile.display_name || profile.username} size={84} />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Collector</p>
+              <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
+                {name}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
+                {profile.display_name && <span>@{profile.username}</span>}
+                <span>Collecting since {joinedLabel(profile.created_at)}</span>
+              </p>
+            </div>
+          </div>
+          {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}
+
+          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
+            <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" />
+            <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" />
+            <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
+            <BandStat value={stats.byRarity.R} label="Rares" />
+            <BandStat value={stats.byRarity.C} label="Commons" />
+            <BandStat value={stats.spares} label="Duplicates" />
+            <BandStat value={stats.wish} label="Wishlist" />
+          </dl>
+
+          <div className="mt-8 max-w-xl">
+            <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+              <span>Catalog progress</span>
+              <span className="tabular-nums">{pct}%</span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {showcase.shards.length > 0 && (
+          <div className="hidden sm:block">
+            <Showcase shards={showcase.shards} style={profile.showcase_style} seed={seed} />
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">
+                {showcase.favorites ? "Favorites" : "From the collection"}
+              </p>
+              {profile.showcase_style === "chaos" && (
+                <button
+                  type="button"
+                  onClick={() => setSeed((n) => (n + 1) % 2 ** 31)}
+                  className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
+                >
+                  Throw again
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </PageBand>
+
+      <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+            <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
+              Owned
+            </TabButton>
+            <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
+              Sets
+            </TabButton>
+            <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
+              Favorites
+            </TabButton>
+            <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
+              Wishlist
+            </TabButton>
+            <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
+              Duplicates
+            </TabButton>
+            <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
+              Misprints
+            </TabButton>
+            <TabButton active={tab === "ideas"} onClick={() => setTab("ideas")}>
+              Set ideas
+            </TabButton>
+          </div>
+        </div>
+
+        <div className="mt-8">
+          {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
+          {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
+          {tab === "wishlist" && (
+            <ViewableShards
+              shards={wishlist}
+              sets={sets}
+              view={listView}
+              onView={setListView}
+              empty="Nothing on the wishlist."
+              tile={tile}
+            />
+          )}
+          {tab === "duplicates" && (
+            <ViewableShards
+              shards={duplicates}
+              sets={sets}
+              view={listView}
+              onView={setListView}
+              empty="No duplicates."
+              tile={tile}
+            />
+          )}
+          {tab === "sets" && (
+            <SetList sets={releasedSets} hasAny={collector.holdings.size > 0} get={get} self={false} />
+          )}
+          {tab === "misprints" &&
+            (misprints.length ? (
+              <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {misprints.map(({ m, s }) => (
+                  <MisprintTile key={m.id} misprint={m} shard={s} showSet ownerQty={collector.misprints.get(m.id) ?? 0} />
+                ))}
+              </div>
+            ) : (
+              <p className="py-16 text-center text-muted">No misprints.</p>
+            ))}
+          {tab === "ideas" && <CollectorIdeas username={profile.username} shards={allShards} />}
+        </div>
+      </section>
+    </>
+  );
+}
+
+/**
+ * A shard on someone's page: the art, their count, and (for signed-in
+ * visitors) whether you have it too, or a spare of something they want.
+ */
+function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: Holding; isMe: boolean }) {
+  const { signedIn, loaded, get } = useCollection();
+  const mine = signedIn && loaded && !isMe ? get(shard.shard_id).qty_owned : 0;
+  return (
+    <figure className="group relative min-w-0">
+      <Link href={`/sets/${shard.set_slug}/#${shard.item_code}`} className="block">
+        <ShardArt shard={shard} width={400} tag />
+      </Link>
+      {theirs.qty_owned > 1 && (
+        <span
+          className="absolute top-2 right-2 z-[2] inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white shadow-md ring-2 ring-white"
+          title={`${theirs.qty_owned} copies`}
+        >
+          ×{theirs.qty_owned}
+        </span>
+      )}
+      <figcaption className="mt-3 px-0.5">
+        <p className="flex items-center gap-1 text-sm font-semibold leading-tight" title={shard.display_name}>
+          <span className="truncate">{shard.display_name}</span>
+          <MisprintIcon misprints={shard.misprints} />
+        </p>
+        <p className="mt-0.5 font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
+        {mine > 0 && (
+          <p
+            className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              theirs.on_wishlist && theirs.qty_owned === 0 && mine > 1
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-accent-soft text-accent"
+            }`}
+          >
+            {mine > 1 ? `You have ${mine - 1} spare${mine > 2 ? "s" : ""}` : "You have this"}
+          </p>
+        )}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** A collector's published set ideas. */
+function CollectorIdeas({ username, shards }: { username: string; shards: CatalogShard[] }) {
+  const shardsById = useMemo(() => new Map(shards.map((s) => [s.shard_id, s])), [shards]);
+  const [data, setData] = useState<{ cards: IdeaCard[]; slots: Map<number, Map<number, SlotArt>> } | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: rows, error } = await supabase
+          .from("set_idea_cards")
+          .select("*")
+          .eq("author_username", username)
+          .eq("status", "published")
+          .eq("hidden", false)
+          .order("published_at", { ascending: false })
+          .returns<IdeaCard[]>();
+        if (error) throw error;
+        const cards = rows ?? [];
+        const slots = await loadSlots(cards.map((c) => c.id), shardsById);
+        if (!cancelled) setData({ cards, slots });
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [username, shardsById]);
+
+  if (failed) return <p className="py-16 text-center text-muted">Couldn&apos;t load set ideas.</p>;
+  if (!data) return <p className="py-16 text-center text-muted">Loading set ideas…</p>;
+  if (!data.cards.length) return <p className="py-16 text-center text-muted">No set ideas yet.</p>;
+  return <IdeaGrid cards={data.cards} slots={data.slots} />;
+}
+

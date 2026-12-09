@@ -328,6 +328,58 @@ try {
 ok('at most 20 new ideas a day', capped);
 await db.exec(`delete from public.set_ideas where title like 'Spam %'`);
 
+console.log('\ncollector cards (community directory)');
+await as('anon');
+const cardsOf = async () => (await db.query(`select * from public.collector_cards order by username`)).rows;
+let cards = await cardsOf();
+ok('only public collectors are listed', cards.map(c => c.username).join(',') === 'alice');
+ok('counts owned and duplicate shards', cards[0].unique_owned === 1 && cards[0].duplicates === 1);
+ok('half a set is not complete', cards[0].sets_complete === 0);
+const c1 = (await db.query(`select id from public.shards where item_code = 'CP-NF-C1-SD'`)).rows[0].id;
+const u1 = (await db.query(`select id from public.shards where item_code = 'CP-NF-U1-SD'`)).rows[0].id;
+ok('showcase starts with favorites', JSON.stringify(cards[0].showcase_ids.map(Number)) === JSON.stringify([Number(c1)]));
+ok('idea count matches published ideas',
+  cards[0].idea_count === (await (async () => { await asOwner();
+    const n = (await db.query(`select count(*)::int n from public.set_ideas where author_id = '${ALICE}' and status = 'published' and not hidden`)).rows[0].n;
+    await as('anon'); return n; })()));
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${ALICE}', ${u1}, 1)`);
+cards = await cardsOf();
+ok('owning every design completes the set', cards[0].sets_complete === 1 && cards[0].unique_owned === 2);
+await asOwner();
+await db.exec(`update public.series set status = 'teased' where code = 'NF'`);
+await as('anon');
+cards = await cardsOf();
+ok('teased shards are not counted', cards[0].unique_owned === 0 && cards[0].sets_complete === 0);
+await asOwner();
+await db.exec(`update public.series set status = 'released' where code = 'NF'`);
+await db.exec(`update public.user_shards set is_favorite = false, favorite_rank = null where user_id = '${ALICE}'`);
+await as('anon');
+cards = await cardsOf();
+ok('without favorites the showcase is rarest first',
+  JSON.stringify(cards[0].showcase_ids.map(Number)) === JSON.stringify([Number(u1), Number(c1)]));
+await errs('directory is read-only', `delete from public.collector_cards`, 'permission|cannot');
+ok('card follows the showcase layout by default',
+  cards[0].card_style === cards[0].showcase_style && cards[0].card_background === 'night');
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set card_style = 'chaos', card_background = 'holo' where id = '${ALICE}'`);
+await as('anon');
+cards = await cardsOf();
+ok('collector can pick a card layout and background', cards[0].card_style === 'chaos' && cards[0].card_background === 'holo');
+await as('authenticated', ALICE);
+await errs('unknown card background rejected', `update public.profiles set card_background = 'displate' where id = '${ALICE}'`, 'check');
+await errs('unknown card layout rejected', `update public.profiles set card_style = 'spiral' where id = '${ALICE}'`, 'check');
+await as('anon');
+await as('authenticated', BOB);
+ok("a private collector doesn't see themself listed",
+  (await db.query(`select count(*)::int n from public.collector_cards where username = 'bob'`)).rows[0].n === 0);
+await db.exec(`update public.profiles set is_public = true where id = '${BOB}'`);
+ok('going public lists the collector',
+  (await db.query(`select count(*)::int n from public.collector_cards where username = 'bob'`)).rows[0].n === 1);
+await db.exec(`update public.profiles set is_public = false where id = '${BOB}'`);
+await asOwner();
+await db.exec(`delete from public.user_shards where user_id = '${ALICE}' and shard_id = ${u1}`);
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');

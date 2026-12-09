@@ -1,0 +1,149 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { ShardArt } from "@/components/ShardTile";
+import { Avatar } from "@/components/UserMenu";
+import { type ActivityItem, loadActivity } from "@/lib/activity";
+import type { CatalogShard } from "@/lib/catalog";
+import { collectorHref } from "@/lib/collector";
+import { timeAgo } from "@/lib/ideas";
+
+const PAGE = 12;
+const THUMBS = 5;
+
+/**
+ * What's been happening lately: shards added, sets completed, collectors
+ * joining and set ideas published, newest first.
+ */
+export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogShard> }) {
+  const [items, setItems] = useState<ActivityItem[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [shown, setShown] = useState(PAGE);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadActivity()
+      .then((a) => !cancelled && setItems(a))
+      .catch(() => !cancelled && setFailed(true));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setsById = useMemo(() => {
+    const m = new Map<number, { name: string; slug: string }>();
+    for (const s of shardsById.values()) m.set(s.set_id, { name: s.set_name, slug: s.set_slug });
+    return m;
+  }, [shardsById]);
+
+  return (
+    <aside className="rounded-2xl border border-line bg-surface p-5">
+      <h2 className="font-display text-lg font-bold tracking-tight">Recent activity</h2>
+      {failed && <p className="mt-4 text-sm text-muted">Couldn&apos;t load recent activity.</p>}
+      {!failed && !items && <p className="mt-4 text-sm text-muted">Loading…</p>}
+      {items && items.length === 0 && (
+        <p className="mt-4 text-sm text-muted">Nothing yet. Activity from public collections shows up here.</p>
+      )}
+      {items && items.length > 0 && (
+        <>
+          <ol className="mt-4 space-y-4">
+            {items.slice(0, shown).map((item, i) => (
+              <li key={`${item.kind}-${item.username}-${item.at}-${i}`} className="flex gap-3">
+                <Avatar name={item.name.replace(/^@/, "")} size={32} />
+                <div className="min-w-0 flex-1 text-sm leading-snug">
+                  <Line item={item} shardsById={shardsById} setsById={setsById} />
+                  <p className="mt-0.5 text-xs text-muted">{timeAgo(item.at)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          {shown < items.length && (
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + PAGE)}
+              className="mt-5 h-9 w-full rounded-full border border-line text-sm font-semibold hover:border-ink/30"
+            >
+              Show more
+            </button>
+          )}
+        </>
+      )}
+    </aside>
+  );
+}
+
+function Line({
+  item,
+  shardsById,
+  setsById,
+}: {
+  item: ActivityItem;
+  shardsById: Map<number, CatalogShard>;
+  setsById: Map<number, { name: string; slug: string }>;
+}) {
+  const who = (
+    <Link href={collectorHref(item.username)} className="font-semibold hover:text-accent">
+      {item.name}
+    </Link>
+  );
+  const strong = "font-semibold hover:text-accent";
+
+  switch (item.kind) {
+    case "added": {
+      const shards = item.shardIds.map((id) => shardsById.get(id)).filter((s): s is CatalogShard => !!s);
+      if (!shards.length) return <p>{who} added to their collection</p>;
+      const one = shards.length === 1 ? shards[0] : null;
+      return (
+        <>
+          <p>
+            {who} added{" "}
+            {one ? (
+              <Link href={`/sets/${one.set_slug}/#${one.item_code}`} className={strong}>
+                {one.display_name}
+              </Link>
+            ) : (
+              `${shards.length} shards`
+            )}
+          </p>
+          <div className="mt-2 flex items-center gap-1.5">
+            {shards.slice(0, THUMBS).map((s) => (
+              <Link key={s.shard_id} href={`/sets/${s.set_slug}/#${s.item_code}`} className="w-9 shrink-0" title={s.display_name}>
+                <ShardArt shard={s} width={80} />
+              </Link>
+            ))}
+            {shards.length > THUMBS && (
+              <span className="text-xs font-semibold text-muted">+{shards.length - THUMBS}</span>
+            )}
+          </div>
+        </>
+      );
+    }
+    case "completed": {
+      const set = setsById.get(item.setId);
+      return (
+        <p>
+          {who} completed{" "}
+          {set ? (
+            <Link href={`/sets/${set.slug}/`} className={strong}>
+              {set.name}
+            </Link>
+          ) : (
+            "a set"
+          )}
+        </p>
+      );
+    }
+    case "joined":
+      return <p>{who} joined Shardfolio</p>;
+    case "idea":
+      return (
+        <p>
+          {who} published a set idea:{" "}
+          <Link href={`/ideas/view/?id=${item.ideaId}`} className={strong}>
+            {item.title}
+          </Link>
+        </p>
+      );
+  }
+}

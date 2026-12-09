@@ -10,16 +10,21 @@ import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import type { CatalogShard } from "@/lib/catalog";
 import { cardBackgroundCss } from "@/lib/cardBackgrounds";
 import { type CollectorCard, collectorHref, loadCollectorCards } from "@/lib/collector";
+import { useCollection } from "@/lib/collection";
 import { timeAgo } from "@/lib/ideas";
+import { NO_MATCH, type TradeMatch, tradeMatch, tradeScore } from "@/lib/trades";
+import { TradeIcon } from "../TradeIcon";
+import { ActivityFeed } from "./ActivityFeed";
 import { CommunityTabs } from "./CommunityTabs";
 
-type Sort = "shards" | "sets" | "active" | "new";
+type Sort = "shards" | "sets" | "active" | "new" | "trades";
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: "shards", label: "Most shards" },
   { value: "sets", label: "Most sets complete" },
   { value: "active", label: "Recently active" },
   { value: "new", label: "Newest" },
+  { value: "trades", label: "Best trades" },
 ];
 
 export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
@@ -29,6 +34,20 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("shards");
+  const mine = useCollection();
+  const canTrade = mine.signedIn && mine.loaded;
+
+  // What you could swap with each collector (signed in, not yourself).
+  const matches = useMemo(() => {
+    const m = new Map<string, TradeMatch>();
+    if (!canTrade || !cards) return m;
+    for (const c of cards) {
+      if (profile?.username === c.username) continue;
+      m.set(c.username, tradeMatch({ spares: c.spare_ids ?? [], wishes: c.wish_ids ?? [] }, mine.get));
+    }
+    return m;
+  }, [canTrade, cards, profile?.username, mine.get]);
+  const activeSort: Sort = sort === "trades" && !canTrade ? "shards" : sort;
 
   useEffect(() => {
     if (!ready) return;
@@ -61,9 +80,12 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
       sets: (a, b) => b.sets_complete - a.sets_complete || b.unique_owned - a.unique_owned,
       active: (a, b) => b.last_active_at.localeCompare(a.last_active_at),
       new: (a, b) => b.joined_at.localeCompare(a.joined_at),
+      trades: (a, b) =>
+        tradeScore(matches.get(b.username) ?? NO_MATCH) - tradeScore(matches.get(a.username) ?? NO_MATCH) ||
+        b.unique_owned - a.unique_owned,
     };
-    return [...list].sort(by[sort]);
-  }, [cards, q, sort]);
+    return [...list].sort(by[activeSort]);
+  }, [cards, q, activeSort, matches]);
 
   const tracked = (cards ?? []).reduce((n, c) => n + c.unique_owned, 0);
 
@@ -87,55 +109,61 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
         <YourPageLink />
       </PageBand>
 
-      <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6">
-        {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Find a collector"
-            aria-label="Find a collector by name"
-            className="h-10 w-full max-w-xs rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
-          />
-          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
-            {SORTS.map((s) => (
-              <Chip key={s.value} active={sort === s.value} onClick={() => setSort(s.value)}>
-                {s.label}
-              </Chip>
-            ))}
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-10 pb-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Find a collector"
+              aria-label="Find a collector by name"
+              className="h-10 w-full max-w-xs rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+            />
+            <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+              {SORTS.filter((s) => s.value !== "trades" || canTrade).map((s) => (
+                <Chip key={s.value} active={activeSort === s.value} onClick={() => setSort(s.value)}>
+                  {s.label}
+                </Chip>
+              ))}
+            </div>
           </div>
-        </div>
 
-        {!cards && !error && <p className="py-16 text-center text-muted">Loading collectors…</p>}
-        {cards && shown.length === 0 && (
-          <div className="py-16 text-center">
-            <p className="font-medium">
-              {q.trim() ? "No public collector matches that name." : "No public collections yet."}
-            </p>
-            {!q.trim() && (
-              <p className="mt-1 text-sm text-muted">
-                Make yours public on the{" "}
-                <Link href="/account/" className="font-medium text-accent hover:underline">
-                  account page
-                </Link>{" "}
-                to be the first.
+          {!cards && !error && <p className="py-16 text-center text-muted">Loading collectors…</p>}
+          {cards && shown.length === 0 && (
+            <div className="py-16 text-center">
+              <p className="font-medium">
+                {q.trim() ? "No public collector matches that name." : "No public collections yet."}
               </p>
-            )}
-          </div>
-        )}
-        {cards && shown.length > 0 && (
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {shown.map((c) => (
-              <CollectorTile
-                key={c.username}
-                card={c}
-                shardsById={shardsById}
-                isMe={!!profile && profile.username === c.username}
-              />
-            ))}
-          </div>
-        )}
+              {!q.trim() && (
+                <p className="mt-1 text-sm text-muted">
+                  Make yours public on the{" "}
+                  <Link href="/account/" className="font-medium text-accent hover:underline">
+                    account page
+                  </Link>{" "}
+                  to be the first.
+                </p>
+              )}
+            </div>
+          )}
+          {cards && shown.length > 0 && (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              {shown.map((c) => (
+                <CollectorTile
+                  key={c.username}
+                  card={c}
+                  shardsById={shardsById}
+                  isMe={!!profile && profile.username === c.username}
+                  match={matches.get(c.username)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="lg:sticky lg:top-20 lg:self-start">
+          <ActivityFeed shardsById={shardsById} />
+        </div>
       </div>
     </>
   );
@@ -186,11 +214,14 @@ export function CollectorTile({
   card,
   shardsById,
   isMe,
+  match,
   preview = false,
 }: {
   card: CollectorCard;
   shardsById: Map<number, CatalogShard>;
   isMe: boolean;
+  /** What the signed-in visitor could swap with this collector. */
+  match?: TradeMatch;
   preview?: boolean;
 }) {
   const plates = card.showcase_ids
@@ -246,6 +277,15 @@ export function CollectorTile({
               </span>
             )}
           </p>
+          {match && (match.forYou.length > 0 || match.fromYou.length > 0) && (
+            <p
+              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"
+              title="Their spares on your wishlist · your spares on their wishlist"
+            >
+              <TradeIcon className="size-3.5" />
+              {match.forYou.length} for you · {match.fromYou.length} for them
+            </p>
+          )}
         </div>
       </div>
       {/* One link over the whole tile; the showcase's own plate links are inert. */}

@@ -10,15 +10,17 @@ import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
 import { loadSlots, type IdeaCard, type SlotArt } from "@/lib/ideas";
 import { supabase } from "@/lib/supabase";
+import { tradeLists, tradeMatch } from "@/lib/trades";
 import { type ListView, SetList, ShardGrid, TabButton, ViewableShards } from "./CollectionView";
 import { IdeaGrid } from "./ideas/IdeasBrowser";
 import { MisprintIcon, MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { Showcase } from "./Showcase";
 import { ShardArt } from "./ShardTile";
+import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "ideas";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "trades" | "misprints" | "ideas";
 
 const NONE: Holding = {
   qty_owned: 0,
@@ -36,6 +38,7 @@ const NONE: Holding = {
 export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const username = (useSearchParams().get("u") ?? "").trim().toLowerCase();
   const { ready, user } = useAuth();
+  const mine = useCollection();
   const [found, setFound] = useState<{ username: string; collector: Collector | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("owned");
@@ -69,6 +72,10 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
+  const trades = useMemo(
+    () => (holdings && mine.signedIn && mine.loaded ? tradeMatch(tradeLists(holdings), mine.get) : null),
+    [holdings, mine.signedIn, mine.loaded, mine.get],
+  );
 
   if (!username || collector === null) {
     return (
@@ -111,6 +118,8 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   );
   const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
   const tile = (s: CatalogShard) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} />;
+  const shardsFor = (ids: number[]) => favoritesFirst(allShards.filter((s) => ids.includes(s.shard_id)));
+  const tradeCount = trades ? trades.forYou.length + trades.fromYou.length : 0;
 
   return (
     <>
@@ -142,6 +151,16 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </div>
           </div>
           {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}
+          {!isMe && trades && tradeCount > 0 && (
+            <button
+              type="button"
+              onClick={() => setTab("trades")}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400/15 px-3.5 py-1.5 text-sm font-semibold text-emerald-200 ring-1 ring-emerald-300/30 hover:bg-emerald-400/25"
+            >
+              <TradeIcon />
+              You could trade: {trades.forYou.length} for you · {trades.fromYou.length} for them
+            </button>
+          )}
 
           <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
             <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" />
@@ -206,6 +225,11 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
               Duplicates
             </TabButton>
+            {!isMe && (
+              <TabButton active={tab === "trades"} onClick={() => setTab("trades")} count={trades ? tradeCount : undefined}>
+                Trades
+              </TabButton>
+            )}
             <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
               Misprints
             </TabButton>
@@ -235,6 +259,16 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               view={listView}
               onView={setListView}
               empty="No duplicates."
+              tile={tile}
+            />
+          )}
+          {tab === "trades" && !isMe && (
+            <TradesTab
+              name={name}
+              signedIn={mine.signedIn}
+              loaded={mine.loaded}
+              forYou={trades ? shardsFor(trades.forYou) : []}
+              fromYou={trades ? shardsFor(trades.fromYou) : []}
               tile={tile}
             />
           )}
@@ -297,6 +331,95 @@ function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: H
         )}
       </figcaption>
     </figure>
+  );
+}
+
+/**
+ * What you and this collector could swap: their spares on your wishlist, and
+ * your spares on theirs. Shardfolio only finds matches; collectors arrange
+ * the trade themselves.
+ */
+function TradesTab({
+  name,
+  signedIn,
+  loaded,
+  forYou,
+  fromYou,
+  tile,
+}: {
+  name: string;
+  signedIn: boolean;
+  loaded: boolean;
+  forYou: CatalogShard[];
+  fromYou: CatalogShard[];
+  tile: (s: CatalogShard) => React.ReactNode;
+}) {
+  if (!signedIn) {
+    return (
+      <div className="py-16 text-center">
+        <p className="font-medium">See what you could trade with {name}.</p>
+        <p className="mt-1 text-sm text-muted">
+          <Link href="/signin/" className="font-medium text-accent hover:underline">
+            Sign in
+          </Link>{" "}
+          and we&apos;ll match your wishlist and duplicates against theirs.
+        </p>
+      </div>
+    );
+  }
+  if (!loaded) return <p className="py-16 text-center text-muted">Loading your collection…</p>;
+  return (
+    <div className="space-y-12">
+      <TradeSection
+        title="They have spares you want"
+        note="Duplicates of theirs that are on your wishlist."
+        shards={forYou}
+        empty="None of their spares are on your wishlist."
+        tile={tile}
+      />
+      <TradeSection
+        title="You have spares they want"
+        note="Your duplicates that are on their wishlist."
+        shards={fromYou}
+        empty="None of your spares are on their wishlist."
+        tile={tile}
+      />
+      <p className="text-sm text-muted">
+        Matches come from wishlists and duplicates (any shard owned more than once). Shardfolio
+        doesn&apos;t handle trades: reach out however you usually would.
+      </p>
+    </div>
+  );
+}
+
+function TradeSection({
+  title,
+  note,
+  shards,
+  empty,
+  tile,
+}: {
+  title: string;
+  note: string;
+  shards: CatalogShard[];
+  empty: string;
+  tile: (s: CatalogShard) => React.ReactNode;
+}) {
+  return (
+    <section>
+      <h2 className="font-display flex items-baseline gap-2 text-xl font-bold tracking-tight">
+        {title}
+        <span className="text-base font-semibold text-muted tabular-nums">{shards.length}</span>
+      </h2>
+      <p className="mt-1 text-sm text-muted">{note}</p>
+      {shards.length ? (
+        <div className="mt-5">
+          <ShardGrid shards={shards} empty="" tile={tile} />
+        </div>
+      ) : (
+        <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{empty}</p>
+      )}
+    </section>
   );
 }
 

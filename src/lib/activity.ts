@@ -1,0 +1,66 @@
+import { supabase } from "./supabase";
+
+/** One row of the community_activity view. */
+type ActivityRow = {
+  kind: "added" | "completed" | "joined" | "idea";
+  username: string;
+  display_name: string | null;
+  shard_id: number | null;
+  set_id: number | null;
+  idea_id: number | null;
+  title: string | null;
+  at: string;
+};
+
+type Who = { username: string; name: string };
+
+/** What the feed shows. Shards added close together are grouped. */
+export type ActivityItem = Who & { at: string } & (
+    | { kind: "added"; shardIds: number[] }
+    | { kind: "completed"; setId: number }
+    | { kind: "joined" }
+    | { kind: "idea"; ideaId: number; title: string }
+  );
+
+/** Shards one collector adds within this long of each other become one item. */
+const GROUP_WINDOW_MS = 12 * 60 * 60 * 1000;
+
+export async function loadActivity(): Promise<ActivityItem[]> {
+  const { data, error } = await supabase
+    .from("community_activity")
+    .select("*")
+    .order("at", { ascending: false })
+    .limit(400)
+    .returns<ActivityRow[]>();
+  if (error) throw error;
+  return groupActivity(data ?? []);
+}
+
+/** Rows newest first in, feed items newest first out. */
+export function groupActivity(rows: ActivityRow[]): ActivityItem[] {
+  const items: ActivityItem[] = [];
+  // Each collector's most recent "added" group still open for more shards.
+  const open = new Map<string, { item: Extract<ActivityItem, { kind: "added" }>; oldest: number }>();
+  for (const r of rows) {
+    const who: Who = { username: r.username, name: r.display_name || `@${r.username}` };
+    if (r.kind === "added" && r.shard_id != null) {
+      const t = new Date(r.at).getTime();
+      const group = open.get(r.username);
+      if (group && group.oldest - t <= GROUP_WINDOW_MS) {
+        if (!group.item.shardIds.includes(Number(r.shard_id))) group.item.shardIds.push(Number(r.shard_id));
+        group.oldest = t;
+        continue;
+      }
+      const item = { ...who, at: r.at, kind: "added" as const, shardIds: [Number(r.shard_id)] };
+      open.set(r.username, { item, oldest: t });
+      items.push(item);
+    } else if (r.kind === "completed" && r.set_id != null) {
+      items.push({ ...who, at: r.at, kind: "completed", setId: Number(r.set_id) });
+    } else if (r.kind === "joined") {
+      items.push({ ...who, at: r.at, kind: "joined" });
+    } else if (r.kind === "idea" && r.idea_id != null) {
+      items.push({ ...who, at: r.at, kind: "idea", ideaId: Number(r.idea_id), title: r.title ?? "Untitled" });
+    }
+  }
+  return items;
+}

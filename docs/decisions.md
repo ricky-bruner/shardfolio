@@ -120,7 +120,9 @@ collections.
 | `set_ideas` | A user's fan-made set: title, theme, drop type, `draft` / `published`, `hidden` (moderation). |
 | `set_idea_slots` | One artwork per slot: a catalog shard or a `design_refs` row. |
 | `set_idea_likes` / `set_idea_reports` | "Want this" votes and reports on published ideas. |
-| `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, and up to six shard ids for their tile. Private profiles never appear. |
+| `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). Private profiles never appear. |
+| `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
+| `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
 
 **Set structures differ by drop type:**
 
@@ -213,7 +215,19 @@ with a live preview: a layout (`profiles.card_style`, or null to follow their
 showcase) and one of the site's own backgrounds (`profiles.card_background`,
 listed in `src/lib/cardBackgrounds.ts`; the database only checks it is a short
 lowercase name, so adding one needs no migration, and an unknown one shows as Night).
-Held for later: following, activity feeds, trade matching, profile comments.
+**Trade matching:** signed-in visitors see what they could swap with each
+collector: the collector's spares (any shard owned more than once) on the
+visitor's wishlist, and the visitor's spares on the collector's wishlist. It
+shows as a Trades tab and a summary on collector pages, a line on directory
+tiles, and a "Best trades" sort (two-way matches first). Shardfolio only finds
+matches; collectors arrange trades themselves. `qty_for_trade` isn't used yet.
+
+**Activity feed:** a "Recent activity" panel beside the directory. Shards one
+collector adds within 12 hours of each other show as one item. A set counts
+as completed the first time it's complete (same rule as everywhere else);
+completions from before the log started aren't known.
+
+Held for later: following, messaging, profile comments.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

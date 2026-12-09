@@ -30,6 +30,9 @@ export type CollectorCard = {
   /** The layout and background the collector picked for this card. */
   card_style?: ShowcaseStyle;
   card_background?: string;
+  /** Shards they own more than one of, and their wishlist (trade matching). */
+  spare_ids?: number[];
+  wish_ids?: number[];
 };
 
 export type Collector = {
@@ -96,7 +99,12 @@ export async function loadCollectorCards(): Promise<CollectorCard[]> {
     .limit(1000)
     .returns<CollectorCard[]>();
   if (error) throw error;
-  return (data ?? []).map((c) => ({ ...c, showcase_ids: (c.showcase_ids ?? []).map(Number) }));
+  return (data ?? []).map((c) => ({
+    ...c,
+    showcase_ids: (c.showcase_ids ?? []).map(Number),
+    spare_ids: (c.spare_ids ?? []).map(Number),
+    wish_ids: (c.wish_ids ?? []).map(Number),
+  }));
 }
 
 /** Whether a username has a public page (for linking to it). */

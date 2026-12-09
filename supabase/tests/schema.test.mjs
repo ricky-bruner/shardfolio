@@ -346,6 +346,13 @@ await as('authenticated', ALICE);
 await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${ALICE}', ${u1}, 1)`);
 cards = await cardsOf();
 ok('owning every design completes the set', cards[0].sets_complete === 1 && cards[0].unique_owned === 2);
+await db.exec(`update public.user_shards set on_wishlist = true where user_id = '${ALICE}' and shard_id = ${u1}`);
+await as('anon');
+cards = await cardsOf();
+ok('card lists spares for trade matching', JSON.stringify(cards[0].spare_ids.map(Number)) === JSON.stringify([Number(c1)]));
+ok('card lists the wishlist for trade matching', JSON.stringify(cards[0].wish_ids.map(Number)) === JSON.stringify([Number(u1)]));
+await as('authenticated', ALICE);
+await db.exec(`update public.user_shards set on_wishlist = false where user_id = '${ALICE}' and shard_id = ${u1}`);
 await asOwner();
 await db.exec(`update public.series set status = 'teased' where code = 'NF'`);
 await as('anon');
@@ -380,6 +387,50 @@ ok('going public lists the collector',
 await db.exec(`update public.profiles set is_public = false where id = '${BOB}'`);
 await asOwner();
 await db.exec(`delete from public.user_shards where user_id = '${ALICE}' and shard_id = ${u1}`);
+
+console.log('\ncommunity activity');
+const activity = async () => {
+  await as('anon');
+  return (await db.query(`select * from public.community_activity order by at desc`)).rows;
+};
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${ALICE}', ${u1}, 1)`);
+let feed = await activity();
+const addsOfU1 = () => feed.filter(a => a.kind === 'added' && a.username === 'alice' && Number(a.shard_id) === Number(u1)).length;
+const addsBefore = addsOfU1();
+ok('adding a shard shows in the feed',
+  feed.some(a => a.kind === 'added' && a.username === 'alice' && Number(a.shard_id) === Number(u1)));
+ok('completing a set shows in the feed', feed.filter(a => a.kind === 'completed' && a.username === 'alice').length === 1);
+await as('authenticated', ALICE);
+await db.exec(`update public.user_shards set qty_owned = 2 where user_id = '${ALICE}' and shard_id = ${u1}`);
+await db.exec(`update public.user_shards set on_wishlist = true where user_id = '${ALICE}' and shard_id = ${u1}`);
+await db.exec(`update public.user_shards set qty_owned = 0 where user_id = '${ALICE}' and shard_id = ${u1}`);
+await db.exec(`update public.user_shards set qty_owned = 1 where user_id = '${ALICE}' and shard_id = ${u1}`);
+feed = await activity();
+ok('extra copies and wishlist changes are not logged, re-adding is', addsOfU1() === addsBefore + 1);
+ok('a set is only completed once', feed.filter(a => a.kind === 'completed' && a.username === 'alice').length === 1);
+ok('public collectors joining show in the feed', feed.some(a => a.kind === 'joined' && a.username === 'alice'));
+await as('authenticated', BOB);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${BOB}', ${u1}, 1)
+  on conflict (user_id, shard_id) do update set qty_owned = 1`);
+feed = await activity();
+await asOwner();
+const bobIdeas = (await db.query(`select count(*)::int n from public.set_ideas where author_id = '${BOB}' and status = 'published' and not hidden`)).rows[0].n;
+ok("nothing from a private collector shows in the feed, ideas included", bobIdeas > 0 && !feed.some(a => a.username === 'bob'));
+await as('authenticated', BOB);
+await db.exec(`update public.profiles set is_public = true where id = '${BOB}'`);
+feed = await activity();
+ok('ideas by public collectors show in the feed', feed.filter(a => a.kind === 'idea' && a.username === 'bob' && a.title).length === bobIdeas);
+await as('authenticated', BOB);
+await db.exec(`update public.profiles set is_public = false where id = '${BOB}'`);
+await as('anon');
+await errs('the event log is not readable directly', `select * from public.collector_events`, 'permission');
+await errs('the feed is read-only', `delete from public.community_activity`, 'permission|cannot');
+await as('authenticated', BOB);
+await errs('collectors cannot write events themselves',
+  `insert into public.collector_events (user_id, kind, shard_id) values ('${BOB}', 'added', ${u1})`, 'permission');
+await asOwner();
+await db.exec(`delete from public.user_shards where shard_id = ${u1} and user_id in ('${ALICE}', '${BOB}')`);
 
 await as('authenticated', BOB);
 

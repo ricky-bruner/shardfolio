@@ -7,9 +7,12 @@ import { supabase } from "./supabase";
 /** One row of `shard_values`: a shard's value from reported sales. */
 export type ShardValue = {
   shard_id: number;
-  /** Median of the last five sales, in US dollars. */
+  /** Median of the last five reports (one copy's price), in US dollars. */
   value: number;
+  /** Copies sold across every report. */
   sales: number;
+  /** Reports the value rests on. */
+  reports: number;
   low: number;
   high: number;
   last_sold_on: string;
@@ -33,6 +36,8 @@ export type ShardSale = {
   venue: Venue;
   listing_url: string | null;
   is_mine: boolean;
+  /** Copies sold at this price each. */
+  quantity: number;
 };
 
 // --- values: loaded once per visit, shared by every component ----------------
@@ -51,6 +56,8 @@ async function fetchValues() {
       shard_id: Number(r.shard_id),
       value: Number(r.value),
       sales: Number(r.sales),
+      // Until the quantity migration runs there is no reports column.
+      reports: Number(r.reports ?? r.sales),
       low: Number(r.low),
       high: Number(r.high),
       last_sold_on: r.last_sold_on,
@@ -106,12 +113,15 @@ export async function loadSales(shardId: number): Promise<ShardSale[]> {
     id: Number(r.id),
     shard_id: Number(r.shard_id),
     price: Number(r.price),
+    quantity: Number(r.quantity ?? 1),
   }));
 }
 
 export type SaleReport = {
   shardId: number;
+  /** One copy's price. */
   price: number;
+  quantity: number;
   soldOn: string;
   venue: Venue;
   listingUrl: string | null;
@@ -122,6 +132,7 @@ export async function reportSale(userId: string, r: SaleReport) {
     reporter_id: userId,
     shard_id: r.shardId,
     price: r.price,
+    quantity: r.quantity,
     sold_on: r.soldOn,
     venue: r.venue,
     listing_url: r.listingUrl,

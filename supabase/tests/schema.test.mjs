@@ -470,6 +470,16 @@ await db.exec(`select public.shard_sale_hidden((select id from public.shard_sale
 await as('anon');
 val = (await db.query(`select * from public.shard_values where shard_id = ${c1}`)).rows[0];
 ok('hidden sales drop out of values and lists', Number(val.value) === 22 && val.sales === 5 && (await db.query(`select count(*)::int n from public.shard_sales_public where price = 400`)).rows[0].n === 0, JSON.stringify(val));
+await as('authenticated', BOB);
+await db.exec(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, quantity) values ('${BOB}', ${u1}, 160, '2026-11-03', 'ebay', 3)`);
+await as('anon');
+const uv = (await db.query(`select * from public.shard_values where shard_id = ${u1}`)).rows[0];
+ok('a report of several copies counts every copy as a sale', uv.sales === 4 && uv.reports === 2, JSON.stringify(uv));
+ok('but counts once towards the value', Number(uv.value) === 155);
+ok('visitors see the quantity', (await db.query(`select quantity from public.shard_sales_public where shard_id = ${u1} and price = 160`)).rows[0].quantity === 3);
+await as('authenticated', BOB);
+await errs('quantity is at least one', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, quantity) values ('${BOB}', ${u1}, 170, '2026-11-04', 'ebay', 0)`, 'check');
+await errs('quantity is at most 50', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, quantity) values ('${BOB}', ${u1}, 170, '2026-11-04', 'ebay', 51)`, 'check');
 await as('authenticated', ALICE);
 await db.exec(`delete from public.shard_sales where price = 5`);
 ok('collectors can delete their own reports', (await db.query(`select count(*)::int n from public.shard_sales`)).rows[0].n === 5);

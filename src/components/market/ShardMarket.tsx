@@ -112,11 +112,12 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
                 <p className="font-display text-3xl font-bold text-emerald-700 tabular-nums">{formatUsd(v.value)}</p>
               </div>
               <p className="text-sm text-muted">
-                Median of the last {Math.min(5, v.sales)} of {v.sales} {v.sales === 1 ? "sale" : "sales"}
+                Median of the last {Math.min(5, v.reports)} of {v.reports}{" "}
+                {v.reports === 1 ? "report" : "reports"} · {v.sales} {v.sales === 1 ? "copy" : "copies"} sold
                 <br />
                 {formatUsd(v.low)}–{formatUsd(v.high)} · last sold {shortDate(v.last_sold_on)}
               </p>
-              {v.sales < 3 && (
+              {v.reports < 3 && (
                 <p className="w-full text-xs text-amber-700">
                   Few sales so far: treat this as a rough guide.
                 </p>
@@ -209,6 +210,11 @@ function SaleRow({ sale, onDeleted }: { sale: ShardSale; onDeleted: () => void }
           Remove
         </button>
       )}
+      {sale.quantity > 1 && (
+        <span className="shrink-0 text-xs text-muted tabular-nums" title={`${sale.quantity} copies at ${formatUsd(sale.price)} each`}>
+          ×{sale.quantity}
+        </span>
+      )}
       <span className="w-20 shrink-0 text-right font-semibold tabular-nums">{formatUsd(sale.price)}</span>
     </li>
   );
@@ -217,6 +223,7 @@ function SaleRow({ sale, onDeleted }: { sale: ShardSale; onDeleted: () => void }
 function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: () => void }) {
   const { user } = useAuth();
   const [price, setPrice] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [soldOn, setSoldOn] = useState(today);
   const [venue, setVenue] = useState<Venue>("ebay");
   const [url, setUrl] = useState("");
@@ -267,8 +274,13 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
       onSubmit={async (e) => {
         e.preventDefault();
         const amount = Number(price);
+        const copies = Number(quantity);
         if (!(amount > 0)) {
           setMessage({ ok: false, text: "Enter what the shard sold for." });
+          return;
+        }
+        if (!Number.isInteger(copies) || copies < 1 || copies > 50) {
+          setMessage({ ok: false, text: "Quantity is 1 to 50 copies." });
           return;
         }
         setBusy(true);
@@ -277,11 +289,13 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
           await reportSale(user.id, {
             shardId: shard.shard_id,
             price: Math.round(amount * 100) / 100,
+            quantity: copies,
             soldOn,
             venue,
             listingUrl: url.trim() || null,
           });
           setPrice("");
+          setQuantity("1");
           setUrl("");
           setMessage({ ok: true, text: "Thanks! The sale is on record." });
           setOpen(false);
@@ -307,11 +321,25 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
         </button>
       </div>
       <p className="mt-0.5 text-xs text-muted">
-        One shard, in US dollars: what the buyer paid, without shipping. Yours or one you saw sell.
+        In US dollars, the price of one copy without shipping. Yours or one you saw sell.
       </p>
-      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[7rem_9.5rem_minmax(0,1fr)]">
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[4.5rem_7rem_9.5rem_minmax(0,1fr)]">
         <label className="text-xs font-medium text-muted">
-          Price ($)
+          Quantity
+          <input
+            type="number"
+            inputMode="numeric"
+            min="1"
+            max="50"
+            step="1"
+            required
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            className={`${field} mt-1 text-ink`}
+          />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Price each ($)
           <input
             type="number"
             inputMode="decimal"
@@ -337,7 +365,7 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
             className={`${field} mt-1 text-ink`}
           />
         </label>
-        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-1">
+        <label className="text-xs font-medium text-muted">
           Where
           <select
             value={venue}
@@ -351,7 +379,7 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
             ))}
           </select>
         </label>
-        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-3">
+        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-4">
           Listing link <span className="font-normal">(optional, lets others check it)</span>
           <input
             type="url"
@@ -372,6 +400,11 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
         >
           {busy ? "Saving…" : "Report sale"}
         </button>
+        {Number(quantity) > 1 && Number(price) > 0 && (
+          <span className="text-xs text-muted tabular-nums">
+            {quantity} × {formatUsd(Number(price))} = {formatUsd(Math.round(Number(quantity) * Number(price) * 100) / 100)}
+          </span>
+        )}
         {message && (
           <p role="status" className={`text-sm ${message.ok ? "text-emerald-700" : "text-red-600"}`}>
             {message.text}

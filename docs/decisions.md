@@ -245,7 +245,10 @@ report what a shard sold for, theirs or one they saw. A shard's value is the
 median of its last five reports, so one odd sale never sets it, and every
 value shows how many sales it rests on and their range (fewer than three is
 flagged as a rough guide). Reports are public without the reporter's name.
-Guard rails: released shards only, no future dates, prices in US dollars
+A report can be for several copies (1 to 50) at one price each: every copy
+counts in the number of sales, but the report counts once in the median, so
+one big sale can't outweigh the rest. Guard rails: released shards only, no
+future dates, prices in US dollars
 without shipping, a listing link counts once, the same report twice is
 refused, at most 30 reports a day each, and admins can hide a wrong report
 (`shard_sale_hidden`). On set pages each released shard shows its value and

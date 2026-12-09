@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
-import { CARD_BACKGROUNDS } from "@/lib/cardBackgrounds";
+import { CARD_BACKGROUNDS, CARD_BACKGROUND_GROUPS } from "@/lib/cardBackgrounds";
 import type { CatalogShard } from "@/lib/catalog";
 import { byFavoriteRank, type Holding } from "@/lib/collection";
 import { SHOWCASE_SIZE } from "@/lib/collectionStats";
@@ -106,7 +106,9 @@ export function CollectorCardEditor({
       setError(
         err.code === "42703" || err.code === "PGRST204"
           ? "Card styles need a database update first (the collector card migration)."
-          : "Couldn't save that. Try again.",
+          : err.code === "23514"
+            ? "That background needs a database update first (the card backgrounds migration)."
+            : "Couldn't save that. Try again.",
       );
       return;
     }
@@ -171,30 +173,35 @@ export function CollectorCardEditor({
 
         <section>
           <h2 className="font-display text-xl font-bold tracking-tight">Background</h2>
-          <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-5">
-            {CARD_BACKGROUNDS.map((b) => {
-              const active = background === b.value;
-              return (
-                <button
-                  key={b.value}
-                  type="button"
-                  onClick={() => save({ card_background: b.value })}
-                  aria-pressed={active}
-                  className="group text-left"
-                >
-                  <span
-                    className={`block h-16 rounded-xl ring-offset-2 ring-offset-paper transition ${
-                      active ? "ring-2 ring-accent" : "ring-1 ring-line group-hover:ring-ink/30"
-                    }`}
-                    style={{ background: b.css }}
-                  />
-                  <span className={`mt-1.5 block text-sm ${active ? "font-semibold" : "text-muted"}`}>
-                    {b.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          {CARD_BACKGROUND_GROUPS.map((g) => (
+            <div key={g.value} className="mt-4">
+              <h3 className="text-xs font-semibold tracking-wide text-muted uppercase">{g.label}</h3>
+              <div className="mt-2 grid grid-cols-3 gap-3 sm:grid-cols-6">
+                {CARD_BACKGROUNDS.filter((b) => b.group === g.value).map((b) => {
+                  const active = background === b.value;
+                  return (
+                    <button
+                      key={b.value}
+                      type="button"
+                      onClick={() => save({ card_background: b.value })}
+                      aria-pressed={active}
+                      className="group text-left"
+                    >
+                      <span
+                        className={`block h-14 rounded-xl ring-offset-2 ring-offset-paper transition ${
+                          active ? "ring-2 ring-accent" : "ring-1 ring-line group-hover:ring-ink/30"
+                        }`}
+                        style={{ background: b.css }}
+                      />
+                      <span className={`mt-1.5 block text-sm ${active ? "font-semibold" : "text-muted"}`}>
+                        {b.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </section>
 
         {error && (

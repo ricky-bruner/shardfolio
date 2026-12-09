@@ -211,7 +211,8 @@ Usernames on set ideas link to the author's page only when it is public.
 Each collector styles their card from the "Your card" tab in My Collection,
 with a live preview: a layout (`profiles.card_style`, or null to follow their
 showcase) and one of the site's own backgrounds (`profiles.card_background`,
-listed in `src/lib/cardBackgrounds.ts`; the database accepts only those).
+listed in `src/lib/cardBackgrounds.ts`; the database only checks it is a short
+lowercase name, so adding one needs no migration, and an unknown one shows as Night).
 Held for later: following, activity feeds, trade matching, profile comments.
 
 **Security (row-level security):** catalog readable by everyone, writable by

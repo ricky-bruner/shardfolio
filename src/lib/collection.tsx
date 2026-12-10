@@ -24,6 +24,8 @@ export type Holding = {
   offer: Offer | null;
   /** Asking price for one copy, for sale offers. */
   asking_price: number | null;
+  /** Where it's listed for sale (Mercari or eBay item page), for sale offers. */
+  listing_url: string | null;
 };
 
 export type Offer = "trade" | "sale" | "either";
@@ -37,7 +39,10 @@ function tidyOffer(h: Holding) {
     h.qty_for_trade = 0;
     h.offer = null;
   }
-  if (h.offer !== "sale" && h.offer !== "either") h.asking_price = null;
+  if (h.offer !== "sale" && h.offer !== "either") {
+    h.asking_price = null;
+    h.listing_url = null;
+  }
 }
 
 export const EMPTY_HOLDING: Holding = {
@@ -48,6 +53,7 @@ export const EMPTY_HOLDING: Holding = {
   favorite_rank: null,
   offer: null,
   asking_price: null,
+  listing_url: null,
 };
 const EMPTY = EMPTY_HOLDING;
 
@@ -55,14 +61,20 @@ const BASE_COLUMNS = "shard_id, qty_owned, qty_for_trade, on_wishlist, is_favori
 // False until a load shows the offers migration has run; saves then leave
 // the offer columns out so nothing breaks before it does.
 let offersReady = false;
+// Likewise for listing links (a later migration).
+let listingsReady = false;
 
 /** A user's holdings, with offers once the database has them. */
 export async function selectHoldings(userId: string) {
   const query = (cols: string) =>
     supabase.from("user_shards").select(cols).eq("user_id", userId).range(0, 9999);
-  let res = await query(`${BASE_COLUMNS}, offer, asking_price`);
-  if (res.error?.code === "42703") res = await query(BASE_COLUMNS);
-  else if (!res.error) offersReady = true;
+  let res = await query(`${BASE_COLUMNS}, offer, asking_price, listing_url`);
+  if (!res.error) offersReady = listingsReady = true;
+  else if (res.error.code === "42703") {
+    res = await query(`${BASE_COLUMNS}, offer, asking_price`);
+    if (res.error?.code === "42703") res = await query(BASE_COLUMNS);
+    else if (!res.error) offersReady = true;
+  }
   if (res.error) return { holdings: null, error: res.error };
   const holdings = new Map<number, Holding>();
   for (const row of (res.data ?? []) as unknown as Record<string, unknown>[]) {
@@ -74,6 +86,7 @@ export async function selectHoldings(userId: string) {
       favorite_rank: row.favorite_rank == null ? null : Number(row.favorite_rank),
       offer: (row.offer as Offer | null | undefined) ?? null,
       asking_price: row.asking_price == null ? null : Number(row.asking_price),
+      listing_url: (row.listing_url as string | null | undefined) ?? null,
     });
   }
   return { holdings, error: null };
@@ -81,10 +94,13 @@ export async function selectHoldings(userId: string) {
 
 /** A holding as a user_shards row to save. */
 function toRow(h: Holding) {
-  if (offersReady) return h;
+  if (offersReady && listingsReady) return h;
   const row: Partial<Holding> = { ...h };
-  delete row.offer;
-  delete row.asking_price;
+  delete row.listing_url;
+  if (!offersReady) {
+    delete row.offer;
+    delete row.asking_price;
+  }
   return row;
 }
 

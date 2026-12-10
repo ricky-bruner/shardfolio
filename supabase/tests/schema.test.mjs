@@ -508,6 +508,17 @@ await errs('an offer needs copies', `update public.user_shards set offer = 'trad
 await errs('cannot offer more copies than owned', `update public.user_shards set offer = 'trade', qty_for_trade = 4 where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
 await errs('trade-only offers have no asking price', `update public.user_shards set offer = 'trade', qty_for_trade = 1, asking_price = 20 where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
 await db.exec(`update public.user_shards set offer = 'sale', qty_for_trade = 2, asking_price = 22.5 where user_id = '${ALICE}' and shard_id = ${c1}`);
+await db.exec(`update public.user_shards set listing_url = 'https://www.mercari.com/us/item/m12345678901/' where user_id = '${ALICE}' and shard_id = ${c1}`);
+await errs('listing links are Mercari or eBay item pages',
+  `update public.user_shards set listing_url = 'https://evil.example/us/item/m12345678901/' where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await errs('listing links come tidied',
+  `update public.user_shards set listing_url = 'https://www.ebay.com/itm/123456789012?hash=x' where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await db.exec(`update public.user_shards set listing_url = 'https://www.ebay.com/itm/123456789012' where user_id = '${ALICE}' and shard_id = ${c1}`);
+await errs('trade-only offers have no listing link',
+  `update public.user_shards set offer = 'trade', asking_price = null where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await as('anon');
+ok('visitors see the listing link', (await db.query(`select listing_url from public.shard_offers where shard_id = ${c1}`)).rows[0]?.listing_url === 'https://www.ebay.com/itm/123456789012');
+await as('authenticated', ALICE);
 await db.exec(`update public.profiles set ships_from = 'US' where id = '${ALICE}'`);
 await errs('ships from is a country code', `update public.profiles set ships_from = 'usa' where id = '${ALICE}'`, 'check');
 await as('anon');
@@ -525,7 +536,7 @@ await as('authenticated', ALICE);
 await db.exec(`update public.user_shards set offer = 'either', qty_for_trade = 1 where user_id = '${ALICE}' and shard_id = ${c1}`);
 ok('offers for trade become trade spares', (await cardsOf()).find(c => c.username === 'alice').spare_ids.map(Number).includes(Number(c1)));
 ok('your own offers are marked as yours', (await db.query(`select is_mine from public.shard_offers where shard_id = ${c1}`)).rows[0].is_mine === true);
-await db.exec(`update public.user_shards set offer = null, qty_for_trade = 0, asking_price = null where user_id = '${ALICE}' and shard_id = ${c1}`);
+await db.exec(`update public.user_shards set offer = null, qty_for_trade = 0, asking_price = null, listing_url = null where user_id = '${ALICE}' and shard_id = ${c1}`);
 await as('anon');
 ok('withdrawn offers disappear', (await db.query(`select count(*)::int n from public.shard_offers`)).rows[0].n === 0);
 await asOwner();

@@ -20,7 +20,7 @@ import { MisprintIcon, MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { CollectorContacts } from "./CollectorContacts";
 import { Showcase } from "./Showcase";
-import { MarketArtButton, ShardMarket } from "./market/ShardMarket";
+import { ListingLink, MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
@@ -382,6 +382,11 @@ function CollectorTile({
               <span className="font-semibold tabular-nums"> · {formatUsd(theirs.asking_price)}</span>
             )}
             {theirs.qty_for_trade > 1 && <span className="text-muted"> · ×{theirs.qty_for_trade}</span>}
+          </p>
+        )}
+        {showOffer && theirs.listing_url && (
+          <p className="text-xs">
+            <ListingLink url={theirs.listing_url} />
           </p>
         )}
         <div className="mt-1">

@@ -185,6 +185,8 @@ export type ShardOffer = {
   quantity: number;
   asking_price: number | null;
   is_mine: boolean;
+  /** Their Mercari or eBay listing, if they linked one. */
+  listing_url: string | null;
 };
 
 export const OFFER_LABEL: Record<Offer, string> = {
@@ -193,11 +195,37 @@ export const OFFER_LABEL: Record<Offer, string> = {
   either: "For sale or trade",
 };
 
+/** Tidy a pasted Mercari or eBay item link (tracking bits off); null if
+ *  it isn't one. */
+export function tidyListingUrl(raw: string): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  const host = u.hostname.replace(/^(www|m)\./, "");
+  if (host === "mercari.com") {
+    const m = u.pathname.match(/^\/us\/item\/(m\d{6,15})\/?$/i);
+    return m ? `https://www.mercari.com/us/item/${m[1].toLowerCase()}/` : null;
+  }
+  if (host === "ebay.com") {
+    const m = u.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d{9,15})\/?$/);
+    return m ? `https://www.ebay.com/itm/${m[1]}` : null;
+  }
+  return null;
+}
+
+/** "Mercari" or "eBay", for a tidied listing link. */
+export function listingSite(url: string) {
+  return url.includes("mercari.com") ? "Mercari" : "eBay";
+}
+
 /** Public collectors offering this shard, cheapest asking price first. */
 export async function loadOffers(shardId: number): Promise<ShardOffer[]> {
   const { data, error } = await supabase
     .from("shard_offers")
-    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine")
+    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine, listing_url")
     .eq("shard_id", shardId)
     .order("asking_price", { ascending: true, nullsFirst: false })
     .order("updated_at", { ascending: false });
@@ -215,7 +243,7 @@ export async function loadOffers(shardId: number): Promise<ShardOffer[]> {
 export async function loadAllOffers(): Promise<(ShardOffer & { updated_at: string })[]> {
   const { data, error } = await supabase
     .from("shard_offers")
-    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine, updated_at")
+    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine, listing_url, updated_at")
     .order("updated_at", { ascending: false })
     .range(0, 1999);
   if (error) throw error;

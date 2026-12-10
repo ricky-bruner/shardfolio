@@ -17,7 +17,7 @@ import {
 import { Chip } from "../CatalogBrowser";
 import { BandStat, PageBand } from "../PageBand";
 import { ShardArt } from "../ShardTile";
-import { MarketArtButton } from "./ShardMarket";
+import { ListingLink, MarketArtButton } from "./ShardMarket";
 import { EbayBrowser } from "./EbayBrowser";
 import { loadAllEbayListings, type EbayMarketListing } from "@/lib/ebay";
 import { loadPublicSetOffers, setGroups, type PublicSetOffer, type SetGroup } from "@/lib/setOffers";
@@ -402,6 +402,11 @@ function OfferTile({
           )}
           {l.quantity > 1 && <span className="text-muted"> · ×{l.quantity}</span>}
         </p>
+        {l.listing_url && (
+          <p className="text-xs">
+            <ListingLink url={l.listing_url} />
+          </p>
+        )}
         {value != null && <p className="text-xs text-muted tabular-nums">Value {formatUsd(value)}</p>}
         <p className="truncate text-xs text-muted">
           <Link href={`${collectorHref(l.username)}#contact`} className="font-medium text-ink hover:text-accent hover:underline">

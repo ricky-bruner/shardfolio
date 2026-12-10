@@ -11,11 +11,13 @@ import {
   countryName,
   deleteSale,
   formatUsd,
+  listingSite,
   loadOffers,
   loadSales,
   OFFER_LABEL,
   marketSearches,
   reportSale,
+  tidyListingUrl,
   today,
   useShardValues,
   VENUE_LABEL,
@@ -253,6 +255,21 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   );
 }
 
+/** "On Mercari ↗": where a collector has their offer listed. */
+export function ListingLink({ url, className = "" }: { url: string | null; className?: string }) {
+  if (!url) return null;
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      className={`font-medium text-accent hover:underline ${className}`}
+    >
+      On {listingSite(url)} ↗
+    </a>
+  );
+}
+
 const EBAY_SHOWN = 5;
 
 /** Live eBay listings matched to this shard. */
@@ -367,6 +384,8 @@ function WhoHasThis({
                   {OFFER_LABEL[o.offer]}
                   {o.quantity > 1 && ` · ${o.quantity} copies`}
                   {o.ships_from && ` · ships from ${countryName(o.ships_from)}`}
+                  {o.listing_url && " · "}
+                  <ListingLink url={o.listing_url} />
                 </p>
               </div>
               {o.asking_price != null && (
@@ -425,6 +444,7 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
   const [offer, setOffer] = useState<Offer | "">(h.offer ?? "");
   const [copies, setCopies] = useState(String(h.qty_for_trade || Math.max(1, h.qty_owned - 1)));
   const [price, setPrice] = useState(h.asking_price != null ? String(h.asking_price) : "");
+  const [link, setLink] = useState(h.listing_url ?? "");
   const [busy, setBusy] = useState(false);
 
   if (!signedIn || !loaded || h.qty_owned === 0) return null;
@@ -433,6 +453,8 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
     "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent";
   const hidden = !profile?.is_public || !profile?.username;
   const priced = offer === "sale" || offer === "either";
+  const tidyLink = link.trim() ? tidyListingUrl(link) : null;
+  const badLink = priced && !!link.trim() && !tidyLink;
 
   if (!open) {
     return (
@@ -458,6 +480,7 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
       className="mt-4 rounded-xl border border-line bg-surface p-4"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (badLink) return;
         setBusy(true);
         const n = Math.min(Math.max(1, Math.floor(Number(copies) || 1)), h.qty_owned);
         const p = Number(price);
@@ -465,6 +488,7 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
           offer: offer || null,
           qty_for_trade: offer ? n : 0,
           asking_price: priced && p > 0 ? Math.round(p * 100) / 100 : null,
+          listing_url: priced ? tidyLink : null,
         });
         setBusy(false);
         setOpen(false);
@@ -515,6 +539,25 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
           />
         </label>
       </div>
+      {priced && (
+        <label className="mt-3 block text-xs font-medium text-muted">
+          Listed on Mercari or eBay? <span className="font-normal">(optional)</span>
+          <input
+            type="url"
+            inputMode="url"
+            placeholder="https://www.mercari.com/us/item/…"
+            value={link}
+            onChange={(e) => setLink(e.target.value)}
+            aria-invalid={badLink}
+            className={`${field} mt-1 ${badLink ? "border-red-400" : ""}`}
+          />
+          {badLink && (
+            <span className="mt-1 block font-normal text-red-700">
+              Paste the link to the item page on Mercari or eBay.
+            </span>
+          )}
+        </label>
+      )}
       {hidden && offer && (
         <p className="mt-2 text-xs text-amber-700">
           Your collection is private, so nobody sees this offer until you make it public on your{" "}
@@ -526,7 +569,7 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
       )}
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || badLink}
         className="mt-3 h-9 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-accent disabled:opacity-50"
       >
         {busy ? "Saving…" : "Save"}

@@ -264,7 +264,11 @@ Mercari searches, and the report form. My Collection shows an estimated
 value (every copy owned, at today's values; unsold shards count as nothing).
 
 **Data sources:** Mercari has no public API and scraping breaks its terms,
-so Mercari only comes in through links and reports. eBay's sold-price API
+so Mercari only comes in through links, reports, and collectors' own
+listings: a sale offer can carry a link to where it's listed on Mercari or
+eBay (`user_shards.listing_url`, item pages only, tidied of tracking bits),
+shown as "On Mercari ↗" on the offer. A Mercari tab with listings collectors
+spot is an option for later, once there's enough to fill it. eBay's sold-price API
 (Marketplace Insights) needs eBay's approval, so sold prices still come from
 reports.
 

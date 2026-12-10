@@ -493,6 +493,12 @@ for (let i = 0; i < 30; i++) await db.exec(`insert into public.shard_sales (repo
 await errs('at most 30 reports a day', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${c1}, 99, '2026-10-01', 'ebay')`, 'most sales');
 await db.exec(`delete from public.shard_sales where reporter_id = '${ALICE}'`);
 
+await as('authenticated', ADMIN);
+for (let i = 0; i < 31; i++) await db.exec(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ADMIN}', ${c1}, ${10 + i}, '2026-10-02', 'ebay')`);
+ok('admins are not held to the daily cap', (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${ADMIN}'`)).rows[0].n === 31);
+await db.exec(`delete from public.shard_sales where reporter_id = '${ADMIN}'`);
+await asOwner();
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');

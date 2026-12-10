@@ -274,6 +274,24 @@ a collector has made any; until then every duplicate counts as a spare.
 The market line (value and panel) shows on every released shard tile, not
 just set pages.
 
+**Marketplace page (`/market/`):** every public offer in one place, with
+search (shard, brand, item code, collector), for sale / for trade, rarity,
+"on my wishlist", ships-from and price sorting. Clicking a shard opens its
+market panel; the collector link is how buyers reach sellers.
+
+**Offer your duplicates:** the Duplicates tab on My Collection opens one
+table of every duplicate (plus anything already offered) to set offer,
+copies and asking price per shard, with "set all" shortcuts and prices
+filled from values; it saves in a single upsert. A By shard / By set toggle:
+by set lists every copy owned (single copies included), grouped under set
+headings with an "offer this set as" control, so a whole set can be offered
+at once. Search and rarity filters narrow what "set all" touches.
+
+**Set offers (`set_offers`, `set_offers_public`):** a collector who owns a
+whole set (or one rarity of a Limited Drop) can offer it as one bundle with
+its own price, from the By set view. The database refuses an offer for a set
+not owned in full, and the public view drops it once the set is broken up.
+
 **Next:** eBay listings matched to shards; contact handles on profiles; a
 listing-title helper so sales can be matched to exact shards; sealed-box
 expected value and cost to finish a set; and watch alerts.

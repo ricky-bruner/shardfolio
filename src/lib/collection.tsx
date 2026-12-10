@@ -28,6 +28,18 @@ export type Holding = {
 
 export type Offer = "trade" | "sale" | "either";
 
+export type OfferChange = Pick<Holding, "offer" | "qty_for_trade" | "asking_price">;
+
+/** Keep an offer consistent: copies need an offer, trades have no price. */
+function tidyOffer(h: Holding) {
+  h.qty_for_trade = Math.min(Math.max(0, Math.floor(h.qty_for_trade)), h.qty_owned);
+  if (h.qty_for_trade === 0 || !h.offer) {
+    h.qty_for_trade = 0;
+    h.offer = null;
+  }
+  if (h.offer !== "sale" && h.offer !== "either") h.asking_price = null;
+}
+
 export const EMPTY_HOLDING: Holding = {
   qty_owned: 0,
   qty_for_trade: 0,
@@ -93,6 +105,8 @@ type CollectionState = {
   update: (shardId: number, change: Partial<Holding>) => Promise<void>;
   /** Save a new favorites order: shard ids, first to last. */
   reorderFavorites: (shardIds: number[]) => Promise<void>;
+  /** Change the offers on several owned shards at once; one save. */
+  setOffers: (changes: Map<number, OfferChange>) => Promise<boolean>;
   /** How many of a misprint the user owns (0 if none). */
   misprintQty: (misprintId: number) => number;
   /** Misprint id -> quantity owned. Never counts toward set progress. */
@@ -177,13 +191,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       const before = holdingsRef.current.get(shardId) ?? EMPTY;
       const next: Holding = { ...before, ...change };
       next.qty_owned = Math.max(0, next.qty_owned);
-      next.qty_for_trade = Math.min(Math.max(0, next.qty_for_trade), next.qty_owned);
-      // An offer needs copies and copies need an offer; trades have no price.
-      if (next.qty_for_trade === 0 || !next.offer) {
-        next.qty_for_trade = 0;
-        next.offer = null;
-      }
-      if (next.offer !== "sale" && next.offer !== "either") next.asking_price = null;
+      tidyOffer(next);
       // New favorites go to the end of the list; unfavoriting drops the place.
       if (!next.is_favorite) next.favorite_rank = null;
       else if (!before.is_favorite) {
@@ -294,6 +302,38 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     [user, setMisprints],
   );
 
+  const setOffers = useCallback(
+    async (changes: Map<number, OfferChange>) => {
+      if (!user || changes.size === 0) return true;
+      const before = holdingsRef.current;
+      const rows: (Holding & { shard_id: number })[] = [];
+      for (const [shardId, change] of changes) {
+        const h = before.get(shardId);
+        if (!h || h.qty_owned === 0) continue; // only shards you own
+        const next = { ...h, ...change };
+        tidyOffer(next);
+        rows.push({ ...next, shard_id: shardId });
+      }
+      setHoldings((prev) => {
+        const m = new Map(prev);
+        for (const { shard_id, ...h } of rows) m.set(shard_id, h);
+        return m;
+      });
+      setError(null);
+      const { error: err } = await supabase.from("user_shards").upsert(
+        rows.map(({ shard_id, ...h }) => ({ user_id: user.id, shard_id, ...toRow(h) })),
+        { onConflict: "user_id,shard_id" },
+      );
+      if (err) {
+        setError("Couldn't save your offers. Please try again.");
+        setHoldings(() => before);
+        return false;
+      }
+      return true;
+    },
+    [user, setHoldings],
+  );
+
   const value = useMemo<CollectionState>(
     () => ({
       loaded,
@@ -302,12 +342,13 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       get,
       update,
       reorderFavorites,
+      setOffers,
       misprintQty,
       ownedMisprints,
       setMisprintQty,
       error,
     }),
-    [loaded, user, holdings, get, update, reorderFavorites, misprintQty, ownedMisprints, setMisprintQty, error],
+    [loaded, user, holdings, get, update, reorderFavorites, setOffers, misprintQty, ownedMisprints, setMisprintQty, error],
   );
 
   return (

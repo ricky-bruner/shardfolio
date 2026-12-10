@@ -22,6 +22,7 @@ import {
   type ShardSale,
   type Venue,
 } from "@/lib/market";
+import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
 import { Avatar } from "../UserMenu";
 
@@ -131,9 +132,14 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   useEffect(reload, [reload]);
 
   const [offers, setOffers] = useState<ShardOffer[] | null>(null);
+  const [bundles, setBundles] = useState<PublicSetOffer[]>([]);
   const reloadOffers = useCallback(() => {
     loadOffers(shard.shard_id).then(setOffers);
-  }, [shard.shard_id]);
+    // Whole-set offers that include this shard.
+    loadPublicSetOffers(shard.set_id).then((list) =>
+      setBundles(list.filter((o) => !o.rarity_code || o.rarity_code === shard.rarity_code)),
+    );
+  }, [shard.shard_id, shard.set_id, shard.rarity_code]);
   useEffect(reloadOffers, [reloadOffers]);
 
   return (
@@ -208,7 +214,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           ))}
         </div>
 
-        <WhoHasThis offers={offers} />
+        <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} />
         <YourCopies shard={shard} onSaved={reloadOffers} />
 
         <section className="mt-6">
@@ -239,14 +245,24 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   );
 }
 
-function WhoHasThis({ offers }: { offers: ShardOffer[] | null }) {
+function WhoHasThis({
+  offers,
+  bundles,
+  setName,
+}: {
+  offers: ShardOffer[] | null;
+  bundles: PublicSetOffer[];
+  setName: string;
+}) {
   return (
     <section className="mt-6">
       <h3 className="text-sm font-semibold">Who has this</h3>
       {!offers ? (
         <p className="mt-2 text-sm text-muted">Loading…</p>
       ) : offers.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">Nobody is offering this one yet.</p>
+        <p className="mt-2 text-sm text-muted">
+          {bundles.length ? "Nobody is offering this one on its own yet." : "Nobody is offering this one yet."}
+        </p>
       ) : (
         <ul className="mt-2 max-h-48 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface">
           {offers.map((o) => (
@@ -272,6 +288,36 @@ function WhoHasThis({ offers }: { offers: ShardOffer[] | null }) {
             </li>
           ))}
         </ul>
+      )}
+      {bundles.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs font-medium text-muted">Also offered as part of a whole set</p>
+          <ul className="mt-1.5 divide-y divide-line rounded-xl border border-line bg-surface">
+            {bundles.map((o) => (
+              <li key={o.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                <Avatar name={o.display_name || o.username} size={26} />
+                <div className="min-w-0 flex-1">
+                  <Link href={collectorHref(o.username)} className="font-medium hover:text-accent hover:underline">
+                    {o.display_name || `@${o.username}`}
+                  </Link>
+                  {o.is_mine && <span className="text-muted"> (you)</span>}
+                  <p className="truncate text-xs text-muted">
+                    {OFFER_LABEL[o.offer]} · {setName}
+                    {o.rarity_code ? ` (${o.rarity_code === "C" ? "Common" : o.rarity_code === "R" ? "Rare" : "Ultra-Rare"} set)` : " (whole set)"}
+                    {o.quantity > 1 && ` · ${o.quantity} sets`}
+                    {o.ships_from && ` · ships from ${countryName(o.ships_from)}`}
+                  </p>
+                </div>
+                {o.price != null && (
+                  <span className="shrink-0 font-semibold tabular-nums">
+                    {formatUsd(o.price)}
+                    <span className="font-normal text-muted"> the set</span>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <p className="mt-1.5 text-[11px] text-muted">
         Reach out through their collector page. Shardfolio doesn&rsquo;t handle deals.
@@ -344,7 +390,7 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
       <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7rem]">
         <label className="col-span-2 text-xs font-medium text-muted sm:col-span-1">
           Offer
-          <select value={offer} onChange={(e) => setOffer(e.target.value as Offer | "")} className={`${field} mt-1`}>
+          <select value={offer} onChange={(e) => setOffer(e.target.value as Offer | "")} className={`${field} select-pill mt-1`}>
             <option value="">Not offered</option>
             <option value="trade">For trade</option>
             <option value="sale">For sale</option>
@@ -368,9 +414,9 @@ function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => vo
           Asking each ($)
           <input
             type="number"
-            min="0.01"
+            min="1"
             max="99999"
-            step="0.01"
+            step="any"
             placeholder="optional"
             disabled={!priced}
             value={priced ? price : ""}
@@ -569,9 +615,9 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
           <input
             type="number"
             inputMode="decimal"
-            min="0.01"
+            min="1"
             max="99999"
-            step="0.01"
+            step="any"
             required
             autoFocus
             value={price}
@@ -596,7 +642,7 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
           <select
             value={venue}
             onChange={(e) => setVenue(e.target.value as Venue)}
-            className={`${field} mt-1 text-ink`}
+            className={`${field} select-pill mt-1 text-ink`}
           >
             {(Object.keys(VENUE_LABEL) as Venue[]).map((k) => (
               <option key={k} value={k}>

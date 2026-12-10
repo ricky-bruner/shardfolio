@@ -1,0 +1,365 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
+import { useCollection } from "@/lib/collection";
+import { collectorHref } from "@/lib/collector";
+import {
+  countryName,
+  formatUsd,
+  loadAllOffers,
+  OFFER_LABEL,
+  useShardValues,
+  type ShardOffer,
+} from "@/lib/market";
+import { Chip } from "../CatalogBrowser";
+import { BandStat, PageBand } from "../PageBand";
+import { ShardArt } from "../ShardTile";
+import { MarketArtButton } from "./ShardMarket";
+import { loadPublicSetOffers, setGroups, type PublicSetOffer, type SetGroup } from "@/lib/setOffers";
+
+type Listing = ShardOffer & { updated_at: string };
+type Kind = "all" | "sale" | "trade";
+type Sort = "newest" | "low" | "high";
+
+const KINDS: { value: Kind; label: string }[] = [
+  { value: "all", label: "Everything" },
+  { value: "sale", label: "For sale" },
+  { value: "trade", label: "For trade" },
+];
+const SORTS: { value: Sort; label: string }[] = [
+  { value: "newest", label: "Newest" },
+  { value: "low", label: "Lowest price" },
+  { value: "high", label: "Highest price" },
+];
+const RARITIES: RarityCode[] = ["C", "R", "U"];
+
+/**
+ * The Marketplace: every shard public collectors have up for sale or trade.
+ * Shardfolio only shows who has what; deals happen between collectors.
+ */
+export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
+  const { user } = useAuth();
+  const mine = useCollection();
+  const values = useShardValues();
+  const [listings, setListings] = useState<Listing[] | null>(null);
+  const [setListings_, setSetListings] = useState<PublicSetOffer[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState<Kind>("all");
+  const [rarity, setRarity] = useState<RarityCode | null>(null);
+  const [wishOnly, setWishOnly] = useState(false);
+  const [country, setCountry] = useState("");
+  const [sort, setSort] = useState<Sort>("newest");
+
+  useEffect(() => {
+    loadAllOffers()
+      .then(setListings)
+      .catch(() => setError("Couldn't load the marketplace. Please try again later."));
+    loadPublicSetOffers().then(setSetListings);
+  }, []);
+  const groups = useMemo(() => setGroups(shards), [shards]);
+  const allSets = useMemo(() => setListings_.filter((o) => groups.has(o.key)), [setListings_, groups]);
+
+  const byId = useMemo(() => new Map(shards.map((s) => [s.shard_id, s])), [shards]);
+  const all = useMemo(
+    () => (listings ?? []).filter((l) => byId.has(l.shard_id)),
+    [listings, byId],
+  );
+  const countries = useMemo(
+    () =>
+      [...new Set([...all, ...allSets].map((l) => l.ships_from).filter((c): c is string => !!c))].sort(
+        (a, b) => countryName(a).localeCompare(countryName(b)),
+      ),
+    [all, allSets],
+  );
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = all.filter((l) => {
+      const s = byId.get(l.shard_id)!;
+      if (kind === "sale" && l.offer === "trade") return false;
+      if (kind === "trade" && l.offer === "sale") return false;
+      if (rarity && s.rarity_code !== rarity) return false;
+      if (wishOnly && !mine.get(l.shard_id).on_wishlist) return false;
+      if (country && l.ships_from !== country) return false;
+      if (
+        needle &&
+        ![s.display_name, s.creator, s.set_name, s.item_code, l.username, l.display_name ?? ""].some((v) =>
+          v.toLowerCase().includes(needle),
+        )
+      )
+        return false;
+      return true;
+    });
+    if (sort === "newest") return list;
+    // Offers without a price (trade only, or "make an offer") go last.
+    const price = (l: Listing) => l.asking_price ?? (sort === "low" ? Infinity : -Infinity);
+    return [...list].sort((a, b) => (sort === "low" ? price(a) - price(b) : price(b) - price(a)));
+  }, [all, byId, q, kind, rarity, wishOnly, country, sort, mine]);
+
+  const shownSets = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    const list = allSets.filter((o) => {
+      const g = groups.get(o.key)!;
+      if (kind === "sale" && o.offer === "trade") return false;
+      if (kind === "trade" && o.offer === "sale") return false;
+      // A whole set has every rarity; a Limited Drop finish set has one.
+      if (rarity && o.rarity_code && o.rarity_code !== rarity) return false;
+      if (wishOnly && !g.shards.some((s) => mine.get(s.shard_id).on_wishlist)) return false;
+      if (country && o.ships_from !== country) return false;
+      if (
+        needle &&
+        ![g.label, g.creator, o.username, o.display_name ?? "", ...g.shards.map((s) => s.display_name)].some((v) =>
+          v.toLowerCase().includes(needle),
+        )
+      )
+        return false;
+      return true;
+    });
+    if (sort === "newest") return [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+    const price = (o: PublicSetOffer) => o.price ?? (sort === "low" ? Infinity : -Infinity);
+    return [...list].sort((a, b) => (sort === "low" ? price(a) - price(b) : price(b) - price(a)));
+  }, [allSets, groups, q, kind, rarity, wishOnly, country, sort, mine]);
+
+  const collectors = new Set([...all, ...allSets].map((l) => l.username)).size;
+  const forSale = all.filter((l) => l.offer !== "trade").length;
+  const forTrade = all.filter((l) => l.offer !== "sale").length;
+
+  return (
+    <>
+      <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
+        <div>
+          <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
+            Marketplace
+          </h1>
+          <p className="mt-3 max-w-xl text-white/60">
+            Shards collectors have up for sale or trade. Find what you&rsquo;re chasing, then reach
+            out to the collector: Shardfolio doesn&rsquo;t handle deals or payments.
+          </p>
+          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+            <BandStat value={listings ? all.length : "–"} label="Offers" />
+            <BandStat value={listings ? forSale : "–"} label="For sale" />
+            <BandStat value={listings ? forTrade : "–"} label="For trade" />
+            {allSets.length > 0 && <BandStat value={allSets.length} label="Whole sets" />}
+            <BandStat value={listings ? collectors : "–"} label="Collectors" />
+          </dl>
+        </div>
+        <div className="max-w-xs text-sm text-white/60">
+          {user ? (
+            <>
+              To offer one of yours, open any shard you own (on{" "}
+              <Link href="/collection/" className="font-medium text-white underline-offset-2 hover:underline">
+                My Collection
+              </Link>
+              ) and choose <strong className="text-white">Offer for trade or sale</strong>.
+            </>
+          ) : (
+            <>
+              <Link href="/signin/" className="font-medium text-white underline-offset-2 hover:underline">
+                Sign in
+              </Link>{" "}
+              to offer your own spares and see which offers are on your wishlist.
+            </>
+          )}
+        </div>
+      </PageBand>
+
+      <div className="mx-auto max-w-7xl px-4 pt-8 pb-12 sm:px-6">
+        {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search shard, brand, item code or collector"
+            aria-label="Search offers"
+            className="h-10 w-full max-w-sm rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+          />
+          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            {KINDS.map((k) => (
+              <Chip key={k.value} active={kind === k.value} onClick={() => setKind(k.value)}>
+                {k.label}
+              </Chip>
+            ))}
+          </div>
+          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            <Chip active={rarity === null} onClick={() => setRarity(null)}>
+              All rarities
+            </Chip>
+            {RARITIES.map((r) => (
+              <Chip key={r} active={rarity === r} onClick={() => setRarity(rarity === r ? null : r)}>
+                {RARITY_LABEL[r]}
+              </Chip>
+            ))}
+          </div>
+          {user && (
+            <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+              <Chip active={wishOnly} onClick={() => setWishOnly(!wishOnly)} ariaPressed>
+                On my wishlist
+              </Chip>
+            </div>
+          )}
+          {countries.length > 0 && (
+            <select
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              aria-label="Ships from"
+              className="select-pill h-10 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+            >
+              <option value="">Ships from anywhere</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  Ships from {countryName(c)}
+                </option>
+              ))}
+            </select>
+          )}
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            aria-label="Sort offers"
+            className="select-pill ml-auto h-10 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {!listings && !error && <p className="py-16 text-center text-muted">Loading offers…</p>}
+        {shownSets.length > 0 && (
+          <section className="mt-8">
+            <h2 className="font-display text-2xl font-bold">Whole sets</h2>
+            <p className="mt-1 text-sm text-muted">Complete sets offered together, at one price for the set.</p>
+            <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {shownSets.map((o) => (
+                <SetOfferTile key={o.id} offer={o} group={groups.get(o.key)!} />
+              ))}
+            </div>
+            {shown.length > 0 && <h2 className="font-display mt-12 text-2xl font-bold">Single shards</h2>}
+          </section>
+        )}
+        {listings && shown.length === 0 && shownSets.length === 0 && (
+          <div className="py-16 text-center">
+            <p className="font-medium">
+              {all.length + allSets.length === 0 ? "Nothing on offer yet." : "No offers match those filters."}
+            </p>
+            {all.length + allSets.length === 0 && (
+              <p className="mt-1 text-sm text-muted">
+                Open any shard you own and choose <strong>Offer for trade or sale</strong> to be the
+                first.
+              </p>
+            )}
+          </div>
+        )}
+        {shown.length > 0 && (
+          <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+            {shown.map((l) => (
+              <OfferTile
+                key={`${l.username}-${l.shard_id}`}
+                listing={l}
+                shard={byId.get(l.shard_id)!}
+                value={values?.get(l.shard_id)?.value ?? null}
+                wanted={mine.get(l.shard_id).on_wishlist}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** A whole set on offer: a fan of its art, the price and who has it. */
+function SetOfferTile({ offer: o, group: g }: { offer: PublicSetOffer; group: SetGroup }) {
+  const fan = g.shards.slice(0, 5);
+  return (
+    <article className="rounded-2xl border border-line bg-surface p-4">
+      <Link href={`/sets/${g.slug}/`} className="group block">
+        <div className="flex h-36 items-end justify-center">
+          {fan.map((s, i) => (
+            <div
+              key={s.shard_id}
+              className="w-20 shrink-0 transition-transform group-hover:-translate-y-1"
+              style={{
+                marginLeft: i ? "-1.75rem" : 0,
+                transform: `rotate(${(i - (fan.length - 1) / 2) * 6}deg)`,
+                zIndex: i,
+              }}
+            >
+              <ShardArt shard={s} width={160} />
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 truncate font-semibold group-hover:text-accent" title={g.label}>
+          {g.label}
+        </p>
+      </Link>
+      <p className="truncate text-xs text-muted">
+        {g.creator} · {g.shards.length} {g.shards.length === 1 ? "shard" : "shards"}
+      </p>
+      <p className="mt-2 text-sm">
+        <span className="font-medium">{OFFER_LABEL[o.offer]}</span>
+        {o.price != null && <span className="font-semibold tabular-nums"> · {formatUsd(o.price)} the set</span>}
+        {o.quantity > 1 && <span className="text-muted"> · ×{o.quantity} sets</span>}
+      </p>
+      <p className="mt-1 truncate text-xs text-muted">
+        <Link href={collectorHref(o.username)} className="font-medium text-ink hover:text-accent hover:underline">
+          {o.display_name || `@${o.username}`}
+        </Link>
+        {o.is_mine && " (you)"}
+        {o.ships_from && ` · ${countryName(o.ships_from)}`}
+      </p>
+    </article>
+  );
+}
+
+function OfferTile({
+  listing: l,
+  shard,
+  value,
+  wanted,
+}: {
+  listing: Listing;
+  shard: CatalogShard;
+  value: number | null;
+  wanted: boolean;
+}) {
+  return (
+    <figure className="group relative min-w-0">
+      <MarketArtButton shard={shard}>
+        <ShardArt shard={shard} width={400} tag />
+      </MarketArtButton>
+      <figcaption className="mt-3 space-y-1 px-0.5">
+        <p className="truncate text-sm font-semibold leading-tight" title={shard.display_name}>
+          {shard.display_name}
+        </p>
+        <p className="truncate text-xs text-muted" title={`${shard.creator} · ${shard.set_name}`}>
+          {shard.creator} · {shard.item_code}
+        </p>
+        <p className="text-sm">
+          <span className="font-medium">{OFFER_LABEL[l.offer]}</span>
+          {l.asking_price != null && (
+            <span className="font-semibold tabular-nums"> · {formatUsd(l.asking_price)}</span>
+          )}
+          {l.quantity > 1 && <span className="text-muted"> · ×{l.quantity}</span>}
+        </p>
+        {value != null && <p className="text-xs text-muted tabular-nums">Value {formatUsd(value)}</p>}
+        <p className="truncate text-xs text-muted">
+          <Link href={collectorHref(l.username)} className="font-medium text-ink hover:text-accent hover:underline">
+            {l.display_name || `@${l.username}`}
+          </Link>
+          {l.is_mine && " (you)"}
+          {l.ships_from && ` · ${countryName(l.ships_from)}`}
+        </p>
+        {wanted && <p className="text-xs font-medium text-emerald-700">On your wishlist</p>}
+      </figcaption>
+    </figure>
+  );
+}

@@ -531,6 +531,41 @@ ok('withdrawn offers disappear', (await db.query(`select count(*)::int n from pu
 await asOwner();
 await db.exec(`delete from public.user_shards where shard_id = ${c1} and user_id = '${BOB}'`);
 
+console.log('\nset offers');
+const nfSet = (await db.query(`select id from public.sets where slug = 'cyberpunk-2077-neo-futures'`)).rows[0].id;
+const rarC = (await db.query(`select id from public.rarities where code = 'C'`)).rows[0].id;
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${ALICE}', ${u1}, 0)
+  on conflict (user_id, shard_id) do update set qty_owned = 0, offer = null, qty_for_trade = 0, asking_price = null`);
+await errs('cannot offer a set you do not own in full', `insert into public.set_offers (set_id, offer) values (${nfSet}, 'trade')`, 'every shard');
+await db.exec(`update public.user_shards set qty_owned = 1 where user_id = '${ALICE}' and shard_id = ${u1}`);
+await db.exec(`insert into public.set_offers (set_id, offer, price) values (${nfSet}, 'sale', 150)`);
+ok('a full set can be offered, owner filled in', (await db.query(`select user_id from public.set_offers`)).rows[0].user_id === ALICE);
+await errs('one offer per set', `insert into public.set_offers (set_id, offer) values (${nfSet}, 'trade')`, 'unique|duplicate');
+await errs('trade-only set offers have no price', `update public.set_offers set offer = 'trade' where set_id = ${nfSet}`, 'check');
+await errs('cannot offer more sets than owned', `update public.set_offers set quantity = 2 where set_id = ${nfSet}`, 'every shard');
+await errs('cannot offer as someone else', `insert into public.set_offers (user_id, set_id, offer) values ('${BOB}', ${nfSet}, 'trade')`, 'permission|policy');
+await db.exec(`insert into public.set_offers (set_id, rarity_id, offer) values (${nfSet}, ${rarC}, 'trade')`);
+ok('one rarity of a set can be offered on its own', (await db.query(`select count(*)::int n from public.set_offers`)).rows[0].n === 2);
+await as('anon');
+let sets = (await db.query(`select * from public.set_offers_public order by id`)).rows;
+ok('visitors see set offers', sets.length === 2 && sets[0].username === 'alice' && sets[0].set_slug === 'cyberpunk-2077-neo-futures'
+  && Number(sets[0].price) === 150 && sets[0].rarity_code === null && sets[1].rarity_code === 'C', JSON.stringify(sets));
+await as('authenticated', ALICE);
+await db.exec(`update public.user_shards set qty_owned = 0 where user_id = '${ALICE}' and shard_id = ${u1}`);
+await as('anon');
+sets = (await db.query(`select rarity_code from public.set_offers_public`)).rows;
+ok('a set offer drops off once the set is no longer complete', sets.length === 1 && sets[0].rarity_code === 'C', JSON.stringify(sets));
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set is_public = false where id = '${ALICE}'`);
+await as('anon');
+ok('private collectors\' set offers are hidden', (await db.query(`select count(*)::int n from public.set_offers_public`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set is_public = true where id = '${ALICE}'`);
+await db.exec(`delete from public.set_offers`);
+ok('set offers can be withdrawn', (await db.query(`select count(*)::int n from public.set_offers`)).rows[0].n === 0);
+await asOwner();
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');

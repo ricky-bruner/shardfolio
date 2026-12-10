@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BulkOffersButton } from "./market/BulkOffers";
 import { useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
@@ -111,6 +112,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
   const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
   const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
+  const offeredCount = allShards.filter((s) => get(s.shard_id).offer).length;
   // Owned misprints, in catalog order. Separate from set progress.
   const misprints = allShards.flatMap((s) =>
     s.misprints.filter((m) => misprintQty(m.id) > 0).map((m) => ({ m, s })),
@@ -279,6 +281,16 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               onView={setListView}
               empty="Your wishlist is empty. Tap the list button on any shard to add it."
             />
+          )}
+          {tab === "duplicates" && (duplicates.length > 0 || offeredCount > 0) && (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-3">
+              <p className="text-sm text-muted">
+                {offeredCount > 0
+                  ? `You're offering ${offeredCount} ${offeredCount === 1 ? "shard" : "shards"} on the Marketplace.`
+                  : "Put your spares up for trade or sale on the Marketplace, all at once."}
+              </p>
+              <BulkOffersButton shards={allShards} />
+            </div>
           )}
           {tab === "duplicates" && (
             <ViewableShards

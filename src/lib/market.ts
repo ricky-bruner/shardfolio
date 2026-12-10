@@ -211,6 +211,22 @@ export async function loadOffers(shardId: number): Promise<ShardOffer[]> {
   }));
 }
 
+/** Every public offer, newest first, for the Marketplace page. */
+export async function loadAllOffers(): Promise<(ShardOffer & { updated_at: string })[]> {
+  const { data, error } = await supabase
+    .from("shard_offers")
+    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine, updated_at")
+    .order("updated_at", { ascending: false })
+    .range(0, 1999);
+  if (error) throw error;
+  return (data ?? []).map((r) => ({
+    ...r,
+    shard_id: Number(r.shard_id),
+    quantity: Number(r.quantity),
+    asking_price: r.asking_price == null ? null : Number(r.asking_price),
+  }));
+}
+
 const regionNames =
   typeof Intl !== "undefined" && "DisplayNames" in Intl
     ? new Intl.DisplayNames(["en"], { type: "region" })

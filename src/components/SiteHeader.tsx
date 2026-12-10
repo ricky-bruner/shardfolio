@@ -34,6 +34,12 @@ export function SiteHeader() {
           >
             Community
           </Link>
+          <Link
+            href="/market/"
+            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
+          >
+            Marketplace
+          </Link>
         </nav>
         <div className="ml-auto shrink-0">
           <UserMenu />

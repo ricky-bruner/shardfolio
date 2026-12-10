@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:db": "node supabase/tests/schema.test.mjs",
-    "import:catalog": "node scripts/import-catalog.mjs"
+    "import:catalog": "node scripts/import-catalog.mjs",
+    "test:match": "node --experimental-strip-types --no-warnings supabase/tests/ebay-match.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

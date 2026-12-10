@@ -23,6 +23,7 @@ import {
   type ShardSale,
   type Venue,
 } from "@/lib/market";
+import { ago, loadEbayListings, type EbayListing } from "@/lib/ebay";
 import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
 import { Avatar } from "../UserMenu";
@@ -220,6 +221,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           ))}
         </div>
 
+        <OnEbay shardId={shard.shard_id} />
         <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} />
         <YourCopies shard={shard} onSaved={reloadOffers} />
 
@@ -248,6 +250,88 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
         </p>
       </div>
     </div>
+  );
+}
+
+const EBAY_SHOWN = 5;
+
+/** Live eBay listings matched to this shard. */
+function OnEbay({ shardId }: { shardId: number }) {
+  const [state, setState] = useState<{ id: number; list: EbayListing[] | null }>({ id: shardId, list: null });
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    let live = true;
+    loadEbayListings(shardId)
+      .then((list) => live && setState({ id: shardId, list }))
+      .catch(() => live && setState({ id: shardId, list: [] }));
+    return () => {
+      live = false;
+    };
+  }, [shardId]);
+  const list = state.id === shardId ? state.list : null;
+  if (!list || list.length === 0) return null;
+
+  const shown = all ? list : list.slice(0, EBAY_SHOWN);
+  const checked = list.reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
+  return (
+    <section className="mt-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold">On eBay now</h3>
+        <p className="text-xs text-muted">Checked {ago(checked)}</p>
+      </div>
+      <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
+        {shown.map((l) => (
+          <li key={l.item_id}>
+            <a
+              href={l.url}
+              target="_blank"
+              rel="noopener noreferrer nofollow"
+              className="flex items-center gap-3 px-3 py-2 hover:bg-black/[0.03]"
+            >
+              {l.image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={l.image_url}
+                  alt=""
+                  loading="lazy"
+                  referrerPolicy="no-referrer"
+                  className="h-11 w-11 shrink-0 rounded-md bg-paper object-cover"
+                />
+              ) : (
+                <span className="h-11 w-11 shrink-0 rounded-md bg-paper" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm" title={l.title}>
+                  {l.title}
+                </span>
+                <span className="block text-xs text-muted">
+                  {l.auction
+                    ? `Auction${l.ends_at ? ` · ends ${new Date(l.ends_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}`
+                    : l.best_offer
+                      ? "Buy now or offer"
+                      : "Buy now"}
+                  {l.country && l.country !== "US" && ` · from ${countryName(l.country)}`}
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block text-sm font-semibold tabular-nums">{formatUsd(l.price)}</span>
+                <span className="block text-[11px] text-muted tabular-nums">
+                  {l.shipping === null ? "+ shipping" : l.shipping === 0 ? "free shipping" : `+ ${formatUsd(l.shipping)} ship`}
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 text-[11px] text-muted">
+        <span>Matched to this shard by listing title, so check the photos before you buy.</span>
+        {list.length > EBAY_SHOWN && (
+          <button type="button" onClick={() => setAll(!all)} className="font-medium text-accent hover:underline">
+            {all ? "Show fewer" : `Show all ${list.length}`}
+          </button>
+        )}
+      </p>
+    </section>
   );
 }
 

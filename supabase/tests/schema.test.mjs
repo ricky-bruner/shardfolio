@@ -637,6 +637,38 @@ await as('anon');
 ok('removed images hidden from visitors', (await db.query(`select count(*)::int n from public.shard_images`)).rows[0].n === 0);
 
 await asOwner();
+console.log('\nebay listings: written by the sync job, readable by all');
+await db.exec(`insert into public.ebay_listings (item_id, shard_id, matched_by, title, price, shipping, url, image_url, country)
+  select 'v1|111|0', id, 'code', 'Displate Shard CP-NF-C1-SD', 12.50, 4.99, 'https://www.ebay.com/itm/111', 'https://i.ebayimg.com/images/g/a/s-l500.jpg', 'US'
+  from public.shards where item_code = 'CP-NF-C1-SD'`);
+await db.exec(`insert into public.ebay_listings (item_id, title, price, url) values ('v1|222|0', 'Displate shard lot of 5', 40, 'https://www.ebay.com/itm/222')`);
+await errs('listing urls must be eBay item pages',
+  `insert into public.ebay_listings (item_id, title, price, url) values ('v1|333|0', 'x', 1, 'https://evil.example/itm/333')`, 'check');
+await errs('a shard needs how it was matched',
+  `insert into public.ebay_listings (item_id, shard_id, title, price, url) select 'v1|444|0', id, 'x', 1, 'https://www.ebay.com/itm/444' from public.shards limit 1`, 'check');
+await errs('item ids look like the Browse API',
+  `insert into public.ebay_listings (item_id, title, price, url) values ('555', 'x', 1, 'https://www.ebay.com/itm/555')`, 'check');
+await as('anon');
+ok('visitors see listings', (await db.query(`select count(*)::int n from public.ebay_listings`)).rows[0].n === 2);
+await errs('visitors cannot add listings',
+  `insert into public.ebay_listings (item_id, title, price, url) values ('v1|666|0', 'x', 1, 'https://www.ebay.com/itm/666')`, 'permission');
+await as('authenticated', BOB);
+await errs('collectors cannot change listings', `update public.ebay_listings set price = 1`, 'permission');
+await errs('collectors cannot delete listings', `delete from public.ebay_listings`, 'permission');
+await asOwner();
+
+await as('anon');
+ok('visitors see design aliases', (await db.query(`select count(*)::int n from public.design_aliases`)).rows.length === 1);
+await as('authenticated', BOB);
+await errs('collectors cannot add aliases',
+  `insert into public.design_aliases (design_id, alias) select id, 'Nick' from public.designs limit 1`, 'row-level|permission');
+await as('authenticated', ADMIN);
+await db.exec(`insert into public.design_aliases (design_id, alias) select id, 'Nick' from public.designs limit 1`);
+await errs('an alias is added once per design',
+  `insert into public.design_aliases (design_id, alias) select id, 'NICK' from public.designs limit 1`, 'duplicate|unique');
+await asOwner();
+
+await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

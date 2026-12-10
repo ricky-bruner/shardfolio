@@ -39,6 +39,10 @@ caches the result in `design_refs` so each design is fetched at most once.
 Images stay on Displate's CDN. Deploy it from the Supabase dashboard (Edge
 Functions → Deploy a new function → Via editor).
 
+A second one, `ebay-sync`, runs on a schedule (pg_cron, every three hours)
+and refreshes live eBay listings; see Market below. Its setup steps are at the
+top of its `index.ts` and `schedule.sql`.
+
 ## Sign-in
 
 Email only, no passwords: Supabase emails a one-time link and code. Sessions
@@ -125,6 +129,8 @@ collections.
 | `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). Private profiles never appear. |
 | `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
 | `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
+| `ebay_listings` | Live eBay listings from the `ebay-sync` job: title, price, shipping, auction or buy now, end date, item country, link and eBay's photo link, and the shard it matched (if any). No seller details. Public; only the job writes it. |
+| `design_aliases` | Nicknames sellers use for a design ("Nuka Orange"), used to match listings. Public; admins edit them. |
 | `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
 | `shard_sales_public` (view) | Every visible report without who made it, plus whether it's yours (so you can remove it). |
 | `shard_values` (view) | Per shard: value (median of the last five sales), number of sales, low, high, last sale. |
@@ -258,11 +264,23 @@ Mercari searches, and the report form. My Collection shows an estimated
 value (every copy owned, at today's values; unsold shards count as nothing).
 
 **Data sources:** Mercari has no public API and scraping breaks its terms,
-so Mercari only comes in through links and reports. eBay's Browse API
-(active listings) is open to developers and is the planned next source, run
-as a scheduled job outside the static site; eBay's sold-price API
-(Marketplace Insights) needs eBay's approval. Seller photos are linked, never
-re-hosted.
+so Mercari only comes in through links and reports. eBay's sold-price API
+(Marketplace Insights) needs eBay's approval, so sold prices still come from
+reports.
+
+**Live eBay listings:** the `ebay-sync` edge function searches eBay's Browse
+API every three hours with an app token (keys in Supabase secrets only), stores
+what it finds in `ebay_listings` and drops listings that have ended (only
+after a run that found something). Sellers rarely put item codes in titles, so
+matching goes by name and is cautious on purpose: a listing is tied to a shard
+only when the title names the shard's brand and one design (by its name, a
+distinctive part of it, or a nickname in `design_aliases`), with the rarity
+from the title deciding between finishes of one design. Lots, sets, sealed
+blind boxes and "pick one" listings stay unmatched; a missed listing costs
+less than a wrong one. Matched listings show in each shard's market panel,
+cheapest with shipping first. Shardfolio stores nothing about sellers, which
+is why the app is exempt from eBay's account-deletion notifications; photos
+are eBay's links, never re-hosted.
 
 **Offers and "who has this":** collectors can put copies they own up for
 trade, for sale, or either (`user_shards.offer`, with `qty_for_trade` as
@@ -305,7 +323,7 @@ of Duplicates, and neither it nor the community directory shows how many
 spares someone has. Counts are still readable through the API for public
 collections; this is about what the pages put forward.
 
-**Next:** eBay listings matched to shards; a
+**Next:** an admin screen for listing matches and nicknames; a
 listing-title helper so sales can be matched to exact shards; sealed-box
 expected value and cost to finish a set; and watch alerts.
 

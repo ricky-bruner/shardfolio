@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
-import { ago, listedOn, type EbayMarketListing } from "@/lib/ebay";
-import { countryName, formatUsd } from "@/lib/market";
+import { ago, listedOn, totalUsd, type EbayMarketListing } from "@/lib/ebay";
+import { EbayPrice } from "./ShardMarket";
+import { countryName } from "@/lib/market";
 import { useAuth } from "@/lib/auth";
 import { Chip } from "../CatalogBrowser";
 import { openMarket } from "./ShardMarket";
@@ -19,7 +21,10 @@ const SORTS: { value: Sort; label: string }[] = [
 const RARITIES: RarityCode[] = ["C", "R", "U"];
 const PAGE = 60;
 
-const total = (l: EbayMarketListing) => l.price + (l.shipping ?? 0);
+const total = totalUsd;
+
+/** A set a whole-set listing matched: its name, page and shards. */
+type SetInfo = { name: string; slug: string; creator: string; shards: CatalogShard[] };
 
 /** Current eBay listings for shards, from the ebay-sync job. */
 export function EbayBrowser({
@@ -41,32 +46,48 @@ export function EbayBrowser({
   const [limit, setLimit] = useState(PAGE);
 
   const byId = useMemo(() => new Map(shards.map((s) => [s.shard_id, s])), [shards]);
+  const bySet = useMemo(() => {
+    const m = new Map<number, SetInfo>();
+    for (const s of shards) {
+      const i = m.get(s.set_id) ?? { name: s.set_name, slug: s.set_slug, creator: s.creator, shards: [] };
+      i.shards.push(s);
+      m.set(s.set_id, i);
+    }
+    return m;
+  }, [shards]);
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const out = (list ?? []).filter((l) => {
       const s = l.shard_id ? byId.get(l.shard_id) : undefined;
-      if ((matchedOnly || rarity || wishOnly) && !s) return false;
-      if (rarity && s?.rarity_code !== rarity) return false;
-      if (wishOnly && s && !mine.get(s.shard_id).on_wishlist) return false;
+      const set = l.set_id ? bySet.get(l.set_id) : undefined;
+      if ((matchedOnly || rarity || wishOnly) && !s && !set) return false;
+      const r = s?.rarity_code ?? l.set_rarity;
+      if (rarity && r !== rarity) return false;
+      if (wishOnly) {
+        const covered = s ? [s] : (set?.shards ?? []).filter((x) => !l.set_rarity || x.rarity_code === l.set_rarity);
+        if (!covered.some((x) => mine.get(x.shard_id).on_wishlist)) return false;
+      }
       if (sort === "ending" && !l.auction) return false;
       if (
         needle &&
-        ![l.title, s?.display_name ?? "", s?.creator ?? "", s?.item_code ?? ""].some((v) =>
-          v.toLowerCase().includes(needle),
+        ![l.title, s?.display_name ?? "", s?.creator ?? set?.creator ?? "", s?.item_code ?? "", set?.name ?? ""].some(
+          (v) => v.toLowerCase().includes(needle),
         )
       )
         return false;
       return true;
     });
     if (sort === "low") return [...out].sort((a, b) => total(a) - total(b));
-    if (sort === "high") return [...out].sort((a, b) => total(b) - total(a));
+    if (sort === "high") return [...out].sort((a, b) => (total(b) === Infinity ? -1 : total(b)) - (total(a) === Infinity ? -1 : total(a)));
     if (sort === "ending") return [...out].sort((a, b) => (a.ends_at ?? "").localeCompare(b.ends_at ?? ""));
     return out; // already newest first
-  }, [list, byId, q, matchedOnly, rarity, wishOnly, sort, mine]);
+  }, [list, byId, bySet, q, matchedOnly, rarity, wishOnly, sort, mine]);
 
   const checked = (list ?? []).reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
-  const matched = (list ?? []).filter((l) => l.shard_id && byId.has(l.shard_id)).length;
+  const matched = (list ?? []).filter(
+    (l) => (l.shard_id && byId.has(l.shard_id)) || (l.set_id && bySet.has(l.set_id)),
+  ).length;
   const reset = () => setLimit(PAGE);
 
   return (
@@ -92,7 +113,7 @@ export function EbayBrowser({
             }}
             ariaPressed
           >
-            Matched to a shard
+            Matched
           </Chip>
         </div>
         <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
@@ -145,7 +166,7 @@ export function EbayBrowser({
 
       {list && (
         <p className="mt-4 text-xs text-muted">
-          {list.length} listings on eBay US, {matched} matched to a shard by title · checked {ago(checked)}.
+          {list.length} listings on eBay US, UK and Europe, {matched} matched to a shard or set by title · checked {ago(checked)}.
           Rarity and wishlist filters only cover matched listings. Shardfolio isn&rsquo;t connected to the
           sellers: check the photos before you buy.
         </p>
@@ -162,7 +183,12 @@ export function EbayBrowser({
       {shown.length > 0 && (
         <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {shown.slice(0, limit).map((l) => (
-            <EbayTile key={l.item_id} listing={l} shard={l.shard_id ? byId.get(l.shard_id) : undefined} />
+            <EbayTile
+              key={l.item_id}
+              listing={l}
+              shard={l.shard_id ? byId.get(l.shard_id) : undefined}
+              set={l.set_id ? bySet.get(l.set_id) : undefined}
+            />
           ))}
         </div>
       )}
@@ -185,7 +211,7 @@ function shortDay(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function EbayTile({ listing: l, shard }: { listing: EbayMarketListing; shard?: CatalogShard }) {
+function EbayTile({ listing: l, shard, set }: { listing: EbayMarketListing; shard?: CatalogShard; set?: SetInfo }) {
   return (
     <figure className="min-w-0">
       <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="group block">
@@ -207,11 +233,7 @@ function EbayTile({ listing: l, shard }: { listing: EbayMarketListing; shard?: C
       </a>
       <figcaption className="mt-1 space-y-0.5 px-0.5">
         <p className="text-sm">
-          <span className="font-semibold tabular-nums">{formatUsd(l.price)}</span>
-          <span className="text-xs text-muted">
-            {" "}
-            {l.shipping === null ? "+ shipping" : l.shipping === 0 ? "free shipping" : `+ ${formatUsd(l.shipping)}`}
-          </span>
+          <EbayPrice listing={l} />
         </p>
         <p className="truncate text-xs text-muted">
           {l.auction ? `Auction${l.ends_at ? ` · ends ${shortDay(l.ends_at)}` : ""}` : l.best_offer ? "Buy now or offer" : "Buy now"}
@@ -227,6 +249,15 @@ function EbayTile({ listing: l, shard }: { listing: EbayMarketListing; shard?: C
           >
             {shard.display_name} · {RARITY_LABEL[shard.rarity_code as RarityCode]} ›
           </button>
+        )}
+        {set && (
+          <Link
+            href={`/sets/${set.slug}/`}
+            className="block max-w-full truncate text-xs font-medium text-accent hover:underline"
+            title={set.name}
+          >
+            {set.name} · {l.set_rarity ? `${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "whole set"} ›
+          </Link>
         )}
       </figcaption>
     </figure>

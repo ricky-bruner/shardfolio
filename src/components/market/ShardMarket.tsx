@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAuth } from "@/lib/auth";
 import { type Offer, useCollection } from "@/lib/collection";
 import { collectorHref } from "@/lib/collector";
-import type { CatalogShard } from "@/lib/catalog";
+import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import {
   countryName,
   deleteSale,
@@ -25,7 +25,7 @@ import {
   type ShardSale,
   type Venue,
 } from "@/lib/market";
-import { ago, loadEbayListings, type EbayListing } from "@/lib/ebay";
+import { ago, formatMoney, loadEbayListings, type EbayListing } from "@/lib/ebay";
 import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
 import { Avatar } from "../UserMenu";
@@ -223,7 +223,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           ))}
         </div>
 
-        <OnEbay shardId={shard.shard_id} />
+        <OnEbay shard={shard} />
         <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} />
         <YourCopies shard={shard} onSaved={reloadOffers} />
 
@@ -273,18 +273,53 @@ export function ListingLink({ url, className = "" }: { url: string | null; class
 const EBAY_SHOWN = 5;
 
 /** Live eBay listings matched to this shard. */
-function OnEbay({ shardId }: { shardId: number }) {
+/** An eBay listing's price in its own currency, with shipping, and the
+ *  dollar equivalent when it isn't in dollars. */
+export function EbayPrice({ listing: l, stacked }: { listing: EbayListing; stacked?: boolean }) {
+  const ship =
+    l.shipping === null
+      ? "+ shipping"
+      : l.shipping === 0
+        ? "free shipping"
+        : `+ ${formatMoney(l.shipping, l.currency)}${stacked ? " ship" : ""}`;
+  const usd =
+    l.currency !== "USD" && l.price_usd !== null
+      ? `≈ ${formatUsd(l.price_usd + (l.shipping_usd ?? 0))}`
+      : null;
+  if (stacked) {
+    return (
+      <>
+        <span className="block text-sm font-semibold tabular-nums">{formatMoney(l.price, l.currency)}</span>
+        <span className="block text-[11px] text-muted tabular-nums">{ship}</span>
+        {usd && <span className="block text-[11px] text-muted tabular-nums">{usd}</span>}
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="font-semibold tabular-nums">{formatMoney(l.price, l.currency)}</span>
+      <span className="text-xs text-muted tabular-nums">
+        {" "}
+        {ship}
+        {usd && ` · ${usd}`}
+      </span>
+    </>
+  );
+}
+
+function OnEbay({ shard }: { shard: CatalogShard }) {
+  const shardId = shard.shard_id;
   const [state, setState] = useState<{ id: number; list: EbayListing[] | null }>({ id: shardId, list: null });
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
-    loadEbayListings(shardId)
+    loadEbayListings(shard)
       .then((list) => live && setState({ id: shardId, list }))
       .catch(() => live && setState({ id: shardId, list: [] }));
     return () => {
       live = false;
     };
-  }, [shardId]);
+  }, [shard, shardId]);
   const list = state.id === shardId ? state.list : null;
   if (!list || list.length === 0) return null;
 
@@ -322,6 +357,11 @@ function OnEbay({ shardId }: { shardId: number }) {
                   {l.title}
                 </span>
                 <span className="block text-xs text-muted">
+                  {l.set_id != null && (
+                    <span className="font-medium text-ink">
+                      {l.set_rarity ? `Whole ${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "Whole set, finish not stated"} ·{" "}
+                    </span>
+                  )}
                   {l.auction
                     ? `Auction${l.ends_at ? ` · ends ${new Date(l.ends_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}`
                     : l.best_offer
@@ -331,17 +371,14 @@ function OnEbay({ shardId }: { shardId: number }) {
                 </span>
               </span>
               <span className="shrink-0 text-right">
-                <span className="block text-sm font-semibold tabular-nums">{formatUsd(l.price)}</span>
-                <span className="block text-[11px] text-muted tabular-nums">
-                  {l.shipping === null ? "+ shipping" : l.shipping === 0 ? "free shipping" : `+ ${formatUsd(l.shipping)} ship`}
-                </span>
+                <EbayPrice listing={l} stacked />
               </span>
             </a>
           </li>
         ))}
       </ul>
       <p className="mt-1.5 flex flex-wrap items-baseline justify-between gap-2 text-[11px] text-muted">
-        <span>Matched to this shard by listing title, so check the photos before you buy.</span>
+        <span>Matched by listing title, so check the photos before you buy.</span>
         {list.length > EBAY_SHOWN && (
           <button type="button" onClick={() => setAll(!all)} className="font-medium text-accent hover:underline">
             {all ? "Show fewer" : `Show all ${list.length}`}

@@ -18,11 +18,19 @@ export type MatchShard = {
   display_name: string;
   creator: string;
   rarity_code: string;
-  /** Extra names sellers use (shard_aliases). */
+  /** Extra names sellers use (design_aliases). */
   aliases?: string[];
+  /** The shard's set, for Limited Drops sold as whole sets. */
+  set_id?: number;
+  set_name?: string;
+  drop_type_code?: string;
 };
 
-export type Match = { shard_id: number; how: "code" | "name" };
+/** One shard, or a whole Limited Drop set in one finish (rarity null when
+ *  the title doesn't say which). */
+export type Match =
+  | { shard_id: number; how: "code" | "name" }
+  | { set_id: number; rarity: string | null; how: "set" };
 
 /** Other ways titles name a brand, beyond the brand's own name. */
 const BRAND_ALIASES: Record<string, string[]> = {
@@ -47,6 +55,13 @@ const PADDING = new Set(["the", "a", "an", "art", "illustration", "graphic", "po
 /** Titles that offer more than one shard, or one you can't see. */
 const NOT_ONE =
   /\b(lot|lots|bundle|set|sets|trio|pair|assortment|assorted|sealed|blind ?box|mystery|unopened|collect all|choose|pick|random|x ?[2-9]|[2-9] ?x|\d+ ?(shards|pcs|pieces))\b|\(x\d\)/i;
+
+/** A title selling a whole set, once it names a Limited Drop set. */
+const WHOLE_SET = /\b(set|sets|shards|complete|full|all \d+|\d+ ?(cards|shards|pcs|pieces))\b/i;
+/** ...unless it's really a pick-one or unseen listing. */
+const NOT_WHOLE = /\b(choose|pick|single|singles|random|mystery|blind ?box|assortment|assorted)\b/i;
+/** Words in set names that don't identify the set. */
+const SET_PADDING = new Set(["drop", "collection", "set", "series"]);
 
 const ROMAN: Record<string, string> = {
   ii: "2", iii: "3", iv: "4", vi: "6", vii: "7", viii: "8", ix: "9",
@@ -157,25 +172,31 @@ export function matcher(catalog: MatchShard[]) {
   });
   const byCode = new Map(catalog.map((s) => [s.item_code.toUpperCase(), s]));
 
-  return function match(title: string): Match | null {
-    // An item code settles it, if there's exactly one.
-    const codes = new Set(
-      (title.toUpperCase().match(/\b[A-Z0-9]{2,5}(?:-[A-Z0-9]{1,5}){2,4}\b/g) ?? []).filter((c) => byCode.has(c)),
-    );
-    if (codes.size === 1) return { shard_id: byCode.get([...codes][0])!.shard_id, how: "code" };
-    if (codes.size > 1) return null;
+  // Limited Drop sets, by the words that name them ("Chaos Tarot",
+  // "Edgerunner(s) 2", "Character Classes", "Liberty Day").
+  type LdSet = { creator: string; forms: string[][] };
+  const ldSets = new Map<number, LdSet>();
+  for (const s of catalog) {
+    if (s.drop_type_code !== "LD" || s.set_id == null || !s.set_name || ldSets.has(s.set_id)) continue;
+    const ws = noArticles(strip(words(s.set_name), brandsOf.get(s.creator)!)).filter((w) => !SET_PADDING.has(w));
+    if (ws.join("").length < 4) continue;
+    const forms = [ws];
+    // Sellers often pluralize ("Edgerunners").
+    if (!ws[0].endsWith("s")) forms.push([ws[0] + "s", ...ws.slice(1)]);
+    ldSets.set(s.set_id, { creator: s.creator, forms });
+  }
 
-    if (NOT_ONE.test(title)) return null;
-    const ws = words(title);
-
-    // Brands named in the title. Three or more is a "pick one" listing.
+  function shardMatch(title: string, ws: string[], sets: LdSet[]): Match | null {
+    // Brands named in the title (a Limited Drop set's name counts for its
+    // brand). Three or more is a "pick one" listing.
     const named = new Set<string>();
     for (const [creator, forms] of brandsOf) if (forms.some((f) => find(ws, f))) named.add(creator);
+    for (const s of sets) named.add(s.creator);
     if (named.size === 0 || named.size > 2) return null;
 
-    // Look for names with the brand words taken out, so "Sonic" the brand
-    // doesn't read as "Sonic" the shard.
-    const rest = noArticles(strip(ws, allBrands));
+    // Look for names with the brand and set words taken out, so "Sonic" the
+    // brand doesn't read as "Sonic" the shard.
+    const rest = noArticles(strip(ws, [...sets.flatMap((s) => s.forms), ...allBrands]));
     const hits: { p: Prepared; at: [number, number] }[] = [];
     for (const p of prepared) {
       if (!named.has(p.shard.creator)) continue;
@@ -205,5 +226,28 @@ export function matcher(catalog: MatchShard[]) {
     const rarity = statedRarity(title);
     const pick = kept.filter((h) => h.p.shard.rarity_code === rarity);
     return pick.length === 1 ? { shard_id: pick[0].p.shard.shard_id, how: "name" } : null;
+  }
+
+  return function match(title: string): Match | null {
+    // An item code settles it, if there's exactly one.
+    const codes = new Set(
+      (title.toUpperCase().match(/\b[A-Z0-9]{2,5}(?:-[A-Z0-9]{1,5}){2,4}\b/g) ?? []).filter((c) => byCode.has(c)),
+    );
+    if (codes.size === 1) return { shard_id: byCode.get([...codes][0])!.shard_id, how: "code" };
+    if (codes.size > 1) return null;
+
+    const ws = words(title);
+    const sets = [...ldSets].filter(([, s]) => s.forms.some((f) => find(ws, f)));
+
+    // One shard, if the title offers exactly one.
+    if (!NOT_ONE.test(title)) {
+      const one = shardMatch(title, ws, sets.map(([, s]) => s));
+      if (one) return one;
+    }
+    // Otherwise a whole Limited Drop set: those sell by the finish.
+    if (sets.length === 1 && WHOLE_SET.test(title) && !NOT_WHOLE.test(title)) {
+      return { set_id: sets[0][0], rarity: statedRarity(title), how: "set" };
+    }
+    return null;
   };
 }

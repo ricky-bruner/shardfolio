@@ -15,6 +15,13 @@ export type EbayListing = {
   url: string;
   image_url: string | null;
   last_seen_at: string;
+  /** Set when the listing is a whole Limited Drop set rather than one shard. */
+  set_id: number | null;
+  /** That set's finish, if the title says. */
+  set_rarity: string | null;
+  /** Price and shipping in US dollars at the day's rate; null if unknown. */
+  price_usd: number | null;
+  shipping_usd: number | null;
 };
 
 /** Any current listing, matched or not, for the Marketplace's eBay tab. */
@@ -29,13 +36,12 @@ export async function loadAllEbayListings(): Promise<EbayMarketListing[]> {
   const { data, error } = await supabase
     .from("ebay_listings")
     .select(
-      "item_id, shard_id, title, price, currency, shipping, auction, best_offer, ends_at, country, url, image_url, listed_at, first_seen_at, last_seen_at",
+      "item_id, shard_id, set_id, set_rarity, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, listed_at, first_seen_at, last_seen_at",
     )
-    .eq("currency", "USD")
     .limit(5000);
   if (error) throw error;
   return (data ?? [])
-    .map((l) => ({ ...l, price: Number(l.price), shipping: l.shipping === null ? null : Number(l.shipping) }))
+    .map(numbers)
     .sort((a, b) => listedOn(b).localeCompare(listedOn(a)));
 }
 
@@ -44,16 +50,49 @@ export function listedOn(l: { listed_at: string | null; first_seen_at: string })
   return l.listed_at ?? l.first_seen_at;
 }
 
-/** Listings for one shard in US dollars, cheapest (with shipping) first. */
-export async function loadEbayListings(shardId: number): Promise<EbayListing[]> {
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+function numbers<T extends { price: unknown; shipping: unknown; price_usd: unknown; shipping_usd: unknown }>(l: T) {
+  return { ...l, price: Number(l.price), shipping: num(l.shipping), price_usd: num(l.price_usd), shipping_usd: num(l.shipping_usd) };
+}
+
+/** Price plus shipping in US dollars, for sorting; listings without a
+ *  dollar figure sort last. */
+export function totalUsd(l: Pick<EbayListing, "price_usd" | "shipping_usd">) {
+  return l.price_usd === null ? Infinity : l.price_usd + (l.shipping_usd ?? 0);
+}
+
+/** An amount in the listing's own currency ("£20", "€18.50"). */
+export function formatMoney(n: number, currency: string) {
+  const cents = !Number.isInteger(n) && n < 1000 ? 2 : 0;
+  try {
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+      minimumFractionDigits: cents,
+      maximumFractionDigits: cents,
+    }).format(n);
+  } catch {
+    return `${n} ${currency}`;
+  }
+}
+
+/** Listings for one shard, cheapest (with shipping, in dollars) first:
+ *  the shard on its own, and whole sets of its finish that include it. */
+export async function loadEbayListings(shard: {
+  shard_id: number;
+  set_id: number;
+  rarity_code: string;
+}): Promise<EbayListing[]> {
   const { data, error } = await supabase
     .from("ebay_listings")
-    .select("item_id, title, price, currency, shipping, auction, best_offer, ends_at, country, url, image_url, last_seen_at")
-    .eq("shard_id", shardId)
-    .eq("currency", "USD");
+    .select(
+      "item_id, set_id, set_rarity, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, last_seen_at",
+    )
+    .or(
+      `shard_id.eq.${shard.shard_id},and(set_id.eq.${shard.set_id},or(set_rarity.is.null,set_rarity.eq.${shard.rarity_code}))`,
+    );
   if (error) throw error;
-  const list = (data ?? []).map((l) => ({ ...l, price: Number(l.price), shipping: l.shipping === null ? null : Number(l.shipping) }));
-  return list.sort((a, b) => a.price + (a.shipping ?? 0) - (b.price + (b.shipping ?? 0)));
+  return (data ?? []).map(numbers).sort((a, b) => totalUsd(a) - totalUsd(b));
 }
 
 /** "3 hours ago", for when the listings were last checked. */

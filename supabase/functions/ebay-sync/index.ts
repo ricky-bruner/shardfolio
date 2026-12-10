@@ -18,6 +18,19 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { matcher, type MatchShard } from "./match.ts";
 
 const QUERIES = ["displate shard", "displate shards"];
+
+// eBay sites to search. Outside the US, only sellers located in that site's
+// country, so US listings (which other sites show too) come in once.
+const MARKETPLACES: { id: string; country?: string }[] = [
+  { id: "EBAY_US" },
+  { id: "EBAY_GB", country: "GB" },
+  { id: "EBAY_DE", country: "DE" },
+  { id: "EBAY_FR", country: "FR" },
+  { id: "EBAY_IT", country: "IT" },
+  { id: "EBAY_ES", country: "ES" },
+];
+/** eBay sites whose item pages we link to (matches the table's check). */
+const ITEM_PAGE = /^https:\/\/www\.ebay\.(com|co\.uk|de|fr|it|es)\/itm\/[0-9]+$/;
 const PAGE = 200;
 const MAX_PAGES = 10; // per query; eBay stops at 10,000 results anyway
 
@@ -65,22 +78,37 @@ async function appToken() {
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
-async function search(token: string, q: string): Promise<Summary[]> {
+async function search(token: string, q: string, market: { id: string; country?: string }): Promise<Summary[]> {
   const out: Summary[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const url = new URL("https://api.ebay.com/buy/browse/v1/item_summary/search");
     url.searchParams.set("q", q);
     url.searchParams.set("limit", String(PAGE));
     url.searchParams.set("offset", String(page * PAGE));
+    if (market.country) url.searchParams.set("filter", `itemLocationCountry:${market.country}`);
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
+      headers: { Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": market.id },
     });
-    if (!res.ok) throw new Error(`eBay search "${q}": ${res.status} ${await res.text()}`);
+    if (!res.ok) throw new Error(`eBay search "${q}" on ${market.id}: ${res.status} ${await res.text()}`);
     const body = (await res.json()) as { itemSummaries?: Summary[]; total?: number; next?: string };
     out.push(...(body.itemSummaries ?? []));
     if (!body.next || !body.itemSummaries?.length) break;
   }
   return out;
+}
+
+/** US dollars per unit of each currency (European Central Bank rates, via
+ *  frankfurter.dev). Missing rates leave a listing's dollar price empty. */
+async function usdRates(): Promise<Map<string, number>> {
+  const rates = new Map([["USD", 1]]);
+  try {
+    const res = await fetch("https://api.frankfurter.dev/v1/latest?base=USD&symbols=GBP,EUR");
+    const body = (await res.json()) as { rates?: Record<string, number> };
+    for (const [c, perUsd] of Object.entries(body.rates ?? {})) if (perUsd > 0) rates.set(c, 1 / perUsd);
+  } catch {
+    // Prices still show in their own currency.
+  }
+  return rates;
 }
 
 function money(v?: string) {
@@ -103,7 +131,7 @@ Deno.serve(async (req) => {
   try {
     // The catalog and nicknames, for matching.
     const [{ data: shards, error: e1 }, { data: aliases, error: e2 }] = await Promise.all([
-      db.from("shard_catalog").select("shard_id, item_code, design_id, design_name, display_name, creator, rarity_code"),
+      db.from("shard_catalog").select("shard_id, item_code, design_id, design_name, display_name, creator, rarity_code, set_id, set_name, drop_type_code"),
       db.from("design_aliases").select("design_id, alias"),
     ]);
     if (e1 || e2) throw new Error(`catalog: ${(e1 ?? e2)!.message}`);
@@ -112,11 +140,19 @@ Deno.serve(async (req) => {
     const catalog = (shards ?? []).map((s) => ({ ...s, aliases: nick.get(s.design_id) ?? [] })) as MatchShard[];
     const match = matcher(catalog);
     const names = new Map(catalog.map((s) => [s.shard_id, `${s.creator} / ${s.display_name} (${s.rarity_code})`]));
+    const setNames = new Map(catalog.map((s) => [s.set_id, `${s.creator} / ${s.set_name}`]));
 
     // Every listing from every query, once.
     const token = await appToken();
     const found = new Map<string, Summary>();
-    for (const q of QUERIES) for (const s of await search(token, q)) found.set(s.itemId, s);
+    for (const market of MARKETPLACES) {
+      for (const q of QUERIES) for (const s of await search(token, q, market)) if (!found.has(s.itemId)) found.set(s.itemId, s);
+    }
+    const rates = await usdRates();
+    const usd = (v: number | null, currency: string) => {
+      const r = rates.get(currency);
+      return v === null || !r ? null : Math.round(v * r * 100) / 100;
+    };
 
     const rows = [];
     for (const s of found.values()) {
@@ -124,19 +160,25 @@ Deno.serve(async (req) => {
       const price = money(s.price?.value);
       if (price === null || !s.itemWebUrl) continue;
       const page = new URL(s.itemWebUrl);
-      const url = `https://www.ebay.com${page.pathname}`;
-      if (!/^https:\/\/www\.ebay\.com\/itm\//.test(url) || !/^v1\|\d+\|\d+$/.test(s.itemId)) continue;
+      const url = `${page.origin}${page.pathname}`;
+      if (!ITEM_PAGE.test(url) || !/^v1\|\d+\|\d+$/.test(s.itemId)) continue;
       const ship = s.shippingOptions?.[0];
+      const currency = s.price?.currency ?? "USD";
+      const shipping = ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null;
       const image = s.image?.imageUrl ?? s.thumbnailImages?.[0]?.imageUrl ?? null;
       const m = match(s.title);
       rows.push({
         item_id: s.itemId,
-        shard_id: m?.shard_id ?? null,
+        shard_id: m && m.how !== "set" ? m.shard_id : null,
+        set_id: m?.how === "set" ? m.set_id : null,
+        set_rarity: m?.how === "set" ? m.rarity : null,
         matched_by: m?.how ?? null,
         title: s.title.slice(0, 200),
         price,
-        currency: s.price?.currency ?? "USD",
-        shipping: ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null,
+        currency,
+        shipping,
+        price_usd: usd(price, currency),
+        shipping_usd: usd(shipping, currency),
         auction: s.buyingOptions?.includes("AUCTION") ?? false,
         best_offer: s.buyingOptions?.includes("BEST_OFFER") ?? false,
         ends_at: s.itemEndDate ?? null,
@@ -147,7 +189,7 @@ Deno.serve(async (req) => {
         last_seen_at: started,
       });
     }
-    const matched = rows.filter((r) => r.shard_id).length;
+    const matched = rows.filter((r) => r.matched_by).length;
 
     if (dryRun) {
       return reply({
@@ -155,10 +197,14 @@ Deno.serve(async (req) => {
         listings: rows.length,
         matched,
         matches: rows
-          .filter((r) => r.shard_id)
-          .map((r) => `${names.get(r.shard_id!)}  <=  ${r.title}`)
+          .filter((r) => r.matched_by)
+          .map((r) =>
+            r.set_id
+              ? `${setNames.get(r.set_id)} · whole ${r.set_rarity ?? "?"} set  <=  ${r.title}`
+              : `${names.get(r.shard_id!)}  <=  ${r.title}`,
+          )
           .sort(),
-        unmatched: rows.filter((r) => !r.shard_id).map((r) => r.title).sort(),
+        unmatched: rows.filter((r) => !r.matched_by).map((r) => r.title).sort(),
       });
     }
 

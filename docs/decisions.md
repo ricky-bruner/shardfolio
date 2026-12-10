@@ -279,7 +279,15 @@ after a run that found something). Sellers rarely put item codes in titles, so
 matching goes by name and is cautious on purpose: a listing is tied to a shard
 only when the title names the shard's brand and one design (by its name, a
 distinctive part of it, or a nickname in `design_aliases`), with the rarity
-from the title deciding between finishes of one design. Lots, sets, sealed
+from the title deciding between finishes of one design. Limited Drops mostly
+sell as whole sets in one finish, so a title that names a Limited Drop set
+("Chaos Tarot", "Edgerunners II") and says it's a set matches the set and the
+finish it states (`ebay_listings.set_id`, `set_rarity`), and shows on every
+shard of that set and finish; a Limited Drop set's name also stands in for its
+brand when a title names one card from it. The sync searches eBay US, UK, Germany, France, Italy and
+Spain (outside the US, only sellers in that country); listings keep their own
+currency and site link, with a US dollar figure (`price_usd`, `shipping_usd`)
+from the day's European Central Bank rate (frankfurter.dev) for sorting. Lots, sets, sealed
 blind boxes and "pick one" listings stay unmatched; a missed listing costs
 less than a wrong one. Matched listings show in each shard's market panel,
 cheapest with shipping first, and the Marketplace has an "On eBay" tab

@@ -668,6 +668,24 @@ await errs('collectors cannot change listings', `update public.ebay_listings set
 await errs('collectors cannot delete listings', `delete from public.ebay_listings`, 'permission');
 await asOwner();
 
+await asOwner();
+const anySet = (await db.query(`select id from public.sets limit 1`)).rows[0].id;
+await db.exec(`insert into public.ebay_listings (item_id, matched_by, set_id, set_rarity, title, price, url) values ('v1|777|0', 'set', ${anySet}, 'R', 'Chaos Tarot Rare set', 300, 'https://www.ebay.com/itm/777')`);
+await errs('a set match names its set',
+  `insert into public.ebay_listings (item_id, matched_by, title, price, url) values ('v1|778|0', 'set', 'x', 1, 'https://www.ebay.com/itm/778')`, 'check');
+await errs('a shard match has no set',
+  `insert into public.ebay_listings (item_id, shard_id, matched_by, set_id, title, price, url) select 'v1|779|0', id, 'name', ${anySet}, 'x', 1, 'https://www.ebay.com/itm/779' from public.shards limit 1`, 'check');
+await db.exec(`insert into public.ebay_listings (item_id, title, price, currency, price_usd, country, url) values ('v1|888|0', 'Displate shard UK', 20, 'GBP', 26.02, 'GB', 'https://www.ebay.co.uk/itm/888')`);
+ok('UK listings link to eBay UK', (await db.query(`select price_usd from public.ebay_listings where item_id = 'v1|888|0'`)).rows[0]?.price_usd == 26.02);
+await errs('listing links stay on eBay sites',
+  `insert into public.ebay_listings (item_id, title, price, url) values ('v1|889|0', 'x', 1, 'https://www.ebay.ru/itm/889')`, 'check');
+
+await db.exec(fs.readFileSync(new URL('../migrations/20270105000000_ebay_set_listings.sql', import.meta.url), 'utf8'));
+ok('the set listings migration re-runs', true);
+await as('anon');
+ok('visitors see set listings', (await db.query(`select set_rarity from public.ebay_listings where item_id = 'v1|777|0'`)).rows[0]?.set_rarity === 'R');
+await asOwner();
+
 await as('anon');
 ok('visitors see design aliases', (await db.query(`select count(*)::int n from public.design_aliases`)).rows.length === 1);
 await as('authenticated', BOB);

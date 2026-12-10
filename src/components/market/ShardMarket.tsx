@@ -3,20 +3,27 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { type Offer, useCollection } from "@/lib/collection";
+import { collectorHref } from "@/lib/collector";
 import type { CatalogShard } from "@/lib/catalog";
 import {
+  countryName,
   deleteSale,
   formatUsd,
+  loadOffers,
   loadSales,
+  OFFER_LABEL,
   marketSearches,
   reportSale,
   today,
   useShardValues,
   VENUE_LABEL,
+  type ShardOffer,
   type ShardSale,
   type Venue,
 } from "@/lib/market";
 import { ShardArt } from "../ShardTile";
+import { Avatar } from "../UserMenu";
 
 /**
  * A shard's value under its card. Opens the market panel: value, recent
@@ -59,7 +66,7 @@ export function ShardMarket({ shard }: { shard: CatalogShard }) {
           // A click on the backdrop (the dialog itself, not its content) closes it.
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        className="m-auto w-[min(44rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
       >
         {open && <MarketPanel shard={shard} onClose={() => dialog.current?.close()} />}
       </dialog>
@@ -79,6 +86,12 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
       .catch(() => setFailed(true));
   }, [shard.shard_id]);
   useEffect(reload, [reload]);
+
+  const [offers, setOffers] = useState<ShardOffer[] | null>(null);
+  const reloadOffers = useCallback(() => {
+    loadOffers(shard.shard_id).then(setOffers);
+  }, [shard.shard_id]);
+  useEffect(reloadOffers, [reloadOffers]);
 
   return (
     <div className="grid gap-6 p-6 sm:grid-cols-[9rem_minmax(0,1fr)]">
@@ -145,6 +158,9 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           ))}
         </div>
 
+        <WhoHasThis offers={offers} />
+        <YourCopies shard={shard} onSaved={reloadOffers} />
+
         <section className="mt-6">
           <h3 className="text-sm font-semibold">Recent sales</h3>
           {failed ? (
@@ -170,6 +186,166 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
         </p>
       </div>
     </div>
+  );
+}
+
+function WhoHasThis({ offers }: { offers: ShardOffer[] | null }) {
+  return (
+    <section className="mt-6">
+      <h3 className="text-sm font-semibold">Who has this</h3>
+      {!offers ? (
+        <p className="mt-2 text-sm text-muted">Loading…</p>
+      ) : offers.length === 0 ? (
+        <p className="mt-2 text-sm text-muted">Nobody is offering this one yet.</p>
+      ) : (
+        <ul className="mt-2 max-h-48 divide-y divide-line overflow-y-auto rounded-xl border border-line bg-surface">
+          {offers.map((o) => (
+            <li key={o.username} className="flex items-center gap-3 px-3 py-2 text-sm">
+              <Avatar name={o.display_name || o.username} size={26} />
+              <div className="min-w-0 flex-1">
+                <Link href={collectorHref(o.username)} className="font-medium hover:text-accent hover:underline">
+                  {o.display_name || `@${o.username}`}
+                </Link>
+                {o.is_mine && <span className="text-muted"> (you)</span>}
+                <p className="truncate text-xs text-muted">
+                  {OFFER_LABEL[o.offer]}
+                  {o.quantity > 1 && ` · ${o.quantity} copies`}
+                  {o.ships_from && ` · ships from ${countryName(o.ships_from)}`}
+                </p>
+              </div>
+              {o.asking_price != null && (
+                <span className="shrink-0 font-semibold tabular-nums">
+                  {formatUsd(o.asking_price)}
+                  {o.quantity > 1 && <span className="font-normal text-muted"> each</span>}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-1.5 text-[11px] text-muted">
+        Reach out through their collector page. Shardfolio doesn&rsquo;t handle deals.
+      </p>
+    </section>
+  );
+}
+
+/** Put your own copies up for trade or sale. Shown once you own the shard. */
+function YourCopies({ shard, onSaved }: { shard: CatalogShard; onSaved: () => void }) {
+  const { profile } = useAuth();
+  const { signedIn, loaded, get, update } = useCollection();
+  const h = get(shard.shard_id);
+  const [open, setOpen] = useState(false);
+  const [offer, setOffer] = useState<Offer | "">(h.offer ?? "");
+  const [copies, setCopies] = useState(String(h.qty_for_trade || Math.max(1, h.qty_owned - 1)));
+  const [price, setPrice] = useState(h.asking_price != null ? String(h.asking_price) : "");
+  const [busy, setBusy] = useState(false);
+
+  if (!signedIn || !loaded || h.qty_owned === 0) return null;
+
+  const field =
+    "h-9 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-accent";
+  const hidden = !profile?.is_public || !profile?.username;
+  const priced = offer === "sale" || offer === "either";
+
+  if (!open) {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+        <span className="text-muted">
+          {h.offer
+            ? `You're offering ${h.qty_for_trade} ${h.qty_for_trade === 1 ? "copy" : "copies"}: ${OFFER_LABEL[h.offer].toLowerCase()}${h.asking_price != null ? ` at ${formatUsd(h.asking_price)}` : ""}.`
+            : `You own ${h.qty_owned === 1 ? "this" : `${h.qty_owned} of these`}.`}
+        </span>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="inline-flex h-8 items-center rounded-full border border-ink/15 bg-surface px-3.5 text-sm font-medium hover:border-ink"
+        >
+          {h.offer ? "Change offer" : "Offer for trade or sale"}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="mt-4 rounded-xl border border-line bg-surface p-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        const n = Math.min(Math.max(1, Math.floor(Number(copies) || 1)), h.qty_owned);
+        const p = Number(price);
+        await update(shard.shard_id, {
+          offer: offer || null,
+          qty_for_trade: offer ? n : 0,
+          asking_price: priced && p > 0 ? Math.round(p * 100) / 100 : null,
+        });
+        setBusy(false);
+        setOpen(false);
+        onSaved();
+      }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold">Your copies</h3>
+        <button type="button" onClick={() => setOpen(false)} className="text-xs font-medium text-muted hover:text-ink">
+          Cancel
+        </button>
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_5rem_7rem]">
+        <label className="col-span-2 text-xs font-medium text-muted sm:col-span-1">
+          Offer
+          <select value={offer} onChange={(e) => setOffer(e.target.value as Offer | "")} className={`${field} mt-1`}>
+            <option value="">Not offered</option>
+            <option value="trade">For trade</option>
+            <option value="sale">For sale</option>
+            <option value="either">For sale or trade</option>
+          </select>
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Copies
+          <input
+            type="number"
+            min="1"
+            max={h.qty_owned}
+            step="1"
+            disabled={!offer}
+            value={copies}
+            onChange={(e) => setCopies(e.target.value)}
+            className={`${field} mt-1 disabled:opacity-50`}
+          />
+        </label>
+        <label className="text-xs font-medium text-muted">
+          Asking each ($)
+          <input
+            type="number"
+            min="0.01"
+            max="99999"
+            step="0.01"
+            placeholder="optional"
+            disabled={!priced}
+            value={priced ? price : ""}
+            onChange={(e) => setPrice(e.target.value)}
+            className={`${field} mt-1 disabled:opacity-50`}
+          />
+        </label>
+      </div>
+      {hidden && offer && (
+        <p className="mt-2 text-xs text-amber-700">
+          Your collection is private, so nobody sees this offer until you make it public on your{" "}
+          <Link href="/account/" className="underline">
+            account page
+          </Link>
+          .
+        </p>
+      )}
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-3 h-9 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-accent disabled:opacity-50"
+      >
+        {busy ? "Saving…" : "Save"}
+      </button>
+    </form>
   );
 }
 

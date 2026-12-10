@@ -1,5 +1,5 @@
 import type { ShowcaseStyle } from "./auth";
-import type { Holding } from "./collection";
+import { selectHoldings, type Holding } from "./collection";
 import { supabase } from "./supabase";
 
 /** What anyone may see of a public collector's profile. */
@@ -64,11 +64,7 @@ export async function loadCollector(username: string): Promise<Collector | null>
   if (error) throw error;
   if (!profile) return null;
   const [shards, misprints] = await Promise.all([
-    supabase
-      .from("user_shards")
-      .select("shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank")
-      .eq("user_id", profile.id)
-      .range(0, 9999),
+    selectHoldings(profile.id),
     supabase
       .from("user_misprints")
       .select("misprint_id, quantity")
@@ -76,16 +72,7 @@ export async function loadCollector(username: string): Promise<Collector | null>
       .range(0, 9999),
   ]);
   if (shards.error) throw shards.error;
-  const holdings = new Map<number, Holding>();
-  for (const row of shards.data ?? []) {
-    holdings.set(Number(row.shard_id), {
-      qty_owned: row.qty_owned,
-      qty_for_trade: row.qty_for_trade,
-      on_wishlist: row.on_wishlist,
-      is_favorite: row.is_favorite,
-      favorite_rank: row.favorite_rank,
-    });
-  }
+  const holdings = shards.holdings ?? new Map<number, Holding>();
   const owned = new Map<number, number>();
   for (const row of misprints.data ?? []) owned.set(Number(row.misprint_id), row.quantity);
   return { profile, holdings, misprints: owned };

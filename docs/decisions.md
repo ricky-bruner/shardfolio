@@ -128,6 +128,7 @@ collections.
 | `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
 | `shard_sales_public` (view) | Every visible report without who made it, plus whether it's yours (so you can remove it). |
 | `shard_values` (view) | Per shard: value (median of the last five sales), number of sales, low, high, last sale. |
+| `shard_offers` (view) | Who has a shard up for trade or sale: public collectors only, with offer type, copies, asking price and where they ship from. Runs with the caller's rights. |
 
 **Set structures differ by drop type:**
 
@@ -263,10 +264,19 @@ as a scheduled job outside the static site; eBay's sold-price API
 (Marketplace Insights) needs eBay's approval. Seller photos are linked, never
 re-hosted.
 
-**Next:** eBay listings matched to shards; a listing-title helper so sales
-can be matched to exact shards; for sale / for trade flags on duplicates
-and "who has this"; sealed-box expected value and cost to finish a set; and
-watch alerts.
+**Offers and "who has this":** collectors can put copies they own up for
+trade, for sale, or either (`user_shards.offer`, with `qty_for_trade` as
+the number of copies and an optional asking price for sales), and set where
+they ship from on their profile. Every shard's market panel lists public
+collectors offering it, cheapest first, linked to their pages; deals are
+arranged between collectors, off the site. Trade matching uses offers once
+a collector has made any; until then every duplicate counts as a spare.
+The market line (value and panel) shows on every released shard tile, not
+just set pages.
+
+**Next:** eBay listings matched to shards; contact handles on profiles; a
+listing-title helper so sales can be matched to exact shards; sealed-box
+expected value and cost to finish a set; and watch alerts.
 
 **Security (row-level security):** catalog readable by everyone, writable by
 admins only. `user_shards` writable only by its owner; readable by others

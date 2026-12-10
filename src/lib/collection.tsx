@@ -20,15 +20,61 @@ export type Holding = {
   is_favorite: boolean;
   /** Position among the user's favorites; lower comes first. */
   favorite_rank: number | null;
+  /** Copies put up for trade or sale (qty_for_trade is how many). */
+  offer: Offer | null;
+  /** Asking price for one copy, for sale offers. */
+  asking_price: number | null;
 };
 
-const EMPTY: Holding = {
+export type Offer = "trade" | "sale" | "either";
+
+export const EMPTY_HOLDING: Holding = {
   qty_owned: 0,
   qty_for_trade: 0,
   on_wishlist: false,
   is_favorite: false,
   favorite_rank: null,
+  offer: null,
+  asking_price: null,
 };
+const EMPTY = EMPTY_HOLDING;
+
+const BASE_COLUMNS = "shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank";
+// False until a load shows the offers migration has run; saves then leave
+// the offer columns out so nothing breaks before it does.
+let offersReady = false;
+
+/** A user's holdings, with offers once the database has them. */
+export async function selectHoldings(userId: string) {
+  const query = (cols: string) =>
+    supabase.from("user_shards").select(cols).eq("user_id", userId).range(0, 9999);
+  let res = await query(`${BASE_COLUMNS}, offer, asking_price`);
+  if (res.error?.code === "42703") res = await query(BASE_COLUMNS);
+  else if (!res.error) offersReady = true;
+  if (res.error) return { holdings: null, error: res.error };
+  const holdings = new Map<number, Holding>();
+  for (const row of (res.data ?? []) as unknown as Record<string, unknown>[]) {
+    holdings.set(Number(row.shard_id), {
+      qty_owned: Number(row.qty_owned),
+      qty_for_trade: Number(row.qty_for_trade),
+      on_wishlist: Boolean(row.on_wishlist),
+      is_favorite: Boolean(row.is_favorite),
+      favorite_rank: row.favorite_rank == null ? null : Number(row.favorite_rank),
+      offer: (row.offer as Offer | null | undefined) ?? null,
+      asking_price: row.asking_price == null ? null : Number(row.asking_price),
+    });
+  }
+  return { holdings, error: null };
+}
+
+/** A holding as a user_shards row to save. */
+function toRow(h: Holding) {
+  if (offersReady) return h;
+  const row: Partial<Holding> = { ...h };
+  delete row.offer;
+  delete row.asking_price;
+  return row;
+}
 
 /** Sort favorites by the user's chosen order (unranked last). */
 export function byFavoriteRank(a: Holding, b: Holding) {
@@ -102,33 +148,20 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
     if (!ready || !user) return;
     let cancelled = false;
     Promise.all([
-      supabase
-        .from("user_shards")
-        .select("shard_id, qty_owned, qty_for_trade, on_wishlist, is_favorite, favorite_rank")
-        .eq("user_id", user.id)
-        .range(0, 9999),
+      selectHoldings(user.id),
       supabase
         .from("user_misprints")
         .select("misprint_id, quantity")
         .eq("user_id", user.id)
         .range(0, 9999),
-    ]).then(([{ data, error: err }, mp]) => {
+    ]).then(([{ holdings: loadedHoldings, error: err }, mp]) => {
         if (cancelled) return;
         if (err) setError(err.message);
         // PGRST205: the misprints migration hasn't been run yet.
         else if (mp.error && mp.error.code !== "PGRST205") setError(mp.error.message);
         const misprints = new Map<number, number>();
         for (const row of mp.data ?? []) misprints.set(Number(row.misprint_id), row.quantity);
-        const map = new Map<number, Holding>();
-        for (const row of data ?? []) {
-          map.set(Number(row.shard_id), {
-            qty_owned: row.qty_owned,
-            qty_for_trade: row.qty_for_trade,
-            on_wishlist: row.on_wishlist,
-            is_favorite: row.is_favorite,
-            favorite_rank: row.favorite_rank,
-          });
-        }
+        const map = loadedHoldings ?? new Map<number, Holding>();
         setState({ userId: user.id, map, misprints });
       });
     return () => {
@@ -145,6 +178,12 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       const next: Holding = { ...before, ...change };
       next.qty_owned = Math.max(0, next.qty_owned);
       next.qty_for_trade = Math.min(Math.max(0, next.qty_for_trade), next.qty_owned);
+      // An offer needs copies and copies need an offer; trades have no price.
+      if (next.qty_for_trade === 0 || !next.offer) {
+        next.qty_for_trade = 0;
+        next.offer = null;
+      }
+      if (next.offer !== "sale" && next.offer !== "either") next.asking_price = null;
       // New favorites go to the end of the list; unfavoriting drops the place.
       if (!next.is_favorite) next.favorite_rank = null;
       else if (!before.is_favorite) {
@@ -172,7 +211,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
         : await supabase
             .from("user_shards")
             .upsert(
-              { user_id: user.id, shard_id: shardId, ...next },
+              { user_id: user.id, shard_id: shardId, ...toRow(next) },
               { onConflict: "user_id,shard_id" },
             );
 
@@ -203,7 +242,7 @@ export function CollectionProvider({ children }: { children: React.ReactNode }) 
       });
       setError(null);
       const { error: err } = await supabase.from("user_shards").upsert(
-        rows.map((r) => ({ user_id: user.id, ...r })),
+        rows.map(({ shard_id, ...h }) => ({ user_id: user.id, shard_id, ...toRow(h) })),
         { onConflict: "user_id,shard_id" },
       );
       if (err) {

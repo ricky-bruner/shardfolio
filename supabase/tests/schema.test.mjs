@@ -140,8 +140,8 @@ ok('newer showcase styles accepted', (await db.query(`select showcase_style from
 await errs('unknown showcase style rejected', `update public.profiles set showcase_style = 'spiral' where id = '${ALICE}'`, 'check');
 const other = await db.query(`update public.profiles set bio = 'hacked' where id = '${BOB}' returning id`);
 ok("user cannot edit someone else's profile", other.rows.length === 0);
-await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, qty_for_trade)
-               select '${ALICE}', id, 2, 1 from public.shards where item_code = 'CP-NF-C1-SD'`);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, qty_for_trade, offer)
+               select '${ALICE}', id, 2, 1, 'trade' from public.shards where item_code = 'CP-NF-C1-SD'`);
 ok('user can add to own collection', true);
 await errs('user cannot add to someone else\'s collection',
   `insert into public.user_shards (user_id, shard_id, qty_owned) select '${BOB}', id, 1 from public.shards limit 1`, 'policy');
@@ -498,6 +498,38 @@ for (let i = 0; i < 31; i++) await db.exec(`insert into public.shard_sales (repo
 ok('admins are not held to the daily cap', (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${ADMIN}'`)).rows[0].n === 31);
 await db.exec(`delete from public.shard_sales where reporter_id = '${ADMIN}'`);
 await asOwner();
+
+console.log('\noffers');
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${ALICE}', ${c1}, 3)
+  on conflict (user_id, shard_id) do update set qty_owned = 3, offer = null, qty_for_trade = 0, asking_price = null`);
+await errs('offered copies need an offer type', `update public.user_shards set qty_for_trade = 1 where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await errs('an offer needs copies', `update public.user_shards set offer = 'trade' where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await errs('cannot offer more copies than owned', `update public.user_shards set offer = 'trade', qty_for_trade = 4 where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await errs('trade-only offers have no asking price', `update public.user_shards set offer = 'trade', qty_for_trade = 1, asking_price = 20 where user_id = '${ALICE}' and shard_id = ${c1}`, 'check');
+await db.exec(`update public.user_shards set offer = 'sale', qty_for_trade = 2, asking_price = 22.5 where user_id = '${ALICE}' and shard_id = ${c1}`);
+await db.exec(`update public.profiles set ships_from = 'US' where id = '${ALICE}'`);
+await errs('ships from is a country code', `update public.profiles set ships_from = 'usa' where id = '${ALICE}'`, 'check');
+await as('anon');
+let offers = (await db.query(`select * from public.shard_offers where shard_id = ${c1}`)).rows;
+ok('visitors see who has a shard on offer', offers.length === 1 && offers[0].username === 'alice' && offers[0].offer === 'sale'
+  && offers[0].quantity === 2 && Number(offers[0].asking_price) === 22.5 && offers[0].ships_from === 'US', JSON.stringify(offers));
+ok('a sale-only offer is not a trade spare', !(await cardsOf()).find(c => c.username === 'alice').spare_ids.map(Number).includes(Number(c1)));
+await as('authenticated', BOB);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, offer, qty_for_trade) values ('${BOB}', ${c1}, 2, 'trade', 1)
+  on conflict (user_id, shard_id) do update set qty_owned = 2, offer = 'trade', qty_for_trade = 1`);
+await as('anon');
+offers = (await db.query(`select username from public.shard_offers where shard_id = ${c1}`)).rows;
+ok('private collectors are not listed', offers.length === 1 && offers[0].username === 'alice');
+await as('authenticated', ALICE);
+await db.exec(`update public.user_shards set offer = 'either', qty_for_trade = 1 where user_id = '${ALICE}' and shard_id = ${c1}`);
+ok('offers for trade become trade spares', (await cardsOf()).find(c => c.username === 'alice').spare_ids.map(Number).includes(Number(c1)));
+ok('your own offers are marked as yours', (await db.query(`select is_mine from public.shard_offers where shard_id = ${c1}`)).rows[0].is_mine === true);
+await db.exec(`update public.user_shards set offer = null, qty_for_trade = 0, asking_price = null where user_id = '${ALICE}' and shard_id = ${c1}`);
+await as('anon');
+ok('withdrawn offers disappear', (await db.query(`select count(*)::int n from public.shard_offers`)).rows[0].n === 0);
+await asOwner();
+await db.exec(`delete from public.user_shards where shard_id = ${c1} and user_id = '${BOB}'`);
 
 await as('authenticated', BOB);
 

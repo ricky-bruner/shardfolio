@@ -27,6 +27,8 @@ export type Profile = {
   card_background: string;
   role: "user" | "admin";
   created_at: string;
+  /** Country code shown with the collector's offers (e.g. "US"). */
+  ships_from?: string | null;
 };
 
 type AuthState = {

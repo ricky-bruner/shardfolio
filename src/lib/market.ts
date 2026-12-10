@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { CatalogShard } from "./catalog";
+import type { Offer } from "./collection";
 import { supabase } from "./supabase";
 
 /** One row of `shard_values`: a shard's value from reported sales. */
@@ -172,6 +173,64 @@ export function collectionWorth(
   }
   return { value: Math.round(value * 100) / 100, unpriced };
 }
+
+// --- offers: who has a shard for trade or sale -------------------------------
+
+export type ShardOffer = {
+  shard_id: number;
+  username: string;
+  display_name: string | null;
+  ships_from: string | null;
+  offer: Offer;
+  quantity: number;
+  asking_price: number | null;
+  is_mine: boolean;
+};
+
+export const OFFER_LABEL: Record<Offer, string> = {
+  trade: "For trade",
+  sale: "For sale",
+  either: "For sale or trade",
+};
+
+/** Public collectors offering this shard, cheapest asking price first. */
+export async function loadOffers(shardId: number): Promise<ShardOffer[]> {
+  const { data, error } = await supabase
+    .from("shard_offers")
+    .select("shard_id, username, display_name, ships_from, offer, quantity, asking_price, is_mine")
+    .eq("shard_id", shardId)
+    .order("asking_price", { ascending: true, nullsFirst: false })
+    .order("updated_at", { ascending: false });
+  // Before the offers migration has run there's no view: nobody to list.
+  if (error) return [];
+  return (data ?? []).map((r) => ({
+    ...r,
+    shard_id: Number(r.shard_id),
+    quantity: Number(r.quantity),
+    asking_price: r.asking_price == null ? null : Number(r.asking_price),
+  }));
+}
+
+const regionNames =
+  typeof Intl !== "undefined" && "DisplayNames" in Intl
+    ? new Intl.DisplayNames(["en"], { type: "region" })
+    : null;
+
+/** "US" -> "United States". */
+export function countryName(code: string) {
+  try {
+    return regionNames?.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** Countries for the "ships from" picker: the common ones for shards. */
+export const SHIP_COUNTRIES = [
+  "US", "CA", "MX", "GB", "IE", "DE", "FR", "NL", "BE", "LU", "ES", "PT", "IT",
+  "AT", "CH", "PL", "CZ", "SE", "DK", "NO", "FI", "AU", "NZ", "JP", "KR", "SG",
+  "BR", "ZA",
+];
 
 // --- display ------------------------------------------------------------------
 

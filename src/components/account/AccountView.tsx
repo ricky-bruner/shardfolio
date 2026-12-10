@@ -9,6 +9,7 @@ import { BIO_MAX, cleanUsername, DISPLAY_NAME_MAX, USERNAME_RE } from "@/lib/pro
 import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
+import { countryName, SHIP_COUNTRIES } from "@/lib/market";
 
 /** The catalog fields the collection export needs. */
 export type ExportShard = {
@@ -162,6 +163,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
   const [username, setUsername] = useState(profile.username ?? "");
   const [displayName, setDisplayName] = useState(profile.display_name ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
+  const [shipsFrom, setShipsFrom] = useState(profile.ships_from ?? "");
   const [saving, setSaving] = useState(false);
   const [ok, setOk] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -170,7 +172,8 @@ function ProfileCard({ profile }: { profile: Profile }) {
   const changed =
     username !== (profile.username ?? "") ||
     displayName.trim() !== (profile.display_name ?? "") ||
-    bio.trim() !== (profile.bio ?? "");
+    bio.trim() !== (profile.bio ?? "") ||
+    shipsFrom !== (profile.ships_from ?? "");
 
   return (
     <Card
@@ -191,6 +194,8 @@ function ProfileCard({ profile }: { profile: Profile }) {
               username,
               display_name: displayName.trim() || null,
               bio: bio.trim() || null,
+              // Only sent when changed, so saving works before the offers migration.
+              ...(shipsFrom !== (profile.ships_from ?? "") ? { ships_from: shipsFrom || null } : {}),
             })
             .eq("id", profile.id);
           setSaving(false);
@@ -264,6 +269,31 @@ function ProfileCard({ profile }: { profile: Profile }) {
           <span className="mt-1 block text-right text-xs text-muted tabular-nums">
             {bio.length}/{BIO_MAX}
           </span>
+        </label>
+
+        <label className="block">
+          <span className="text-sm font-medium">Ships from</span>
+          <span className="text-sm text-muted"> (optional, shown with shards you offer)</span>
+          <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+            <select
+              value={shipsFrom}
+              onChange={(e) => {
+                setShipsFrom(e.target.value);
+                setOk(null);
+              }}
+              className="h-full flex-1 bg-transparent outline-none"
+            >
+              <option value="">Not shown</option>
+              {[...new Set([...SHIP_COUNTRIES, ...(profile.ships_from ? [profile.ships_from] : [])])]
+                .map((c) => [c, countryName(c)] as const)
+                .sort((a, b) => a[1].localeCompare(b[1]))
+                .map(([c, name]) => (
+                  <option key={c} value={c}>
+                    {name}
+                  </option>
+                ))}
+            </select>
+          </div>
         </label>
 
         <div className="flex flex-wrap items-center gap-4">

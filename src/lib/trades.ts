@@ -1,9 +1,10 @@
 import type { Holding } from "./collection";
 
 /**
- * What two collectors could swap, based only on wishlists and duplicates:
- * a spare is any shard someone owns more than one of. Shardfolio only points
- * out matches; collectors arrange the trade themselves.
+ * What two collectors could swap, based on wishlists and spares. A spare is
+ * a shard offered for trade; for a collector who hasn't offered anything,
+ * any shard they own more than one of. Shardfolio only points out matches;
+ * collectors arrange the trade themselves.
  */
 export type TradeMatch = {
   /** Their spares that are on your wishlist. */
@@ -16,10 +17,10 @@ export const NO_MATCH: TradeMatch = { forYou: [], fromYou: [] };
 
 export function tradeMatch(
   theirs: { spares: Iterable<number>; wishes: Iterable<number> },
-  mine: (shardId: number) => Holding,
+  mine: { spares: Set<number>; get: (shardId: number) => Holding },
 ): TradeMatch {
-  const forYou = [...theirs.spares].filter((id) => mine(id).on_wishlist);
-  const fromYou = [...theirs.wishes].filter((id) => mine(id).qty_owned > 1);
+  const forYou = [...theirs.spares].filter((id) => mine.get(id).on_wishlist);
+  const fromYou = [...theirs.wishes].filter((id) => mine.spares.has(id));
   return { forYou, fromYou };
 }
 
@@ -27,8 +28,11 @@ export function tradeMatch(
 export function tradeLists(holdings: Map<number, Holding>) {
   const spares: number[] = [];
   const wishes: number[] = [];
+  let offers = false;
+  for (const h of holdings.values()) if (h.offer) offers = true;
   for (const [id, h] of holdings) {
-    if (h.qty_owned > 1) spares.push(id);
+    const spare = offers ? h.offer === "trade" || h.offer === "either" : h.qty_owned > 1;
+    if (spare) spares.push(id);
     if (h.on_wishlist) wishes.push(id);
   }
   return { spares, wishes };

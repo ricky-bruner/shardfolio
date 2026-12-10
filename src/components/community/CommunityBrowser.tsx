@@ -12,7 +12,7 @@ import { cardBackgroundCss } from "@/lib/cardBackgrounds";
 import { type CollectorCard, collectorHref, loadCollectorCards } from "@/lib/collector";
 import { useCollection } from "@/lib/collection";
 import { timeAgo } from "@/lib/ideas";
-import { NO_MATCH, type TradeMatch, tradeMatch, tradeScore } from "@/lib/trades";
+import { NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@/lib/trades";
 import { TradeIcon } from "../TradeIcon";
 import { ActivityFeed } from "./ActivityFeed";
 import { CommunityTabs } from "./CommunityTabs";
@@ -41,12 +41,13 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   const matches = useMemo(() => {
     const m = new Map<string, TradeMatch>();
     if (!canTrade || !cards) return m;
+    const me = { spares: new Set(tradeLists(mine.holdings).spares), get: mine.get };
     for (const c of cards) {
       if (profile?.username === c.username) continue;
-      m.set(c.username, tradeMatch({ spares: c.spare_ids ?? [], wishes: c.wish_ids ?? [] }, mine.get));
+      m.set(c.username, tradeMatch({ spares: c.spare_ids ?? [], wishes: c.wish_ids ?? [] }, me));
     }
     return m;
-  }, [canTrade, cards, profile?.username, mine.get]);
+  }, [canTrade, cards, profile?.username, mine.get, mine.holdings]);
   const activeSort: Sort = sort === "trades" && !canTrade ? "shards" : sort;
 
   useEffect(() => {

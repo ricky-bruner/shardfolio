@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
-import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
+import { byFavoriteRank, EMPTY_HOLDING, type Holding, useCollection } from "@/lib/collection";
 import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
 import { loadSlots, type IdeaCard, type SlotArt } from "@/lib/ideas";
@@ -22,13 +22,7 @@ import { Avatar } from "./UserMenu";
 
 type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "trades" | "misprints" | "ideas";
 
-const NONE: Holding = {
-  qty_owned: 0,
-  qty_for_trade: 0,
-  on_wishlist: false,
-  is_favorite: false,
-  favorite_rank: null,
-};
+const NONE: Holding = EMPTY_HOLDING;
 
 /**
  * A collector's public page (/collector/?u=name): their collection, read
@@ -73,8 +67,14 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
   const trades = useMemo(
-    () => (holdings && mine.signedIn && mine.loaded ? tradeMatch(tradeLists(holdings), mine.get) : null),
-    [holdings, mine.signedIn, mine.loaded, mine.get],
+    () =>
+      holdings && mine.signedIn && mine.loaded
+        ? tradeMatch(tradeLists(holdings), {
+            spares: new Set(tradeLists(mine.holdings).spares),
+            get: mine.get,
+          })
+        : null,
+    [holdings, mine.signedIn, mine.loaded, mine.get, mine.holdings],
   );
 
   if (!username || collector === null) {

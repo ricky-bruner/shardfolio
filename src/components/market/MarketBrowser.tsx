@@ -18,11 +18,14 @@ import { Chip } from "../CatalogBrowser";
 import { BandStat, PageBand } from "../PageBand";
 import { ShardArt } from "../ShardTile";
 import { MarketArtButton } from "./ShardMarket";
+import { EbayBrowser } from "./EbayBrowser";
+import { loadAllEbayListings, type EbayMarketListing } from "@/lib/ebay";
 import { loadPublicSetOffers, setGroups, type PublicSetOffer, type SetGroup } from "@/lib/setOffers";
 
 type Listing = ShardOffer & { updated_at: string };
 type Kind = "all" | "sale" | "trade";
 type Sort = "newest" | "low" | "high";
+type Tab = "collectors" | "ebay";
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: "all", label: "Everything" },
@@ -53,6 +56,27 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
   const [wishOnly, setWishOnly] = useState(false);
   const [country, setCountry] = useState("");
   const [sort, setSort] = useState<Sort>("newest");
+  const [tab, setTab] = useState<Tab>("collectors");
+  const [ebay, setEbay] = useState<EbayMarketListing[] | null>(null);
+  const [ebayError, setEbayError] = useState(false);
+
+  // The eBay tab can be linked to (/market/#ebay).
+  useEffect(() => {
+    const fromHash = () => setTab(window.location.hash === "#ebay" ? "ebay" : "collectors");
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
+  const chooseTab = (t: Tab) => {
+    setTab(t);
+    history.replaceState(null, "", t === "ebay" ? "#ebay" : window.location.pathname + window.location.search);
+  };
+
+  useEffect(() => {
+    loadAllEbayListings()
+      .then(setEbay)
+      .catch(() => setEbayError(true));
+  }, []);
 
   useEffect(() => {
     loadAllOffers()
@@ -145,6 +169,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
             <BandStat value={listings ? forTrade : "–"} label="For trade" />
             {allSets.length > 0 && <BandStat value={allSets.length} label="Whole sets" />}
             <BandStat value={listings ? collectors : "–"} label="Collectors" />
+            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" />}
           </dl>
         </div>
         <div className="max-w-xs text-sm text-white/60">
@@ -168,6 +193,31 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-8 pb-12 sm:px-6">
+        <div className="mb-6 flex gap-1 border-b border-line" role="tablist" aria-label="Where offers come from">
+          {(
+            [
+              ["collectors", "From collectors", listings ? all.length + allSets.length : null],
+              ["ebay", "On eBay", ebay ? ebay.length : null],
+            ] as const
+          ).map(([t, label, n]) => (
+            <button
+              key={t}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => chooseTab(t)}
+              className={`-mb-px border-b-2 px-4 pb-3 text-sm font-semibold ${tab === t ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+            >
+              {label}
+              {n !== null && <span className="ml-1.5 font-normal text-muted tabular-nums">{n}</span>}
+            </button>
+          ))}
+        </div>
+
+        {tab === "ebay" ? (
+          <EbayBrowser shards={shards} list={ebay} error={ebayError} />
+        ) : (
+        <>
         {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-3">
@@ -270,6 +320,8 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
               />
             ))}
           </div>
+        )}
+        </>
         )}
       </div>
     </>

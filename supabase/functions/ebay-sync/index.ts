@@ -28,6 +28,7 @@ type Summary = {
   shippingOptions?: { shippingCostType?: string; shippingCost?: { value: string } }[];
   buyingOptions?: string[];
   itemEndDate?: string;
+  itemCreationDate?: string;
   itemLocation?: { country?: string };
   itemWebUrl?: string;
   image?: { imageUrl?: string };
@@ -139,6 +140,7 @@ Deno.serve(async (req) => {
         auction: s.buyingOptions?.includes("AUCTION") ?? false,
         best_offer: s.buyingOptions?.includes("BEST_OFFER") ?? false,
         ends_at: s.itemEndDate ?? null,
+        listed_at: s.itemCreationDate ?? null,
         country: /^[A-Z]{2}$/.test(s.itemLocation?.country ?? "") ? s.itemLocation!.country : null,
         url,
         image_url: image && image.startsWith("https://i.ebayimg.com/") ? image : null,

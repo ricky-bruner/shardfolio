@@ -129,7 +129,7 @@ collections.
 | `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). Private profiles never appear. |
 | `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
 | `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
-| `ebay_listings` | Live eBay listings from the `ebay-sync` job: title, price, shipping, auction or buy now, end date, item country, link and eBay's photo link, and the shard it matched (if any). No seller details. Public; only the job writes it. |
+| `ebay_listings` | Live eBay listings from the `ebay-sync` job: title, price, shipping, auction or buy now, listing and end dates, item country, link and eBay's photo link, and the shard it matched (if any). No seller details. Public; only the job writes it. |
 | `design_aliases` | Nicknames sellers use for a design ("Nuka Orange"), used to match listings. Public; admins edit them. |
 | `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
 | `shard_sales_public` (view) | Every visible report without who made it, plus whether it's yours (so you can remove it). |
@@ -278,7 +278,10 @@ distinctive part of it, or a nickname in `design_aliases`), with the rarity
 from the title deciding between finishes of one design. Lots, sets, sealed
 blind boxes and "pick one" listings stay unmatched; a missed listing costs
 less than a wrong one. Matched listings show in each shard's market panel,
-cheapest with shipping first. Shardfolio stores nothing about sellers, which
+cheapest with shipping first, and the Marketplace has an "On eBay" tab
+(`/market/#ebay`) with every current listing, newest on eBay first
+(`listed_at`, eBay's listing date), matched ones linking to their shard.
+Shardfolio stores nothing about sellers, which
 is why the app is exempt from eBay's account-deletion notifications; photos
 are eBay's links, never re-hosted.
 

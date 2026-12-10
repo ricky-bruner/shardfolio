@@ -17,6 +17,33 @@ export type EbayListing = {
   last_seen_at: string;
 };
 
+/** Any current listing, matched or not, for the Marketplace's eBay tab. */
+export type EbayMarketListing = EbayListing & {
+  shard_id: number | null;
+  listed_at: string | null;
+  first_seen_at: string;
+};
+
+/** Every current listing in US dollars, newest on eBay first. */
+export async function loadAllEbayListings(): Promise<EbayMarketListing[]> {
+  const { data, error } = await supabase
+    .from("ebay_listings")
+    .select(
+      "item_id, shard_id, title, price, currency, shipping, auction, best_offer, ends_at, country, url, image_url, listed_at, first_seen_at, last_seen_at",
+    )
+    .eq("currency", "USD")
+    .limit(5000);
+  if (error) throw error;
+  return (data ?? [])
+    .map((l) => ({ ...l, price: Number(l.price), shipping: l.shipping === null ? null : Number(l.shipping) }))
+    .sort((a, b) => listedOn(b).localeCompare(listedOn(a)));
+}
+
+/** When a listing went up: eBay's date, or when the sync first saw it. */
+export function listedOn(l: { listed_at: string | null; first_seen_at: string }) {
+  return l.listed_at ?? l.first_seen_at;
+}
+
 /** Listings for one shard in US dollars, cheapest (with shipping) first. */
 export async function loadEbayListings(shardId: number): Promise<EbayListing[]> {
   const { data, error } = await supabase

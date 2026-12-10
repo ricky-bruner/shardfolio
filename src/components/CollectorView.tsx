@@ -16,6 +16,7 @@ import { IdeaGrid } from "./ideas/IdeasBrowser";
 import { MisprintIcon, MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { Showcase } from "./Showcase";
+import { MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
@@ -301,9 +302,9 @@ function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: H
   const mine = signedIn && loaded && !isMe ? get(shard.shard_id).qty_owned : 0;
   return (
     <figure className="group relative min-w-0">
-      <Link href={`/sets/${shard.set_slug}/#${shard.item_code}`} className="block">
+      <MarketArtButton shard={shard}>
         <ShardArt shard={shard} width={400} tag />
-      </Link>
+      </MarketArtButton>
       {theirs.qty_owned > 1 && (
         <span
           className="absolute top-2 right-2 z-[2] inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white shadow-md ring-2 ring-white"
@@ -318,6 +319,9 @@ function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: H
           <MisprintIcon misprints={shard.misprints} />
         </p>
         <p className="mt-0.5 font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
+        <div className="mt-1">
+          <ShardMarket shard={shard} />
+        </div>
         {mine > 0 && (
           <p
             className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${

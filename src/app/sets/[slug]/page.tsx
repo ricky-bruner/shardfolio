@@ -1,7 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ShardMarket } from "@/components/market/ShardMarket";
+import { MarketArtButton, ShardMarket } from "@/components/market/ShardMarket";
 import { FinishChips } from "@/components/FinishChips";
 import { KnownMisprints, MisprintChip } from "@/components/Misprints";
 import { OwnControls, OwnedMark } from "@/components/OwnControls";
@@ -177,9 +177,17 @@ function RarityRows({ set }: { set: CatalogSet }) {
 function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolean }) {
   return (
     <figure className="group relative scroll-mt-20" id={shard.item_code}>
-      <ShardArt shard={shard} width={600} priority={priority} tag>
-        <MisprintChip misprints={shard.misprints} />
-      </ShardArt>
+      {unreleased(shard) ? (
+        <ShardArt shard={shard} width={600} priority={priority} tag>
+          <MisprintChip misprints={shard.misprints} />
+        </ShardArt>
+      ) : (
+        <MarketArtButton shard={shard}>
+          <ShardArt shard={shard} width={600} priority={priority} tag>
+            <MisprintChip misprints={shard.misprints} />
+          </ShardArt>
+        </MarketArtButton>
+      )}
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 space-y-1.5 px-0.5">
         <p className="line-clamp-2 min-h-[2lh] text-sm font-semibold leading-snug" title={shard.display_name}>

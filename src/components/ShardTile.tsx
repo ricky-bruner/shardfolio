@@ -1,6 +1,6 @@
 import { displateImage, RARITY_LABEL, unreleased, type CatalogShard } from "@/lib/catalog";
 import { finishStyle } from "./FinishChips";
-import { ShardMarket } from "./market/ShardMarket";
+import { MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { MisprintIcon } from "./Misprints";
 import { OwnControls, OwnedMark } from "./OwnControls";
 
@@ -54,7 +54,13 @@ export function ShardArt({
 export function ShardTile({ shard }: { shard: CatalogShard }) {
   return (
     <figure className="group relative min-w-0">
-      <ShardArt shard={shard} width={400} tag />
+      {unreleased(shard) ? (
+        <ShardArt shard={shard} width={400} tag />
+      ) : (
+        <MarketArtButton shard={shard}>
+          <ShardArt shard={shard} width={400} tag />
+        </MarketArtButton>
+      )}
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 px-0.5">
         <p className="flex items-center gap-1 text-sm font-semibold leading-tight" title={shard.display_name}>

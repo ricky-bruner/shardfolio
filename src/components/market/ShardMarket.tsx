@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { type Offer, useCollection } from "@/lib/collection";
 import { collectorHref } from "@/lib/collector";
@@ -25,52 +25,95 @@ import {
 import { ShardArt } from "../ShardTile";
 import { Avatar } from "../UserMenu";
 
-/**
- * A shard's value under its card. Opens the market panel: value, recent
- * sales, marketplace searches and a form to report a sale.
- */
+// --- one market dialog for the whole site -------------------------------------
+
+let current: CatalogShard | null = null;
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** Open the market panel for a shard (from its art or value line). */
+export function openMarket(shard: CatalogShard) {
+  current = shard;
+  listeners.forEach((l) => l());
+}
+
+function closeMarket() {
+  current = null;
+  listeners.forEach((l) => l());
+}
+
+/** Mounted once (in Providers): the dialog every market trigger opens. */
+export function MarketHost() {
+  const shard = useSyncExternalStore(subscribe, () => current, () => null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (shard && !d.open) d.showModal();
+    if (!shard && d.open) d.close();
+  }, [shard]);
+  return (
+    <dialog
+      ref={dialog}
+      onClose={closeMarket}
+      onClick={(e) => {
+        // A click on the backdrop (the dialog itself, not its content) closes it.
+        if (e.target === e.currentTarget) e.currentTarget.close();
+      }}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
+    >
+      {shard && <MarketPanel key={shard.shard_id} shard={shard} onClose={() => dialog.current?.close()} />}
+    </dialog>
+  );
+}
+
+/** A shard's art as a button that opens its market panel. */
+export function MarketArtButton({
+  shard,
+  children,
+}: {
+  shard: CatalogShard;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => openMarket(shard)}
+      className="block w-full cursor-pointer text-left"
+      aria-label={`Open ${shard.display_name}: value, sales and who has it`}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A shard's value under its card; opens the market panel. */
 export function ShardMarket({ shard }: { shard: CatalogShard }) {
   const values = useShardValues();
   const v = values?.get(shard.shard_id);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
-
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(true);
-          dialog.current?.showModal();
-        }}
-        className="group/value flex items-baseline gap-1.5 text-left text-xs"
-        aria-label={`Market for ${shard.display_name}`}
-      >
-        {v ? (
-          <>
-            <span className="font-semibold text-emerald-700 tabular-nums">{formatUsd(v.value)}</span>
-            <span className="text-muted group-hover/value:text-accent">
-              {v.sales} {v.sales === 1 ? "sale" : "sales"} ›
-            </span>
-          </>
-        ) : (
+    <button
+      type="button"
+      onClick={() => openMarket(shard)}
+      className="group/value flex items-baseline gap-1.5 text-left text-xs"
+      aria-label={`Market for ${shard.display_name}`}
+    >
+      {v ? (
+        <>
+          <span className="font-semibold text-emerald-700 tabular-nums">{formatUsd(v.value)}</span>
           <span className="text-muted group-hover/value:text-accent">
-            {values ? "No sales yet ›" : "Market ›"}
+            {v.sales} {v.sales === 1 ? "sale" : "sales"} ›
           </span>
-        )}
-      </button>
-      <dialog
-        ref={dialog}
-        onClose={() => setOpen(false)}
-        onClick={(e) => {
-          // A click on the backdrop (the dialog itself, not its content) closes it.
-          if (e.target === e.currentTarget) e.currentTarget.close();
-        }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
-      >
-        {open && <MarketPanel shard={shard} onClose={() => dialog.current?.close()} />}
-      </dialog>
-    </>
+        </>
+      ) : (
+        <span className="text-muted group-hover/value:text-accent">
+          {values ? "No sales yet ›" : "Market ›"}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -106,6 +149,13 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
             <p className="mt-1 font-mono text-[11px] tracking-wide text-muted">
               {shard.item_code} · {shard.rarity}
             </p>
+            <Link
+              href={`/sets/${shard.set_slug}/#${shard.item_code}`}
+              onClick={onClose}
+              className="mt-1 inline-block text-xs font-medium text-accent hover:underline"
+            >
+              {shard.set_name} set ›
+            </Link>
           </div>
           <button
             type="button"

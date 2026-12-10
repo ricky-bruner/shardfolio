@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
 import { type Offer, useCollection } from "@/lib/collection";
@@ -50,6 +51,11 @@ function closeMarket() {
 export function MarketHost() {
   const shard = useSyncExternalStore(subscribe, () => current, () => null);
   const dialog = useRef<HTMLDialogElement>(null);
+  // Following a link out of the panel (a collector, the set) closes it.
+  const pathname = usePathname();
+  useEffect(() => {
+    if (current) closeMarket();
+  }, [pathname]);
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
@@ -136,7 +142,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   const reloadOffers = useCallback(() => {
     loadOffers(shard.shard_id).then(setOffers);
     // Whole-set offers that include this shard.
-    loadPublicSetOffers(shard.set_id).then((list) =>
+    loadPublicSetOffers({ setId: shard.set_id }).then((list) =>
       setBundles(list.filter((o) => !o.rarity_code || o.rarity_code === shard.rarity_code)),
     );
   }, [shard.shard_id, shard.set_id, shard.rarity_code]);
@@ -269,7 +275,7 @@ function WhoHasThis({
             <li key={o.username} className="flex items-center gap-3 px-3 py-2 text-sm">
               <Avatar name={o.display_name || o.username} size={26} />
               <div className="min-w-0 flex-1">
-                <Link href={collectorHref(o.username)} className="font-medium hover:text-accent hover:underline">
+                <Link href={`${collectorHref(o.username)}#contact`} className="font-medium hover:text-accent hover:underline">
                   {o.display_name || `@${o.username}`}
                 </Link>
                 {o.is_mine && <span className="text-muted"> (you)</span>}
@@ -297,7 +303,7 @@ function WhoHasThis({
               <li key={o.id} className="flex items-center gap-3 px-3 py-2 text-sm">
                 <Avatar name={o.display_name || o.username} size={26} />
                 <div className="min-w-0 flex-1">
-                  <Link href={collectorHref(o.username)} className="font-medium hover:text-accent hover:underline">
+                  <Link href={`${collectorHref(o.username)}#contact`} className="font-medium hover:text-accent hover:underline">
                     {o.display_name || `@${o.username}`}
                   </Link>
                   {o.is_mine && <span className="text-muted"> (you)</span>}
@@ -320,7 +326,7 @@ function WhoHasThis({
         </div>
       )}
       <p className="mt-1.5 text-[11px] text-muted">
-        Reach out through their collector page. Shardfolio doesn&rsquo;t handle deals.
+        Contact details are on their collector page (sign in to see them). Shardfolio doesn&rsquo;t handle deals.
       </p>
     </section>
   );

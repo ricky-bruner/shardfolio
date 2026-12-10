@@ -292,7 +292,20 @@ whole set (or one rarity of a Limited Drop) can offer it as one bundle with
 its own price, from the By set view. The database refuses an offer for a set
 not owned in full, and the public view drops it once the set is broken up.
 
-**Next:** eBay listings matched to shards; contact handles on profiles; a
+**Contact handles (`profile_contacts`):** optional eBay, Mercari, Reddit,
+Discord and Instagram handles plus a short note, set on the Account page and
+shown on the collector page, where offer links point. They sit apart from
+`profiles` so only signed-in collectors can read them (and only while the
+collection is public), which keeps them away from scrapers. Shardfolio
+carries no messages itself.
+
+**Collector pages show offers, not duplicates:** the public page has an
+Offering tab (whole sets, then single shards with price and copies) in place
+of Duplicates, and neither it nor the community directory shows how many
+spares someone has. Counts are still readable through the API for public
+collections; this is about what the pages put forward.
+
+**Next:** eBay listings matched to shards; a
 listing-title helper so sales can be matched to exact shards; sealed-box
 expected value and cost to finish a set; and watch alerts.
 

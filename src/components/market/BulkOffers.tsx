@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { RARITY_LABEL, unreleased, type CatalogShard, type RarityCode } from "@/lib/catalog";
+import { DROP_TYPE_ORDER, RARITY_LABEL, unreleased, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { type Offer, type OfferChange, useCollection } from "@/lib/collection";
 import { formatUsd, useShardValues } from "@/lib/market";
 import {
@@ -135,6 +135,14 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
   });
   const [q, setQ] = useState("");
   const [rarity, setRarity] = useState<RarityCode | "">("");
+  // Drop types you own, in catalog order; Secret Drops first and by default.
+  const [dropTypes] = useState(() => {
+    const m = new Map<string, string>();
+    for (const s of owned) m.set(s.drop_type_code, s.drop_type);
+    const rank = (c: string) => (DROP_TYPE_ORDER.indexOf(c) + 1 || 99);
+    return [...m].sort((a, b) => rank(a[0]) - rank(b[0]));
+  });
+  const [dropType, setDropType] = useState(() => (dropTypes.some(([c]) => c === "SD") ? "SD" : ""));
   const [mode, setMode] = useState<"shard" | "set">("shard");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -144,10 +152,11 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
   const visible = pool.filter(
     (s) =>
       (!rarity || s.rarity_code === rarity) &&
+      (!dropType || s.drop_type_code === dropType) &&
       (!needle ||
         [s.display_name, s.creator, s.set_name, s.item_code].some((v) => v.toLowerCase().includes(needle))),
   );
-  const filtered = !!needle || !!rarity;
+  const filtered = !!needle || !!rarity || !!dropType;
   const groups = sets
     .map((x) => ({ ...x, items: visible.filter((s) => groupOf.get(s.shard_id) === x.key) }))
     .filter((g) => g.items.length > 0);
@@ -208,7 +217,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
   const offered = [...drafts.values()].filter((d) => d.offer).length;
   const hidden = !profile?.is_public || !profile?.username;
   const field =
-    "h-8 w-full rounded-lg border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-accent disabled:opacity-40";
+    "h-8 w-full rounded-lg border border-line bg-transparent px-2 text-sm text-ink outline-none focus:border-accent disabled:border-transparent disabled:text-muted/60";
 
   /** The offer every one of these rows shares ("none" if none offered), or "" if they differ. */
   const commonOffer = (list: CatalogShard[]) => {
@@ -234,13 +243,15 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
     const b = bundle(g.key);
     const priced = b.offer === "sale" || b.offer === "either";
     return (
-      <div className={`flex items-center justify-end gap-2 ${bundleChanges.has(g.key) ? "rounded-full bg-accent-soft/60 py-0.5 pl-3" : ""}`}>
-        <span className="text-xs text-muted">As a set</span>
+      <div
+        className={`flex items-center gap-2 border-l border-line pl-4 ${bundleChanges.has(g.key) ? "rounded-r-full bg-accent-soft/50 py-0.5 pr-1" : ""}`}
+      >
+        <span className="text-xs text-muted">Whole set</span>
         <select
           value={b.offer}
           onChange={(e) => setBundle(g.key, { offer: e.target.value as Offer | "" })}
           aria-label={`Offer ${g.label} as a whole set`}
-          className="select-pill h-8 rounded-full border border-line bg-paper pl-3 text-sm outline-none focus:border-accent"
+          className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
         >
           <option value="">Not offered</option>
           <option value="trade">For trade</option>
@@ -257,23 +268,24 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
               value={b.quantity}
               onChange={(e) => setBundle(g.key, { quantity: e.target.value })}
               aria-label={`How many ${g.label} sets to offer`}
-              className="h-8 w-14 rounded-lg border border-line bg-paper px-2 text-sm text-ink outline-none focus:border-accent"
+              className="h-8 w-14 rounded-lg border border-line bg-transparent px-2 text-sm text-ink outline-none focus:border-accent"
             />
             sets
           </label>
         )}
+        {priced && (
         <input
           type="number"
           min="1"
           max="99999"
           step="any"
-          disabled={!priced}
-          placeholder={priced ? "Set price ($)" : ""}
-          value={priced ? b.price : ""}
+          placeholder="Set price ($)"
+          value={b.price}
           onChange={(e) => setBundle(g.key, { price: e.target.value })}
           aria-label={`Price for the whole ${g.label} set`}
-          className="h-8 w-28 rounded-lg border border-line bg-paper px-2 text-sm text-ink outline-none focus:border-accent disabled:opacity-40"
+          className="h-8 w-28 rounded-lg border border-line bg-transparent px-2 text-sm text-ink outline-none focus:border-accent"
         />
+        )}
       </div>
     );
   };
@@ -284,8 +296,8 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
     const v = values?.get(s.shard_id)?.value;
     const priced = d.offer === "sale" || d.offer === "either";
     return (
-      <tr key={s.shard_id} className={changes.has(s.shard_id) ? "bg-accent-soft/40" : ""}>
-        <td className="py-2 pr-3 pl-3">
+      <tr key={s.shard_id} className={changes.has(s.shard_id) ? "bg-accent-soft/30" : ""}>
+        <td className="py-2 pr-3 pl-1">
           <div className="flex min-w-0 items-center gap-3">
             <div className="w-8 shrink-0">
               <ShardArt shard={s} width={100} />
@@ -308,6 +320,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             </span>
           )}
         </td>
+        <td className="py-2 pr-5 text-right text-muted tabular-nums">{v ? formatUsd(v) : "–"}</td>
         <td className="py-2 pr-3">
           <select
             value={d.offer}
@@ -348,7 +361,6 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             className={field}
           />
         </td>
-        <td className="py-2 text-right text-muted tabular-nums">{v ? formatUsd(v) : "–"}</td>
       </tr>
     );
   };
@@ -398,96 +410,121 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
           </button>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          <div className="flex gap-0.5 rounded-full border border-line bg-surface p-0.5" role="group" aria-label="View">
-            {(
-              [
-                ["shard", "By shard"],
-                ["set", "By set"],
-              ] as const
-            ).map(([m, label]) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`h-7 rounded-full px-3 text-sm font-medium ${mode === m ? "bg-ink text-white" : "text-ink hover:bg-paper"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Filter shards"
-            aria-label="Filter shards"
-            className="h-8 w-40 rounded-full border border-line bg-surface px-3 text-sm outline-none focus:border-accent"
-          />
-          <select
-            value={rarity}
-            onChange={(e) => setRarity(e.target.value as RarityCode | "")}
-            aria-label="Filter by rarity"
-            className="select-pill h-8 rounded-full border border-line bg-surface pl-3 text-sm outline-none focus:border-accent"
-          >
-            <option value="">All rarities</option>
-            {(["C", "R", "U"] as const)
-              .filter((r) => pool.some((s) => s.rarity_code === r))
-              .map((r) => (
-                <option key={r} value={r}>
-                  {RARITY_LABEL[r]}
-                </option>
+        <div className="mt-5 space-y-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Show</span>
+            <div className="flex gap-0.5 rounded-full border border-line p-0.5" role="group" aria-label="View">
+              {(
+                [
+                  ["shard", "By shard"],
+                  ["set", "By set"],
+                ] as const
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                  className={`h-7 rounded-full px-3 text-sm font-medium ${mode === m ? "bg-ink text-white" : "text-ink hover:bg-ink/5"}`}
+                >
+                  {label}
+                </button>
               ))}
-          </select>
-          <span className="ml-2 text-muted">{filtered ? `Set these ${visible.length} to` : "Set all to"}</span>
-          <select
-            value={commonOffer(visible)}
-            onChange={(e) => {
-              const offer = e.target.value as Offer | "none";
-              if (offer) setAll(() => ({ offer: offer === "none" ? "" : offer }));
-            }}
-            aria-label="Set every offer"
-            className="select-pill h-8 rounded-full border border-line bg-surface pl-3 text-sm outline-none focus:border-accent"
-          >
-            <option value="" disabled>Mixed</option>
-            <option value="trade">For trade</option>
-            <option value="sale">For sale</option>
-            <option value="either">For sale or trade</option>
-            <option value="none">Not offered</option>
-          </select>
-          <button
-            type="button"
-            onClick={() =>
-              setAll((s) => {
-                const h = get(s.shard_id);
-                return { copies: String(Math.max(1, h.qty_owned - 1)) };
-              })
-            }
-            className="h-8 rounded-full border border-ink/15 bg-surface px-3 font-medium hover:border-ink"
-          >
-            Copies: all spares
-          </button>
-          <button
-            type="button"
-            disabled={!values}
-            onClick={() =>
-              setAll((s, d) => {
-                const v = values?.get(s.shard_id)?.value;
-                return d.offer === "sale" || d.offer === "either" ? (v ? { price: String(v) } : null) : null;
-              })
-            }
-            title="Fill asking prices from each shard's value (for sale offers with sales on record)"
-            className="h-8 rounded-full border border-ink/15 bg-surface px-3 font-medium hover:border-ink disabled:opacity-50"
-          >
-            Prices from values
-          </button>
+            </div>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Filter shards"
+              aria-label="Filter shards"
+              className="h-8 w-52 rounded-full border border-line bg-transparent px-3 text-sm outline-none focus:border-accent"
+            />
+            {dropTypes.length > 1 && (
+              <select
+                value={dropType}
+                onChange={(e) => setDropType(e.target.value)}
+                aria-label="Filter by drop type"
+                className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+              >
+                <option value="">All drop types</option>
+                {dropTypes.map(([code, label]) => (
+                  <option key={code} value={code}>
+                    {label}s
+                  </option>
+                ))}
+              </select>
+            )}
+            <select
+              value={rarity}
+              onChange={(e) => setRarity(e.target.value as RarityCode | "")}
+              aria-label="Filter by rarity"
+              className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+            >
+              <option value="">All rarities</option>
+              {(["C", "R", "U"] as const)
+                .filter((r) => pool.some((s) => s.rarity_code === r))
+                .map((r) => (
+                  <option key={r} value={r}>
+                    {RARITY_LABEL[r]}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Change</span>
+            <span className="text-muted">
+              {filtered ? `The ${visible.length} shown` : `All ${visible.length}`} to
+            </span>
+            <select
+              value={commonOffer(visible)}
+              onChange={(e) => {
+                const offer = e.target.value as Offer | "none";
+                if (offer) setAll(() => ({ offer: offer === "none" ? "" : offer }));
+              }}
+              aria-label="Set every offer shown"
+              className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+            >
+              <option value="" disabled>
+                Mixed offers
+              </option>
+              <option value="trade">For trade</option>
+              <option value="sale">For sale</option>
+              <option value="either">For sale or trade</option>
+              <option value="none">Not offered</option>
+            </select>
+            <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+            <button
+              type="button"
+              onClick={() =>
+                setAll((s) => {
+                  const h = get(s.shard_id);
+                  return { copies: String(Math.max(1, h.qty_owned - 1)) };
+                })
+              }
+              className="h-8 rounded-full px-3 font-medium text-ink hover:bg-ink/5"
+            >
+              Copies: all spares
+            </button>
+            <button
+              type="button"
+              disabled={!values}
+              onClick={() =>
+                setAll((s, d) => {
+                  const v = values?.get(s.shard_id)?.value;
+                  return d.offer === "sale" || d.offer === "either" ? (v ? { price: String(v) } : null) : null;
+                })
+              }
+              title="Fill asking prices from each shard's value (for sale offers with sales on record)"
+              className="h-8 rounded-full px-3 font-medium text-ink hover:bg-ink/5 disabled:opacity-50"
+            >
+              Prices from values
+            </button>
+          </div>
         </div>
         {mode === "set" && (
           <p className="mt-3 text-xs text-muted">
-            Every shard you own, grouped by set. Set each shard&apos;s offer from a heading, or offer a set
-            you own in full as one bundle with its own price. Rows marked{" "}
-            <span className="font-medium text-amber-700">only copy</span> would offer the one you have.
+            Every shard you own, by set. Offer a set&apos;s shards one by one, or a set you own in full as one
+            bundle. <span className="font-medium text-amber-700">Only copy</span> rows would offer the one you have.
           </p>
         )}
       </div>
@@ -499,14 +536,14 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
           </p>
         ) : (
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-[1] bg-paper text-left text-xs font-medium text-muted">
+            <thead className="sticky top-0 z-[1] border-b border-line bg-paper text-left text-xs font-medium text-muted">
               <tr>
-                <th className="py-2 pr-3 pl-3 font-medium">Shard</th>
+                <th className="py-2 pr-3 pl-1 font-medium">Shard</th>
                 <th className="w-16 py-2 pr-3 text-right font-medium">Own</th>
+                <th className="w-20 py-2 pr-5 text-right font-medium">Value</th>
                 <th className="w-44 py-2 pr-3 font-medium">Offer</th>
                 <th className="w-20 py-2 pr-3 font-medium">Copies</th>
                 <th className="w-28 py-2 pr-3 font-medium">Asking ($)</th>
-                <th className="w-20 py-2 text-right font-medium">Value</th>
               </tr>
             </thead>
             {mode === "shard" ? (
@@ -514,54 +551,52 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             ) : (
               groups.map((g) => (
                 <tbody key={g.key} className="divide-y divide-line">
-                  <tr className="bg-surface">
-                    <td colSpan={2} className="border-t-[14px] border-paper py-3 pr-3 pl-3">
-                      <p className="font-semibold leading-tight">{g.label}</p>
-                      <p className="mt-0.5 text-xs text-muted">
-                        {g.creator} · you own {g.have} of {g.total}
-                        {g.spares === g.total && <span className="font-medium text-emerald-700"> · full spare set</span>}
-                      </p>
-                      {(() => {
-                        const { sum, priced } = askingTotal(g.items);
-                        if (!priced) return null;
-                        return (
-                          <p className="mt-0.5 text-xs">
-                            Asking total <span className="font-semibold tabular-nums">{formatUsd(sum)}</span>
-                            {priced < g.items.length && (
-                              <span className="text-muted">
-                                {" "}
-                                ({priced} of {g.items.length} priced)
-                              </span>
-                            )}
+                  <tr>
+                    <td colSpan={6} className="pt-8 pb-3 pl-1">
+                      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+                        <div className="min-w-0">
+                          <p className="font-display text-lg font-bold leading-tight">{g.label}</p>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {g.creator} · you own {g.have} of {g.total}
+                            {g.spares === g.total && <span className="font-medium text-emerald-700"> · full spare set</span>}
+                            {(() => {
+                              const { sum, priced } = askingTotal(g.items);
+                              if (!priced) return null;
+                              return (
+                                <>
+                                  {" "}
+                                  · asking <span className="font-semibold text-ink tabular-nums">{formatUsd(sum)}</span>
+                                  {priced < g.items.length && ` for ${priced} of ${g.items.length}`}
+                                </>
+                              );
+                            })()}
                           </p>
-                        );
-                      })()}
-                    </td>
-                    <td colSpan={4} className="border-t-[14px] border-paper py-3 pr-3">
-                      <div className="flex flex-col items-end gap-2">
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-xs text-muted">
-                          {g.items.length === g.have ? "Each shard" : `These ${g.items.length}`}
-                        </span>
-                        <select
-                          value={commonOffer(g.items)}
-                          onChange={(e) => {
-                            const offer = e.target.value as Offer | "none";
-                            if (offer) setAll(() => ({ offer: offer === "none" ? "" : offer }), g.items);
-                          }}
-                          aria-label={`Offer every shard in ${g.label}`}
-                          className="select-pill h-8 rounded-full border border-line bg-paper pl-3 text-sm outline-none focus:border-accent"
-                        >
-                          <option value="" disabled>
-                            Mixed
-                          </option>
-                          <option value="trade">For trade</option>
-                          <option value="sale">For sale</option>
-                          <option value="either">For sale or trade</option>
-                          <option value="none">Not offered</option>
-                        </select>
-                      </div>
-                      {mine && g.have === g.total && bundleControls(g)}
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                          <label className="flex items-center gap-2">
+                            <span className="text-xs text-muted">
+                              {g.items.length === g.have ? "Each shard" : `These ${g.items.length}`}
+                            </span>
+                            <select
+                              value={commonOffer(g.items)}
+                              onChange={(e) => {
+                                const offer = e.target.value as Offer | "none";
+                                if (offer) setAll(() => ({ offer: offer === "none" ? "" : offer }), g.items);
+                              }}
+                              aria-label={`Offer every shard in ${g.label}`}
+                              className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+                            >
+                              <option value="" disabled>
+                                Mixed
+                              </option>
+                              <option value="trade">For trade</option>
+                              <option value="sale">For sale</option>
+                              <option value="either">For sale or trade</option>
+                              <option value="none">Not offered</option>
+                            </select>
+                          </label>
+                          {mine && g.have === g.total && bundleControls(g)}
+                        </div>
                       </div>
                     </td>
                   </tr>

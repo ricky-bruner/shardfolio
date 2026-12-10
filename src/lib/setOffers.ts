@@ -138,8 +138,10 @@ export async function saveSetOffers(
   return null;
 }
 
-/** Public set offers, cheapest first; optionally only one set's. */
-export async function loadPublicSetOffers(setId?: number): Promise<PublicSetOffer[]> {
+/** Public set offers, cheapest first; optionally one set's or one collector's. */
+export async function loadPublicSetOffers(
+  filter: { setId?: number; username?: string } = {},
+): Promise<PublicSetOffer[]> {
   let q = supabase
     .from("set_offers_public")
     .select(
@@ -147,7 +149,8 @@ export async function loadPublicSetOffers(setId?: number): Promise<PublicSetOffe
     )
     .order("price", { ascending: true, nullsFirst: false })
     .order("updated_at", { ascending: false });
-  if (setId != null) q = q.eq("set_id", setId);
+  if (filter.setId != null) q = q.eq("set_id", filter.setId);
+  if (filter.username) q = q.eq("username", filter.username);
   const { data, error } = await q;
   // Before the set offers migration has run there's no view: nothing to list.
   if (error) return [];

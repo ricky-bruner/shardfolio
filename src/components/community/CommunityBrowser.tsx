@@ -267,11 +267,6 @@ export function CollectorTile({
             <span>
               <strong className="tabular-nums">{card.sets_complete}</strong> sets complete
             </span>
-            {card.duplicates > 0 && (
-              <span>
-                <strong className="tabular-nums">{card.duplicates}</strong> spare
-              </span>
-            )}
             {card.idea_count > 0 && (
               <span>
                 <strong className="tabular-nums">{card.idea_count}</strong> idea{card.idea_count === 1 ? "" : "s"}

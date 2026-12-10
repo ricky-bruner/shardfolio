@@ -277,7 +277,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
 }
 
 /** A whole set on offer: a fan of its art, the price and who has it. */
-function SetOfferTile({ offer: o, group: g }: { offer: PublicSetOffer; group: SetGroup }) {
+export function SetOfferTile({ offer: o, group: g }: { offer: PublicSetOffer; group: SetGroup }) {
   const fan = g.shards.slice(0, 5);
   return (
     <article className="rounded-2xl border border-line bg-surface p-4">
@@ -310,7 +310,7 @@ function SetOfferTile({ offer: o, group: g }: { offer: PublicSetOffer; group: Se
         {o.quantity > 1 && <span className="text-muted"> · ×{o.quantity} sets</span>}
       </p>
       <p className="mt-1 truncate text-xs text-muted">
-        <Link href={collectorHref(o.username)} className="font-medium text-ink hover:text-accent hover:underline">
+        <Link href={`${collectorHref(o.username)}#contact`} className="font-medium text-ink hover:text-accent hover:underline">
           {o.display_name || `@${o.username}`}
         </Link>
         {o.is_mine && " (you)"}
@@ -352,7 +352,7 @@ function OfferTile({
         </p>
         {value != null && <p className="text-xs text-muted tabular-nums">Value {formatUsd(value)}</p>}
         <p className="truncate text-xs text-muted">
-          <Link href={collectorHref(l.username)} className="font-medium text-ink hover:text-accent hover:underline">
+          <Link href={`${collectorHref(l.username)}#contact`} className="font-medium text-ink hover:text-accent hover:underline">
             {l.display_name || `@${l.username}`}
           </Link>
           {l.is_mine && " (you)"}

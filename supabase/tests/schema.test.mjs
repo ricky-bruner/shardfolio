@@ -566,6 +566,37 @@ await db.exec(`delete from public.set_offers`);
 ok('set offers can be withdrawn', (await db.query(`select count(*)::int n from public.set_offers`)).rows[0].n === 0);
 await asOwner();
 
+
+console.log('\ncontact handles');
+await as('authenticated', ALICE);
+await db.exec(`insert into public.profile_contacts (ebay, discord, note) values ('alice_shards', 'alice.d', 'Ships weekly')`);
+await errs('handles are checked', `update public.profile_contacts set ebay = 'not a handle' where user_id = '${ALICE}'`, 'check');
+await errs('discord names are lowercase', `update public.profile_contacts set discord = 'Alice' where user_id = '${ALICE}'`, 'check');
+await errs('notes are short', `update public.profile_contacts set note = repeat('x', 161) where user_id = '${ALICE}'`, 'check');
+await errs('cannot add contacts for someone else', `insert into public.profile_contacts (user_id, ebay) values ('${BOB}', 'bobby')`, 'permission|policy');
+await as('anon');
+await errs('visitors who are signed out cannot see contacts', `select * from public.profile_contacts`, 'permission');
+await as('authenticated', BOB);
+let contacts = (await db.query(`select * from public.profile_contacts`)).rows;
+ok("signed-in collectors see public collectors' contacts", contacts.length === 1 && contacts[0].ebay === 'alice_shards' && contacts[0].note === 'Ships weekly', JSON.stringify(contacts));
+await db.exec(`insert into public.profile_contacts (reddit) values ('bob_trades')`);
+await db.exec(`update public.profile_contacts set ebay = 'hijacked' where user_id = '${ALICE}'`);
+await as('authenticated', ALICE);
+ok("cannot edit someone else's contacts", (await db.query(`select ebay from public.profile_contacts where user_id = '${ALICE}'`)).rows[0].ebay === 'alice_shards');
+ok("private collectors' contacts are hidden", (await db.query(`select count(*)::int n from public.profile_contacts where user_id = '${BOB}'`)).rows[0].n === 0);
+await db.exec(`update public.profiles set is_public = false where id = '${ALICE}'`);
+await as('authenticated', BOB);
+ok('contacts hide when a collection goes private', (await db.query(`select count(*)::int n from public.profile_contacts where user_id = '${ALICE}'`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+ok('you always see your own contacts', (await db.query(`select count(*)::int n from public.profile_contacts`)).rows[0].n === 1);
+await db.exec(`update public.profile_contacts set ebay = 'alice2', mercari = '123456', reddit = null, discord = 'alice.d', instagram = 'alice.ig', note = 'hi' where user_id = '${ALICE}'`);
+ok('saving every field updates your contacts (as the app does)', (await db.query(`select ebay from public.profile_contacts where user_id = '${ALICE}'`)).rows[0].ebay === 'alice2');
+await db.exec(`delete from public.profile_contacts where user_id = '${ALICE}'`);
+await db.exec(`insert into public.profile_contacts (ebay, mercari, reddit, discord, instagram, note) values ('alice_shards', null, null, 'alice.d', null, 'Ships weekly')`);
+ok('clearing then adding contacts again works (as the app does)', (await db.query(`select count(*)::int n from public.profile_contacts where user_id = '${ALICE}'`)).rows[0].n === 1);
+await db.exec(`update public.profiles set is_public = true where id = '${ALICE}'`);
+await asOwner();
+
 await as('authenticated', BOB);
 
 console.log('\ndelete my account (bob)');
@@ -577,6 +608,7 @@ const bobGone = (await db.query(`select (select count(*) from auth.users where i
                           (select count(*) from public.user_misprints where user_id = '${BOB}')::int m`)).rows[0];
 ok('bob account, profile, collection and misprints gone', bobGone.a + bobGone.p + bobGone.u + bobGone.m === 0);
 ok('bob\'s sale reports gone with his account', (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${BOB}'`)).rows[0].n === 0);
+ok("bob's contact handles gone with his account", (await db.query(`select count(*)::int n from public.profile_contacts where user_id = '${BOB}'`)).rows[0].n === 0);
 ok('other accounts untouched', (await db.query(`select count(*)::int n from auth.users`)).rows[0].n === 2);
 
 console.log('\nadmin');

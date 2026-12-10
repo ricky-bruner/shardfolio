@@ -11,17 +11,21 @@ import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
 import { loadSlots, type IdeaCard, type SlotArt } from "@/lib/ideas";
 import { supabase } from "@/lib/supabase";
 import { tradeLists, tradeMatch } from "@/lib/trades";
+import { formatUsd, OFFER_LABEL } from "@/lib/market";
+import { loadPublicSetOffers, setGroups, type PublicSetOffer } from "@/lib/setOffers";
+import { SetOfferTile } from "./market/MarketBrowser";
 import { type ListView, SetList, ShardGrid, TabButton, ViewableShards } from "./CollectionView";
 import { IdeaGrid } from "./ideas/IdeasBrowser";
 import { MisprintIcon, MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
+import { CollectorContacts } from "./CollectorContacts";
 import { Showcase } from "./Showcase";
 import { MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "trades" | "misprints" | "ideas";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "offering" | "trades" | "misprints" | "ideas";
 
 const NONE: Holding = EMPTY_HOLDING;
 
@@ -39,6 +43,12 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const [tab, setTab] = useState<Tab>("owned");
   const [listView, setListView] = useState<ListView>("all");
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
+  // Their whole-set offers (shard offers come with their holdings).
+  const [setOffers, setSetOffers] = useState<{ username: string; list: PublicSetOffer[] } | null>(null);
+  useEffect(() => {
+    if (!username) return;
+    loadPublicSetOffers({ username }).then((list) => setSetOffers({ username, list }));
+  }, [username]);
 
   useEffect(() => {
     if (!ready || !username) return;
@@ -63,6 +73,8 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const get = useCallback((id: number) => holdings?.get(id) ?? NONE, [holdings]);
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
+  const groups = useMemo(() => setGroups(allShards), [allShards]);
+  const theirSets = (setOffers?.username === username ? setOffers.list : []).filter((o) => groups.has(o.key));
   const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
@@ -113,7 +125,10 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const owned = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 0));
   const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
   const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
-  const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
+  // What they're offering, cheapest first; prices for trade-only offers go last.
+  const offering = allShards
+    .filter((s) => get(s.shard_id).offer && get(s.shard_id).qty_owned > 0)
+    .sort((a, b) => (get(a.shard_id).asking_price ?? Infinity) - (get(b.shard_id).asking_price ?? Infinity));
   const misprints = allShards.flatMap((s) =>
     s.misprints.filter((m) => (collector.misprints.get(m.id) ?? 0) > 0).map((m) => ({ m, s })),
   );
@@ -152,6 +167,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </div>
           </div>
           {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}
+          <CollectorContacts userId={profile.id} name={name} isMe={isMe} />
           {!isMe && trades && tradeCount > 0 && (
             <button
               type="button"
@@ -169,7 +185,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
             <BandStat value={stats.byRarity.R} label="Rares" />
             <BandStat value={stats.byRarity.C} label="Commons" />
-            <BandStat value={stats.spares} label="Duplicates" />
+            <BandStat value={offering.length + theirSets.length} label="Offering" />
             <BandStat value={stats.wish} label="Wishlist" />
           </dl>
 
@@ -223,8 +239,12 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
               Wishlist
             </TabButton>
-            <TabButton active={tab === "duplicates"} onClick={() => setTab("duplicates")} count={duplicates.length}>
-              Duplicates
+            <TabButton
+              active={tab === "offering"}
+              onClick={() => setTab("offering")}
+              count={offering.length + theirSets.length}
+            >
+              Offering
             </TabButton>
             {!isMe && (
               <TabButton active={tab === "trades"} onClick={() => setTab("trades")} count={trades ? tradeCount : undefined}>
@@ -253,16 +273,50 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               tile={tile}
             />
           )}
-          {tab === "duplicates" && (
-            <ViewableShards
-              shards={duplicates}
-              sets={sets}
-              view={listView}
-              onView={setListView}
-              empty="No duplicates."
-              tile={tile}
-            />
-          )}
+          {tab === "offering" &&
+            (offering.length + theirSets.length === 0 ? (
+              <p className="py-16 text-center text-muted">
+                {isMe
+                  ? "You're not offering anything yet. Open a shard you own, or use Offer your duplicates on My Collection."
+                  : `${name} isn't offering anything for trade or sale right now.`}
+              </p>
+            ) : (
+              <div className="space-y-12">
+                {theirSets.length > 0 && (
+                  <section>
+                    <h2 className="font-display text-2xl font-bold">Whole sets</h2>
+                    <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                      {theirSets.map((o) => (
+                        <SetOfferTile key={o.id} offer={o} group={groups.get(o.key)!} />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                {offering.length > 0 && (
+                  <section>
+                    {theirSets.length > 0 && <h2 className="font-display mb-5 text-2xl font-bold">Single shards</h2>}
+                    <ShardGrid
+                      shards={offering}
+                      empty=""
+                      tile={(s) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} showOffer />}
+                    />
+                  </section>
+                )}
+                <p className="text-sm text-muted">
+                  {isMe ? (
+                    "This is how your offers look to other collectors."
+                  ) : (
+                    <>
+                      Interested? See{" "}
+                      <a href="#contact" className="font-medium text-accent hover:underline">
+                        how to reach {name}
+                      </a>
+                      . Shardfolio doesn&rsquo;t handle deals.
+                    </>
+                  )}
+                </p>
+              </div>
+            ))}
           {tab === "trades" && !isMe && (
             <TradesTab
               name={name}
@@ -297,7 +351,17 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
  * A shard on someone's page: the art, their count, and (for signed-in
  * visitors) whether you have it too, or a spare of something they want.
  */
-function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: Holding; isMe: boolean }) {
+function CollectorTile({
+  shard,
+  theirs,
+  isMe,
+  showOffer = false,
+}: {
+  shard: CatalogShard;
+  theirs: Holding;
+  isMe: boolean;
+  showOffer?: boolean;
+}) {
   const { signedIn, loaded, get } = useCollection();
   const mine = signedIn && loaded && !isMe ? get(shard.shard_id).qty_owned : 0;
   return (
@@ -305,20 +369,21 @@ function CollectorTile({ shard, theirs, isMe }: { shard: CatalogShard; theirs: H
       <MarketArtButton shard={shard}>
         <ShardArt shard={shard} width={400} tag />
       </MarketArtButton>
-      {theirs.qty_owned > 1 && (
-        <span
-          className="absolute top-2 right-2 z-[2] inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-bold text-white shadow-md ring-2 ring-white"
-          title={`${theirs.qty_owned} copies`}
-        >
-          ×{theirs.qty_owned}
-        </span>
-      )}
       <figcaption className="mt-3 px-0.5">
         <p className="flex items-center gap-1 text-sm font-semibold leading-tight" title={shard.display_name}>
           <span className="truncate">{shard.display_name}</span>
           <MisprintIcon misprints={shard.misprints} />
         </p>
         <p className="mt-0.5 font-mono text-[10.5px] tracking-wide text-muted">{shard.item_code}</p>
+        {showOffer && theirs.offer && (
+          <p className="mt-1 text-sm">
+            <span className="font-medium">{OFFER_LABEL[theirs.offer]}</span>
+            {theirs.asking_price != null && (
+              <span className="font-semibold tabular-nums"> · {formatUsd(theirs.asking_price)}</span>
+            )}
+            {theirs.qty_for_trade > 1 && <span className="text-muted"> · ×{theirs.qty_for_trade}</span>}
+          </p>
+        )}
         <div className="mt-1">
           <ShardMarket shard={shard} />
         </div>
@@ -366,7 +431,7 @@ function TradesTab({
           <Link href="/signin/" className="font-medium text-accent hover:underline">
             Sign in
           </Link>{" "}
-          and we&apos;ll match your wishlist and duplicates against theirs.
+          and we&apos;ll match your wishlist against what they offer for trade, and theirs against yours.
         </p>
       </div>
     );
@@ -376,20 +441,21 @@ function TradesTab({
     <div className="space-y-12">
       <TradeSection
         title="They have spares you want"
-        note="Duplicates of theirs that are on your wishlist."
+        note="Shards they offer for trade that are on your wishlist."
         shards={forYou}
         empty="None of their spares are on your wishlist."
         tile={tile}
       />
       <TradeSection
         title="You have spares they want"
-        note="Your duplicates that are on their wishlist."
+        note="Your trade offers that are on their wishlist."
         shards={fromYou}
         empty="None of your spares are on their wishlist."
         tile={tile}
       />
       <p className="text-sm text-muted">
-        Matches come from wishlists and duplicates (any shard owned more than once). Shardfolio
+        Matches come from wishlists and trade offers (for collectors who haven&apos;t offered anything
+        yet, any shard owned more than once). Shardfolio
         doesn&apos;t handle trades: reach out however you usually would.
       </p>
     </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { siteUrl, useAuth, type Profile } from "@/lib/auth";
 import { useCollection } from "@/lib/collection";
 import { BIO_MAX, cleanUsername, DISPLAY_NAME_MAX, USERNAME_RE } from "@/lib/profile";
@@ -10,6 +10,15 @@ import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
 import { countryName, SHIP_COUNTRIES } from "@/lib/market";
+import {
+  CONTACT_FIELDS,
+  EMPTY_CONTACTS,
+  hasContacts,
+  loadContacts,
+  NOTE_MAX,
+  saveContacts,
+  type Contacts,
+} from "@/lib/contacts";
 
 /** The catalog fields the collection export needs. */
 export type ExportShard = {
@@ -64,6 +73,7 @@ export function AccountView({ shards }: { shards: ExportShard[] }) {
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-10 sm:px-6">
         {/* Remount when the saved profile changes so the form starts from it. */}
         {profile && <ProfileCard key={profile.username ?? ""} profile={profile} />}
+        {profile && <ContactCard profile={profile} />}
         {profile && <VisibilityCard profile={profile} />}
         <EmailCard />
         <ExportCard shards={shards} />
@@ -303,6 +313,128 @@ function ProfileCard({ profile }: { profile: Profile }) {
           <Status ok={ok} error={error} />
         </div>
       </form>
+    </Card>
+  );
+}
+
+// --- Contact ---------------------------------------------------------------------
+
+function ContactCard({ profile }: { profile: Profile }) {
+  const { user } = useAuth();
+  // undefined: loading; null: not available yet (before the migration).
+  const [saved, setSaved] = useState<Contacts | null | undefined>(undefined);
+  const [form, setForm] = useState<Record<string, string>>({});
+  // Whether you already have a contacts row (update it) or not (add one).
+  const [exists, setExists] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [ok, setOk] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    loadContacts(user.id).then((c) => {
+      if (c === undefined) return setSaved(null);
+      setExists(c !== null);
+      const start = c ?? EMPTY_CONTACTS;
+      setSaved(start);
+      setForm(Object.fromEntries(Object.entries(start).map(([k, v]) => [k, v ?? ""])));
+    });
+  }, [user]);
+
+  if (!user || saved === null) return null;
+
+  const cleaned: Contacts = {
+    ...EMPTY_CONTACTS,
+    ...Object.fromEntries(CONTACT_FIELDS.map((f) => [f.key, f.clean(form[f.key] ?? "") || null])),
+    note: (form.note ?? "").trim() || null,
+  };
+  const invalid = CONTACT_FIELDS.filter((f) => cleaned[f.key] && !f.pattern.test(cleaned[f.key]!));
+  const changed =
+    !!saved && (Object.keys(cleaned) as (keyof Contacts)[]).some((k) => (cleaned[k] ?? null) !== (saved[k] ?? null));
+
+  return (
+    <Card
+      title="Contact"
+      description={
+        <>
+          Where other collectors can reach you about trades and sales. Only signed-in collectors see
+          these, on your collector page and with your offers
+          {profile.is_public ? "" : ", once your collection is public"}. Shardfolio doesn&rsquo;t
+          carry messages.
+        </>
+      }
+    >
+      {saved === undefined ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : (
+        <form
+          className="space-y-5"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSaving(true);
+            setOk(null);
+            setError(null);
+            const failed = await saveContacts(user.id, cleaned, exists);
+            setSaving(false);
+            if (failed) setError(failed);
+            else {
+              setSaved(cleaned);
+              setExists(hasContacts(cleaned));
+              setForm(Object.fromEntries(Object.entries(cleaned).map(([k, v]) => [k, v ?? ""])));
+              setOk("Contact details saved.");
+            }
+          }}
+        >
+          <div className="grid gap-5 sm:grid-cols-2">
+            {CONTACT_FIELDS.map((f) => {
+              const bad = invalid.includes(f);
+              return (
+                <label key={f.key} className="block">
+                  <span className="text-sm font-medium">{f.label}</span>
+                  <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+                    <input
+                      value={form[f.key] ?? ""}
+                      onChange={(e) => {
+                        setForm({ ...form, [f.key]: e.target.value });
+                        setOk(null);
+                      }}
+                      autoComplete="off"
+                      spellCheck={false}
+                      className="h-full flex-1 bg-transparent outline-none"
+                      placeholder={f.placeholder}
+                    />
+                  </div>
+                  <span className={`mt-1 block text-xs ${bad ? "text-red-700" : "text-muted"}`}>
+                    {bad ? `That doesn't look like a ${f.label} ${f.key === "mercari" ? "profile link" : "username"}.` : f.hint}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <label className="block">
+            <span className="text-sm font-medium">Note</span>
+            <span className="text-sm text-muted"> (optional)</span>
+            <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+              <input
+                value={form.note ?? ""}
+                onChange={(e) => {
+                  setForm({ ...form, note: e.target.value });
+                  setOk(null);
+                }}
+                maxLength={NOTE_MAX}
+                className="h-full flex-1 bg-transparent outline-none"
+                placeholder="Best reached on Discord. Ships worldwide."
+              />
+            </div>
+          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="submit" disabled={!changed || invalid.length > 0 || saving} className={primaryButton}>
+              {saving ? "Saving…" : "Save contact details"}
+            </button>
+            <Status ok={ok} error={error} />
+          </div>
+        </form>
+      )}
     </Card>
   );
 }

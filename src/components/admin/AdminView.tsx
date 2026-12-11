@@ -1,0 +1,75 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useAuth } from "@/lib/auth";
+import { DEPLOY_URL } from "@/lib/admin";
+import { PageBand } from "../PageBand";
+import { AddSet } from "./AddSet";
+import { CatalogEditor } from "./CatalogEditor";
+
+type Tab = "catalog" | "add";
+
+export function AdminView() {
+  const { ready, profile } = useAuth();
+  const [tab, setTab] = useState<Tab>("catalog");
+
+  if (!ready) {
+    return (
+      <PageBand className="py-10 sm:py-16">
+        <p className="text-white/60">Loading…</p>
+      </PageBand>
+    );
+  }
+  if (profile?.role !== "admin") {
+    return (
+      <PageBand className="py-10 sm:py-16">
+        <h1 className="font-display text-3xl font-bold">Admin</h1>
+        <p className="mt-2 text-white/60">
+          This page is for site admins.{" "}
+          <Link href="/" className="font-medium text-[#c7b4ff] hover:underline">
+            Back to the catalog
+          </Link>
+        </p>
+      </PageBand>
+    );
+  }
+
+  return (
+    <>
+      <PageBand className="py-6 sm:py-10">
+        <div role="tablist" aria-label="Admin sections" className="inline-flex gap-1 rounded-full border border-white/15 bg-white/5 p-1">
+          {(
+            [
+              ["catalog", "Catalog"],
+              ["add", "Add a set"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+                tab === key ? "bg-white text-ink" : "text-white/70 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <h1 className="font-display mt-5 text-3xl font-bold sm:text-4xl">Admin</h1>
+        <p className="mt-2 max-w-2xl text-sm text-white/60">
+          Changes save to the database straight away, and show on the site after its next rebuild.{" "}
+          <a href={DEPLOY_URL} target="_blank" rel="noreferrer" className="font-medium text-[#c7b4ff] hover:underline">
+            Rebuild the site ↗
+          </a>
+        </p>
+      </PageBand>
+      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
+        {tab === "catalog" ? <CatalogEditor /> : <AddSet onAdded={() => setTab("catalog")} />}
+      </section>
+    </>
+  );
+}

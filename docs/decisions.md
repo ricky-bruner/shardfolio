@@ -54,10 +54,23 @@ so the code can be typed on any device.
 ## Catalog source of truth
 
 The Supabase database is the master copy from day one. The workbook is
-imported once, then edited in Supabase's table
-editor until a proper admin portal exists. The admin portal will generate
-item codes from the abbreviation lists, add whole sets at once, and toggle
-in-stock.
+imported once; after that the catalog is edited on the admin page
+(`/admin/`, admins only).
+
+- **Catalog:** find a set and edit its name, release status (stored on the
+  series, so it covers every set in it), and per design the display name and
+  Displate art page; per shard in-stock, status, its own finish and its image.
+- **Add a set:** a brand and series (existing or new), then its designs in
+  whichever rarities they come in. Item codes are worked out as
+  `BRAND-SERIES-<rarity><n>-TYPE`, where n counts the set's designs in that
+  rarity and carries on from codes already in use (a second set in a series
+  starts at C4). Saved in one step by `admin_add_set()`, so a clash adds
+  nothing.
+
+The page reads and writes the live database in the browser; row-level
+security is what stops anyone else writing. The built pages only carry the
+catalog as of the last deploy, so changes show once the deploy workflow runs
+(the page links to it).
 
 The import uses an allow-list: it reads only the catalog columns it names
 (item code, brand, series, design #, rarity, name, Displate links, image URL,

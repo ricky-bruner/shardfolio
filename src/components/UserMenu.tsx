@@ -71,6 +71,16 @@ export function UserMenu() {
           >
             Account settings
           </Link>
+          {profile?.role === "admin" && (
+            <Link
+              role="menuitem"
+              href="/admin/"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 hover:bg-paper"
+            >
+              Admin
+            </Link>
+          )}
           {!profile?.username && (
             <Link
               role="menuitem"

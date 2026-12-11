@@ -697,6 +697,44 @@ await errs('an alias is added once per design',
   `insert into public.design_aliases (design_id, alias) select id, 'NICK' from public.designs limit 1`, 'duplicate|unique');
 await asOwner();
 
+console.log('\nadmin: add a whole set');
+const newSet = (slug, code) => JSON.stringify({
+  drop_type_code: 'LD',
+  status: 'teased',
+  creator: { name: 'Test Brand', code: 'TB' },
+  series: { name: 'Spartan Drop', code: 'SPD', release_date: '2027-02-01' },
+  set: { name: 'Spartan Drop', slug },
+  designs: [
+    { design_no: 1, name: 'Chief', shards: [
+      { rarity_code: 'C', item_code: code, variant_no: 1, image_url: 'https://cdn.displate.com/artwork/270x380/a.jpg' },
+      { rarity_code: 'R', item_code: 'TB-SPD-R1-LD', variant_no: 1 },
+    ] },
+    { design_no: 2, name: 'Cortana', shards: [
+      { rarity_code: 'C', item_code: 'TB-SPD-C2-LD', variant_no: 2, in_stock: true },
+    ] },
+  ],
+}).replace(/'/g, "''");
+await as('authenticated', BOB);
+await errs('collectors cannot add sets', `select public.admin_add_set('${newSet('tb-spartan-drop', 'TB-SPD-C1-LD')}')`, 'only admins');
+await as('anon');
+await errs('visitors cannot add sets', `select public.admin_add_set('${newSet('tb-spartan-drop', 'TB-SPD-C1-LD')}')`, 'permission');
+await as('authenticated', ADMIN);
+ok('admins add a set and get its slug',
+  (await db.query(`select public.admin_add_set('${newSet('tb-spartan-drop', 'TB-SPD-C1-LD')}') slug`)).rows[0].slug === 'tb-spartan-drop');
+await as('anon');
+const added = (await db.query(`select item_code, shard_status, series_status, in_stock, image_url
+  from public.shard_catalog where set_slug = 'tb-spartan-drop' order by item_code`)).rows;
+ok('the set shows in the catalog with all its shards', added.map((r) => r.item_code).join() === 'TB-SPD-C1-LD,TB-SPD-C2-LD,TB-SPD-R1-LD');
+ok('new shards and series take the chosen status', added.every((r) => r.shard_status === 'teased' && r.series_status === 'teased'));
+ok('images and stock are saved', added[0].image_url?.endsWith('/a.jpg') && added[1].in_stock && !added[2].image_url);
+await as('authenticated', ADMIN);
+await errs('a clashing item code adds nothing',
+  `select public.admin_add_set('${newSet('tb-spartan-drop-2', 'CP-NF-C1-SD')}')`, 'duplicate|unique');
+await asOwner();
+ok('nothing half-added after a clash',
+  (await db.query(`select count(*)::int n from public.sets where slug = 'tb-spartan-drop-2'`)).rows[0].n === 0
+  && (await db.query(`select count(*)::int n from public.creators where code = 'TB'`)).rows[0].n === 1);
+
 await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);

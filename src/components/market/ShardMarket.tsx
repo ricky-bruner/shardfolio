@@ -29,6 +29,7 @@ import {
 import { ago, formatMoney, loadEbayListings, type EbayListing, type ShardEbayListing } from "@/lib/ebay";
 import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
+import { ListingHelper } from "./ListingHelper";
 import { Avatar } from "../UserMenu";
 
 // --- one market dialog for the whole site -------------------------------------
@@ -238,6 +239,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
         <OnEbay shard={shard} />
         <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} />
         <YourCopies shard={shard} onSaved={reloadOffers} />
+        <ListingHelper shard={shard} />
 
         <section className="mt-6">
           <h3 className="text-sm font-semibold">Recent sales</h3>

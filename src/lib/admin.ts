@@ -50,8 +50,19 @@ export async function loadLiveCatalog(): Promise<CatalogShard[]> {
 // --- One set, as stored (not the view's merged values) -----------------------
 
 export type SetDetail = {
-  set: { id: number; name: string; series_id: number };
-  series: { id: number; name: string; status: CatalogStatus; sets: number };
+  set: { id: number; name: string; series_id: number; creator_id: number };
+  series: {
+    id: number;
+    name: string;
+    status: CatalogStatus;
+    sets: number;
+    store_price: number | null;
+    /** yyyy-mm-dd, or null when not known. */
+    release_date: string | null;
+  };
+  /** The brand's eBay details for the listing helper; null before that
+   *  migration has run. Specifics are [name, value] rows, in order. */
+  brand: { id: number; name: string; ebay_category: string | null; ebay_specifics: [string, string][] } | null;
   designs: {
     id: number;
     design_no: number;
@@ -71,10 +82,10 @@ export type SetDetail = {
 };
 
 export async function loadSetDetail(setId: number): Promise<SetDetail> {
-  const set = await supabase.from("sets").select("id, name, series_id").eq("id", setId).single();
+  const set = await supabase.from("sets").select("id, name, series_id, creator_id").eq("id", setId).single();
   if (set.error) throw new Error(set.error.message);
-  const [series, siblings, designs] = await Promise.all([
-    supabase.from("series").select("id, name, status").eq("id", set.data.series_id).single(),
+  const [series, siblings, designs, brand] = await Promise.all([
+    supabase.from("series").select("id, name, status, store_price, release_date").eq("id", set.data.series_id).single(),
     supabase.from("sets").select("id", { count: "exact", head: true }).eq("series_id", set.data.series_id),
     supabase
       .from("designs")
@@ -83,6 +94,7 @@ export async function loadSetDetail(setId: number): Promise<SetDetail> {
       )
       .eq("set_id", setId)
       .order("design_no"),
+    supabase.from("creators").select("id, name, ebay_category, ebay_specifics").eq("id", set.data.creator_id).single(),
   ]);
   const error = series.error ?? siblings.error ?? designs.error;
   if (error) throw new Error(error.message);
@@ -105,7 +117,19 @@ export async function loadSetDetail(setId: number): Promise<SetDetail> {
   const order = (c: RarityCode) => RARITY_CODES.indexOf(c);
   return {
     set: set.data,
-    series: { ...(series.data as { id: number; name: string; status: CatalogStatus }), sets: siblings.count ?? 1 },
+    series: {
+      ...(series.data as { id: number; name: string; status: CatalogStatus; release_date: string | null }),
+      store_price: series.data?.store_price == null ? null : Number(series.data.store_price),
+      sets: siblings.count ?? 1,
+    },
+    brand: brand.error
+      ? null
+      : {
+          id: brand.data.id,
+          name: brand.data.name,
+          ebay_category: brand.data.ebay_category,
+          ebay_specifics: Object.entries((brand.data.ebay_specifics ?? {}) as Record<string, string>),
+        },
     designs: (designs.data as unknown as Raw[]).map((d) => ({
       id: d.id,
       design_no: d.design_no,
@@ -142,6 +166,28 @@ export async function saveSetDetail(before: SetDetail, after: SetDetail): Promis
   try {
     if (after.set.name !== before.set.name) {
       await run(supabase.from("sets").update({ name: after.set.name }).eq("id", after.set.id).select("id"));
+    }
+    if (after.series.release_date !== before.series.release_date) {
+      await run(
+        supabase.from("series").update({ release_date: after.series.release_date }).eq("id", after.series.id).select("id"),
+      );
+    }
+    if (after.series.store_price !== before.series.store_price) {
+      await run(
+        supabase.from("series").update({ store_price: after.series.store_price }).eq("id", after.series.id).select("id"),
+      );
+    }
+    if (after.brand && JSON.stringify(after.brand) !== JSON.stringify(before.brand)) {
+      const specifics = Object.fromEntries(
+        after.brand.ebay_specifics.map(([k, v]) => [k.trim(), v.trim()]).filter(([k, v]) => k && v),
+      );
+      await run(
+        supabase
+          .from("creators")
+          .update({ ebay_category: after.brand.ebay_category?.trim() || null, ebay_specifics: specifics })
+          .eq("id", after.brand.id)
+          .select("id"),
+      );
     }
     if (after.series.status !== before.series.status) {
       await run(supabase.from("series").update({ status: after.series.status }).eq("id", after.series.id).select("id"));

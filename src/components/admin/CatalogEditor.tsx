@@ -154,7 +154,7 @@ function SetEditor({ setId, slug, onSaved }: { setId: number; slug: string; onSa
 
   return (
     <div className="border-t border-line bg-paper/60 px-4 py-5">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_16rem_11rem]">
         <label className="block">
           <span className="text-xs font-medium text-muted">Set name</span>
           <input
@@ -179,6 +179,17 @@ function SetEditor({ setId, slug, onSaved }: { setId: number; slug: string; onSa
             ))}
           </select>
         </label>
+        <label className="block">
+          <span className="text-xs font-medium text-muted" title={draft.series.sets > 1 ? `Covers all ${draft.series.sets} sets in ${draft.series.name}` : undefined}>
+            Release date{draft.series.sets > 1 ? " (series)" : ""}
+          </span>
+          <input
+            type="date"
+            value={draft.series.release_date ?? ""}
+            onChange={(e) => edit((d) => (d.series.release_date = e.target.value || null))}
+            className={`${FIELD} mt-1`}
+          />
+        </label>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
@@ -201,6 +212,77 @@ function SetEditor({ setId, slug, onSaved }: { setId: number; slug: string; onSa
           · {allShards.filter((s) => s.in_stock).length} of {allShards.length}
         </span>
       </div>
+
+      {draft.brand && (
+        <div className="mt-5 rounded-xl border border-line bg-surface p-3">
+          <h4 className="text-sm font-semibold">eBay listing details</h4>
+          <p className="mt-0.5 text-xs text-muted">
+            Used by the listing helper when collectors write an eBay listing. The price covers every set in{" "}
+            {draft.series.name}; the category and specifics cover every {draft.brand.name} set. These show straight
+            away, with no rebuild.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
+            <label className="block">
+              <span className="text-xs font-medium text-muted">Retail price ($)</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={draft.series.store_price ?? ""}
+                placeholder="—"
+                title="A Secret Drop box, or a whole set for other drops"
+                onChange={(e) => edit((d) => (d.series.store_price = e.target.value === "" ? null : Number(e.target.value)))}
+                className={`${FIELD} mt-1`}
+              />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-muted">eBay category for {draft.brand.name}</span>
+              <input
+                value={draft.brand.ebay_category ?? ""}
+                placeholder="e.g. Video Game Merchandise"
+                onChange={(e) => edit((d) => (d.brand!.ebay_category = e.target.value || null))}
+                className={`${FIELD} mt-1`}
+              />
+            </label>
+          </div>
+          <span className="mt-3 block text-xs font-medium text-muted">Item specifics for {draft.brand.name}</span>
+          <div className="mt-1 space-y-2">
+            {draft.brand.ebay_specifics.map(([k, v], i) => (
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem] gap-2">
+                <input
+                  value={k}
+                  placeholder="Name, e.g. Video Game Series"
+                  aria-label="Item specific name"
+                  onChange={(e) => edit((d) => (d.brand!.ebay_specifics[i][0] = e.target.value))}
+                  className={FIELD}
+                />
+                <input
+                  value={v}
+                  placeholder="Value, e.g. The Witcher"
+                  aria-label="Item specific value"
+                  onChange={(e) => edit((d) => (d.brand!.ebay_specifics[i][1] = e.target.value))}
+                  className={FIELD}
+                />
+                <button
+                  type="button"
+                  onClick={() => edit((d) => d.brand!.ebay_specifics.splice(i, 1))}
+                  aria-label={`Remove ${k || "this item specific"}`}
+                  className="h-9 rounded-full text-muted hover:bg-line hover:text-red-600"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => edit((d) => d.brand!.ebay_specifics.push(["", ""]))}
+              className="h-8 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:border-ink"
+            >
+              Add an item specific
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="mt-5 space-y-4">
         {draft.designs.map((d, di) => (

@@ -790,6 +790,32 @@ await db.exec(`delete from public.ebay_listings where item_id = 'v1|901|0'`);
 ok('decisions go when the listing ends',
   (await db.query(`select count(*)::int n from public.ebay_manual_matches where item_id = 'v1|901|0'`)).rows[0].n === 0);
 
+console.log('\nlisting helper');
+await asOwner();
+// The test catalog loads after migrations, so price it the way the migration does.
+await db.exec(fs.readFileSync(new URL('../migrations/20270110000000_listing_helper.sql', import.meta.url), 'utf8'));
+ok('Secret Drop boxes are priced at retail',
+  (await db.query(`select count(*)::int n from public.series s join public.drop_types d on d.id = s.drop_type_id
+    where d.code = 'SD' and s.store_price is distinct from 14.99`)).rows[0].n === 0);
+await as('authenticated', ADMIN);
+await db.exec(`update public.creators set ebay_category = 'Video Game Merchandise',
+  ebay_specifics = '{"Video Game Series": "Cyberpunk 2077"}' where code = 'CP'`);
+ok("admins set a brand's eBay details",
+  (await db.query(`select ebay_specifics->>'Video Game Series' v from public.creators where code = 'CP'`)).rows[0].v === 'Cyberpunk 2077');
+await errs('eBay specifics must be an object', `update public.creators set ebay_specifics = '[1]' where code = 'CP'`, 'check');
+await as('authenticated', ALICE);
+ok('collectors cannot change brand eBay details',
+  (await db.query(`update public.creators set ebay_category = 'x' where code = 'CP' returning id`)).rows.length === 0);
+await db.exec(`insert into public.listing_defaults (seller_notes, shipping) values ('Opened to reveal the art.', 'Ships boxed.')`);
+ok('collectors save their listing defaults',
+  (await db.query(`select shipping from public.listing_defaults`)).rows[0]?.shipping === 'Ships boxed.');
+await errs('but only their own', `insert into public.listing_defaults (user_id, closing) values ('${ADMIN}', 'x')`, 'permission');
+await as('authenticated', ADMIN);
+ok('nobody else reads them, admins included',
+  (await db.query(`select count(*)::int n from public.listing_defaults`)).rows[0].n === 0);
+await as('anon');
+await errs('visitors cannot read listing defaults', `select * from public.listing_defaults`, 'permission');
+
 await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);

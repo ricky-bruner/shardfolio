@@ -10,7 +10,8 @@
     "test:db": "node supabase/tests/schema.test.mjs",
     "import:catalog": "node scripts/import-catalog.mjs",
     "test:codes": "node --experimental-strip-types --no-warnings supabase/tests/item-codes.test.mjs",
-    "test:match": "node --experimental-strip-types --no-warnings supabase/tests/ebay-match.test.mjs"
+    "test:match": "node --experimental-strip-types --no-warnings supabase/tests/ebay-match.test.mjs",
+    "test:listing": "node --experimental-strip-types --no-warnings supabase/tests/listing.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

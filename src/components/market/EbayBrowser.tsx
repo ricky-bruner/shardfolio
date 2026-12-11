@@ -62,17 +62,30 @@ export function EbayBrowser({
     const out = (list ?? []).filter((l) => {
       const s = l.shard_id ? byId.get(l.shard_id) : undefined;
       const set = l.set_id ? bySet.get(l.set_id) : undefined;
-      if ((matchedOnly || rarity || wishOnly) && !s && !set) return false;
-      const r = s?.rarity_code ?? l.set_rarity;
-      if (rarity && r !== rarity) return false;
+      const lot = lotOf(l, byId);
+      if ((matchedOnly || rarity || wishOnly) && !s && !set && !lot.length) return false;
+      if (rarity && (lot.length ? !lot.some((x) => x.rarity_code === rarity) : (s?.rarity_code ?? l.set_rarity) !== rarity)) {
+        return false;
+      }
       if (wishOnly) {
-        const covered = s ? [s] : (set?.shards ?? []).filter((x) => !l.set_rarity || x.rarity_code === l.set_rarity);
+        const covered = lot.length
+          ? lot
+          : s
+            ? [s]
+            : (set?.shards ?? []).filter((x) => !l.set_rarity || x.rarity_code === l.set_rarity);
         if (!covered.some((x) => mine.get(x.shard_id).on_wishlist)) return false;
       }
       if (sort === "ending" && !l.auction) return false;
       if (
         needle &&
-        ![l.title, s?.display_name ?? "", s?.creator ?? set?.creator ?? "", s?.item_code ?? "", set?.name ?? ""].some(
+        ![
+          l.title,
+          s?.display_name ?? "",
+          s?.creator ?? set?.creator ?? "",
+          s?.item_code ?? "",
+          set?.name ?? "",
+          ...lot.flatMap((x) => [x.display_name, x.creator, x.item_code]),
+        ].some(
           (v) => v.toLowerCase().includes(needle),
         )
       )
@@ -87,7 +100,7 @@ export function EbayBrowser({
 
   const checked = (list ?? []).reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
   const matched = (list ?? []).filter(
-    (l) => (l.shard_id && byId.has(l.shard_id)) || (l.set_id && bySet.has(l.set_id)),
+    (l) => (l.shard_id && byId.has(l.shard_id)) || (l.set_id && bySet.has(l.set_id)) || lotOf(l, byId).length > 0,
   ).length;
   const reset = () => setLimit(PAGE);
 
@@ -214,6 +227,7 @@ export function EbayBrowser({
               listing={l}
               shard={l.shard_id ? byId.get(l.shard_id) : undefined}
               set={l.set_id ? bySet.get(l.set_id) : undefined}
+              lot={lotOf(l, byId)}
             />
           ))}
         </div>
@@ -237,7 +251,25 @@ function shortDay(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-function EbayTile({ listing: l, shard, set }: { listing: EbayMarketListing; shard?: CatalogShard; set?: SetInfo }) {
+/** The catalog shards a lot listing covers (none for other listings). */
+function lotOf(l: EbayMarketListing, byId: Map<number, CatalogShard>) {
+  return (l.lot_shard_ids ?? []).flatMap((id) => byId.get(id) ?? []);
+}
+
+function EbayTile({
+  listing: l,
+  shard,
+  set,
+  lot,
+}: {
+  listing: EbayMarketListing;
+  shard?: CatalogShard;
+  set?: SetInfo;
+  lot: CatalogShard[];
+}) {
+  const mine = useCollection();
+  const { user } = useAuth();
+  const missing = user ? lot.filter((x) => mine.get(x.shard_id).qty_owned === 0).length : 0;
   return (
     <figure className="min-w-0">
       <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="group block">
@@ -284,6 +316,25 @@ function EbayTile({ listing: l, shard, set }: { listing: EbayMarketListing; shar
           >
             {set.name} · {l.set_rarity ? `${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "whole set"} ›
           </Link>
+        )}
+        {lot.length > 0 && (
+          <>
+            <p className="text-xs font-medium">
+              Lot of {lot.length}
+              {missing > 0 && <span className="font-normal text-muted"> · {missing === lot.length ? "you have none" : `${missing} you don’t have`}</span>}
+            </p>
+            {lot.map((x) => (
+              <button
+                key={x.shard_id}
+                type="button"
+                onClick={() => openMarket(x)}
+                className="block max-w-full truncate text-left text-xs font-medium text-accent hover:underline"
+                title={`${x.display_name} · ${x.rarity}`}
+              >
+                {x.display_name} · {RARITY_LABEL[x.rarity_code as RarityCode]} ›
+              </button>
+            ))}
+          </>
         )}
       </figcaption>
     </figure>

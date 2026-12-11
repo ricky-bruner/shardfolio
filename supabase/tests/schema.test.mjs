@@ -735,6 +735,61 @@ ok('nothing half-added after a clash',
   (await db.query(`select count(*)::int n from public.sets where slug = 'tb-spartan-drop-2'`)).rows[0].n === 0
   && (await db.query(`select count(*)::int n from public.creators where code = 'TB'`)).rows[0].n === 1);
 
+console.log('\nadmin: eBay match review');
+await asOwner();
+// The set listings migration re-ran above; this one widens its checks again.
+for (const m of ['20270108000000_ebay_match_review.sql', '20270109000000_ebay_lots.sql']) {
+  await db.exec(fs.readFileSync(new URL(`../migrations/${m}`, import.meta.url), 'utf8'));
+}
+ok('the match review and lot migrations re-run', true);
+await db.exec(`insert into public.ebay_listings (item_id, title, price, url)
+  values ('v1|901|0', 'Displate shard lot', 5, 'https://www.ebay.com/itm/901')`);
+const shardC1 = (await db.query(`select id from public.shards where item_code = 'CP-NF-C1-SD'`)).rows[0].id;
+const listing = async () => (await db.query(`select shard_id, set_id, set_rarity, matched_by from public.ebay_listings where item_id = 'v1|901|0'`)).rows[0];
+await as('authenticated', BOB);
+await errs('collectors cannot match listings', `select public.admin_match_listing('v1|901|0', ${shardC1})`, 'only admins');
+await as('anon');
+await errs('visitors cannot match listings', `select public.admin_match_listing('v1|901|0', ${shardC1})`, 'permission');
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_match_listing('v1|901|0', ${shardC1})`);
+let l = await listing();
+ok('a listing matched by hand shows its shard now', l.shard_id == shardC1 && l.matched_by === 'manual' && l.set_id === null);
+const reviewSet = (await db.query(`select id from public.sets limit 1`)).rows[0].id;
+await db.exec(`select public.admin_match_listing('v1|901|0', null, ${reviewSet}, 'R')`);
+l = await listing();
+ok('or a whole set, in one rarity', l.shard_id === null && l.set_id == reviewSet && l.set_rarity === 'R' && l.matched_by === 'manual');
+const lotIds = (await db.query(`select id from public.shards order by id limit 3`)).rows.map((r) => r.id);
+await db.exec(`select public.admin_match_listing('v1|901|0', p_lot => array[${lotIds.join(',')}, ${lotIds[0]}]::bigint[])`);
+l = (await db.query(`select shard_id, set_id, lot_shard_ids, matched_by from public.ebay_listings where item_id = 'v1|901|0'`)).rows[0];
+ok('or a lot of several shards, each listed once',
+  l.shard_id === null && l.set_id === null && l.matched_by === 'manual' && l.lot_shard_ids.length === 3);
+ok('a shard finds the lots it is in',
+  (await db.query(`select count(*)::int n from public.ebay_listings where lot_shard_ids @> array[${lotIds[1]}]::bigint[]`)).rows[0].n === 1);
+await errs('a lot needs two different shards',
+  `select public.admin_match_listing('v1|901|0', p_lot => array[${lotIds[0]}, ${lotIds[0]}]::bigint[])`, 'at least two');
+await errs('a lot only holds catalog shards',
+  `select public.admin_match_listing('v1|901|0', p_lot => array[${lotIds[0]}, 999999]::bigint[])`, 'in the catalog');
+await db.exec(`select public.admin_match_listing('v1|901|0', p_ignore => true)`);
+l = (await db.query(`select lot_shard_ids from public.ebay_listings where item_id = 'v1|901|0'`)).rows[0];
+ok('ignoring clears the lot', l.lot_shard_ids === null);
+l = await listing();
+ok('ignoring a listing unmatches it', l.shard_id === null && l.set_id === null && l.matched_by === null);
+ok('admins see their decisions',
+  (await db.query(`select ignored from public.ebay_manual_matches where item_id = 'v1|901|0'`)).rows[0]?.ignored === true);
+await as('authenticated', BOB);
+ok('collectors cannot see decisions', (await db.query(`select count(*)::int n from public.ebay_manual_matches`)).rows[0].n === 0);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_clear_listing_match('v1|901|0')`);
+ok('clearing a decision forgets it',
+  (await db.query(`select count(*)::int n from public.ebay_manual_matches`)).rows[0].n === 0 && (await listing()).matched_by === null);
+await db.exec(`select public.admin_match_listing('v1|901|0', ${shardC1})`);
+await asOwner();
+await errs('a hand match needs a shard or a set',
+  `insert into public.ebay_manual_matches (item_id) values ('v1|777|0')`, 'check');
+await db.exec(`delete from public.ebay_listings where item_id = 'v1|901|0'`);
+ok('decisions go when the listing ends',
+  (await db.query(`select count(*)::int n from public.ebay_manual_matches where item_id = 'v1|901|0'`)).rows[0].n === 0);
+
 await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);

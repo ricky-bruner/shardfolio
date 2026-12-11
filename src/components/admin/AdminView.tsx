@@ -7,8 +7,9 @@ import { DEPLOY_URL } from "@/lib/admin";
 import { PageBand } from "../PageBand";
 import { AddSet } from "./AddSet";
 import { CatalogEditor } from "./CatalogEditor";
+import { EbayReview } from "./EbayReview";
 
-type Tab = "catalog" | "add";
+type Tab = "catalog" | "add" | "ebay";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
@@ -43,6 +44,7 @@ export function AdminView() {
             [
               ["catalog", "Catalog"],
               ["add", "Add a set"],
+              ["ebay", "eBay"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -68,7 +70,9 @@ export function AdminView() {
         </p>
       </PageBand>
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
-        {tab === "catalog" ? <CatalogEditor /> : <AddSet onAdded={() => setTab("catalog")} />}
+        {tab === "catalog" && <CatalogEditor />}
+        {tab === "add" && <AddSet onAdded={() => setTab("catalog")} />}
+        {tab === "ebay" && <EbayReview />}
       </section>
     </>
   );

@@ -19,6 +19,8 @@ export type EbayListing = {
   set_id: number | null;
   /** That set's finish, if the title says. */
   set_rarity: string | null;
+  /** A lot: several named shards sold together for one price. */
+  lot_shard_ids: number[] | null;
   /** Price and shipping in US dollars at the day's rate; null if unknown. */
   price_usd: number | null;
   shipping_usd: number | null;
@@ -36,7 +38,7 @@ export async function loadAllEbayListings(): Promise<EbayMarketListing[]> {
   const { data, error } = await supabase
     .from("ebay_listings")
     .select(
-      "item_id, shard_id, set_id, set_rarity, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, listed_at, first_seen_at, last_seen_at",
+      "item_id, shard_id, set_id, set_rarity, lot_shard_ids, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, listed_at, first_seen_at, last_seen_at",
     )
     .limit(5000);
   if (error) throw error;
@@ -78,21 +80,42 @@ export function formatMoney(n: number, currency: string) {
 
 /** Listings for one shard, cheapest (with shipping, in dollars) first:
  *  the shard on its own, and whole sets of its finish that include it. */
+/** The other shards in a lot, named for the shard panel. */
+export type LotShard = { shard_id: number; display_name: string; rarity_code: string };
+export type ShardEbayListing = EbayListing & { lot: LotShard[] };
+
+/** One shard's listings: its own, its set's, then lots it's in. Lots come
+ *  last, since their price covers several shards. */
 export async function loadEbayListings(shard: {
   shard_id: number;
   set_id: number;
   rarity_code: string;
-}): Promise<EbayListing[]> {
+}): Promise<ShardEbayListing[]> {
   const { data, error } = await supabase
     .from("ebay_listings")
     .select(
-      "item_id, set_id, set_rarity, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, last_seen_at",
+      "item_id, set_id, set_rarity, lot_shard_ids, title, price, currency, shipping, price_usd, shipping_usd, auction, best_offer, ends_at, country, url, image_url, last_seen_at",
     )
     .or(
-      `shard_id.eq.${shard.shard_id},and(set_id.eq.${shard.set_id},or(set_rarity.is.null,set_rarity.eq.${shard.rarity_code}))`,
+      `shard_id.eq.${shard.shard_id},lot_shard_ids.cs.{${shard.shard_id}},and(set_id.eq.${shard.set_id},or(set_rarity.is.null,set_rarity.eq.${shard.rarity_code}))`,
     );
   if (error) throw error;
-  return (data ?? []).map(numbers).sort((a, b) => totalUsd(a) - totalUsd(b));
+  const list = (data ?? []).map(numbers);
+  const others = [...new Set(list.flatMap((l) => l.lot_shard_ids ?? []))].filter((id) => id !== shard.shard_id);
+  const names = new Map<number, LotShard>();
+  if (others.length) {
+    const { data: rows } = await supabase
+      .from("shard_catalog")
+      .select("shard_id, display_name, rarity_code")
+      .in("shard_id", others);
+    for (const r of (rows ?? []) as LotShard[]) names.set(r.shard_id, r);
+  }
+  return list
+    .map((l) => ({
+      ...l,
+      lot: (l.lot_shard_ids ?? []).filter((id: number) => id !== shard.shard_id).flatMap((id: number) => names.get(id) ?? []),
+    }))
+    .sort((a, b) => Number(!!a.lot_shard_ids) - Number(!!b.lot_shard_ids) || totalUsd(a) - totalUsd(b));
 }
 
 /** "3 hours ago", for when the listings were last checked. */

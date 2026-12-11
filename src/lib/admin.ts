@@ -203,3 +203,93 @@ export async function addSet(payload: NewSetPayload): Promise<{ slug: string } |
   if (error) return { error: error.message };
   return { slug: data as string };
 }
+
+// --- eBay match review ---------------------------------------------------------
+
+export type ReviewListing = {
+  item_id: string;
+  title: string;
+  price: number;
+  currency: string;
+  country: string | null;
+  url: string;
+  image_url: string | null;
+  shard_id: number | null;
+  set_id: number | null;
+  set_rarity: RarityCode | null;
+  /** Several shards sold together, matched by hand. */
+  lot_shard_ids: number[] | null;
+  matched_by: "code" | "name" | "set" | "manual" | null;
+  /** An admin's decision, if any (ignored listings have no match). */
+  decision: { ignored: boolean } | null;
+};
+
+export async function loadReviewListings(): Promise<ReviewListing[]> {
+  const [listings, manual] = await Promise.all([
+    supabase
+      .from("ebay_listings")
+      .select("item_id, title, price, currency, country, url, image_url, shard_id, set_id, set_rarity, lot_shard_ids, matched_by")
+      .order("title")
+      .range(0, 9999),
+    supabase.from("ebay_manual_matches").select("item_id, ignored").range(0, 9999),
+  ]);
+  if (listings.error) throw new Error(listings.error.message);
+  // Before the review migration runs, there are no decisions to show.
+  const decided = new Map((manual.data ?? []).map((m) => [m.item_id as string, { ignored: m.ignored as boolean }]));
+  return (listings.data as Omit<ReviewListing, "decision">[]).map((l) => ({
+    ...l,
+    price: Number(l.price),
+    decision: decided.get(l.item_id) ?? null,
+  }));
+}
+
+export type MatchChoice =
+  | { shard_id: number }
+  | { set_id: number; set_rarity: RarityCode | null }
+  | { lot: number[] }
+  | { ignore: true };
+
+export async function matchListing(itemId: string, choice: MatchChoice): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_match_listing", {
+    p_item_id: itemId,
+    p_shard_id: "shard_id" in choice ? choice.shard_id : null,
+    p_set_id: "set_id" in choice ? choice.set_id : null,
+    p_set_rarity: "set_id" in choice ? choice.set_rarity : null,
+    p_ignore: "ignore" in choice,
+    p_lot: "lot" in choice ? choice.lot : null,
+  });
+  return error?.message ?? null;
+}
+
+export async function clearListingMatch(itemId: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_clear_listing_match", { p_item_id: itemId });
+  return error?.message ?? null;
+}
+
+// --- Nicknames (design_aliases) -------------------------------------------------
+
+export type Alias = { id: number; design_id: number; alias: string };
+
+export async function loadAliases(): Promise<Alias[]> {
+  const { data, error } = await supabase.from("design_aliases").select("id, design_id, alias").order("alias").range(0, 9999);
+  if (error) throw new Error(error.message);
+  return data as Alias[];
+}
+
+export async function addAlias(designId: number, alias: string): Promise<Alias | { error: string }> {
+  const { data, error } = await supabase
+    .from("design_aliases")
+    .insert({ design_id: designId, alias: alias.trim() })
+    .select("id, design_id, alias")
+    .single();
+  if (error) {
+    return { error: /duplicate|unique/i.test(error.message) ? "That design already has this nickname." : error.message };
+  }
+  return data as Alias;
+}
+
+export async function removeAlias(id: number): Promise<string | null> {
+  const { data, error } = await supabase.from("design_aliases").delete().eq("id", id).select("id");
+  if (error) return error.message;
+  return data?.length ? null : "the database refused the change (are you still signed in as an admin?)";
+}

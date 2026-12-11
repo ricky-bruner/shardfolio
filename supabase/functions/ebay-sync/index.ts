@@ -130,11 +130,14 @@ Deno.serve(async (req) => {
 
   try {
     // The catalog and nicknames, for matching.
-    const [{ data: shards, error: e1 }, { data: aliases, error: e2 }] = await Promise.all([
+    const [{ data: shards, error: e1 }, { data: aliases, error: e2 }, { data: manual, error: e3 }] = await Promise.all([
       db.from("shard_catalog").select("shard_id, item_code, design_id, design_name, display_name, creator, rarity_code, set_id, set_name, drop_type_code"),
       db.from("design_aliases").select("design_id, alias"),
+      // An admin's decision about a listing wins over the matcher.
+      db.from("ebay_manual_matches").select("item_id, shard_id, set_id, set_rarity, lot_shard_ids, ignored"),
     ]);
-    if (e1 || e2) throw new Error(`catalog: ${(e1 ?? e2)!.message}`);
+    if (e1 || e2 || e3) throw new Error(`catalog: ${(e1 ?? e2 ?? e3)!.message}`);
+    const decided = new Map((manual ?? []).map((m) => [m.item_id as string, m]));
     const nick = new Map<number, string[]>();
     for (const a of aliases ?? []) nick.set(a.design_id, [...(nick.get(a.design_id) ?? []), a.alias]);
     const catalog = (shards ?? []).map((s) => ({ ...s, aliases: nick.get(s.design_id) ?? [] })) as MatchShard[];
@@ -166,13 +169,25 @@ Deno.serve(async (req) => {
       const currency = s.price?.currency ?? "USD";
       const shipping = ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null;
       const image = s.image?.imageUrl ?? s.thumbnailImages?.[0]?.imageUrl ?? null;
-      const m = match(s.title);
+      const d = decided.get(s.itemId);
+      const m = d ? null : match(s.title);
       rows.push({
         item_id: s.itemId,
-        shard_id: m && m.how !== "set" ? m.shard_id : null,
-        set_id: m?.how === "set" ? m.set_id : null,
-        set_rarity: m?.how === "set" ? m.rarity : null,
-        matched_by: m?.how ?? null,
+        ...(d
+          ? {
+              shard_id: d.shard_id,
+              set_id: d.set_id,
+              set_rarity: d.set_rarity,
+              lot_shard_ids: d.lot_shard_ids,
+              matched_by: d.ignored ? null : "manual",
+            }
+          : {
+              shard_id: m && m.how !== "set" ? m.shard_id : null,
+              set_id: m?.how === "set" ? m.set_id : null,
+              set_rarity: m?.how === "set" ? m.rarity : null,
+              lot_shard_ids: null,
+              matched_by: m?.how ?? null,
+            }),
         title: s.title.slice(0, 200),
         price,
         currency,
@@ -199,9 +214,11 @@ Deno.serve(async (req) => {
         matches: rows
           .filter((r) => r.matched_by)
           .map((r) =>
-            r.set_id
-              ? `${setNames.get(r.set_id)} · whole ${r.set_rarity ?? "?"} set  <=  ${r.title}`
-              : `${names.get(r.shard_id!)}  <=  ${r.title}`,
+            r.lot_shard_ids
+              ? `lot of ${r.lot_shard_ids.map((id: number) => names.get(id)).join(", ")}  <=  ${r.title}`
+              : r.set_id
+                ? `${setNames.get(r.set_id)} · whole ${r.set_rarity ?? "?"} set  <=  ${r.title}`
+                : `${names.get(r.shard_id!)}  <=  ${r.title}`,
           )
           .sort(),
         unmatched: rows.filter((r) => !r.matched_by).map((r) => r.title).sort(),

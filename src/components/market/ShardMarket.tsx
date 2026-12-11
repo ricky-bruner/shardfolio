@@ -26,7 +26,7 @@ import {
   type ShardSale,
   type Venue,
 } from "@/lib/market";
-import { ago, formatMoney, loadEbayListings, type EbayListing } from "@/lib/ebay";
+import { ago, formatMoney, loadEbayListings, type EbayListing, type ShardEbayListing } from "@/lib/ebay";
 import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
 import { Avatar } from "../UserMenu";
@@ -321,7 +321,7 @@ export function EbayPrice({ listing: l, stacked }: { listing: EbayListing; stack
 
 function OnEbay({ shard }: { shard: CatalogShard }) {
   const shardId = shard.shard_id;
-  const [state, setState] = useState<{ id: number; list: EbayListing[] | null }>({ id: shardId, list: null });
+  const [state, setState] = useState<{ id: number; list: ShardEbayListing[] | null }>({ id: shardId, list: null });
   const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
@@ -369,6 +369,12 @@ function OnEbay({ shard }: { shard: CatalogShard }) {
                   {l.title}
                 </span>
                 <span className="block text-xs text-muted">
+                  {l.lot_shard_ids && (
+                    <span className="font-medium text-ink" title="One price for the whole lot">
+                      In a lot of {l.lot_shard_ids.length}
+                      {l.lot.length > 0 && ` with ${andList(l.lot.map((s) => s.display_name))}`} ·{" "}
+                    </span>
+                  )}
                   {l.set_id != null && (
                     <span className="font-medium text-ink">
                       {l.set_rarity ? `Whole ${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "Whole set, finish not stated"} ·{" "}
@@ -875,4 +881,9 @@ function shortDate(iso: string, withYear = false) {
     day: "numeric",
     ...(withYear ? { year: "numeric" } : {}),
   });
+}
+
+/** "A", "A and B", "A, B and C". */
+function andList(names: string[]) {
+  return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }

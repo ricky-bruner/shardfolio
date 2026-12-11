@@ -9,6 +9,7 @@ import { EbayPrice } from "./ShardMarket";
 import { countryName } from "@/lib/market";
 import { useAuth } from "@/lib/auth";
 import { Chip } from "../CatalogBrowser";
+import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { openMarket } from "./ShardMarket";
 
 type Sort = "newest" | "low" | "high" | "ending";
@@ -92,7 +93,7 @@ export function EbayBrowser({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <input
           type="search"
           value={q}
@@ -104,7 +105,30 @@ export function EbayBrowser({
           aria-label="Search eBay listings"
           className="h-10 w-full max-w-sm rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
         />
-        <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+        <PhoneSelect
+          label="Show"
+          value={wishOnly ? "wish" : matchedOnly ? "matched" : "all"}
+          onChange={(v) => {
+            setMatchedOnly(v !== "all");
+            setWishOnly(v === "wish");
+            reset();
+          }}
+          options={[
+            { value: "all", label: "All listings" },
+            { value: "matched", label: "Matched only" },
+            ...(user ? [{ value: "wish", label: "On my wishlist" }] : []),
+          ]}
+        />
+        <PhoneSelect
+          label="Rarity"
+          value={rarity ?? "all"}
+          onChange={(v) => {
+            setRarity(v === "all" ? null : (v as RarityCode));
+            reset();
+          }}
+          options={[{ value: "all", label: "All rarities" }, ...RARITIES.map((r) => ({ value: r, label: RARITY_LABEL[r] }))]}
+        />
+        <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
           <Chip
             active={matchedOnly}
             onClick={() => {
@@ -116,7 +140,7 @@ export function EbayBrowser({
             Matched
           </Chip>
         </div>
-        <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+        <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
           <Chip active={rarity === null} onClick={() => setRarity(null)}>
             All rarities
           </Chip>
@@ -134,7 +158,7 @@ export function EbayBrowser({
           ))}
         </div>
         {user && (
-          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+          <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
             <Chip
               active={wishOnly}
               onClick={() => {
@@ -147,6 +171,7 @@ export function EbayBrowser({
             </Chip>
           </div>
         )}
+        <div className={`${HALF_ON_PHONE} sm:ml-auto`}>
         <select
           value={sort}
           onChange={(e) => {
@@ -154,7 +179,7 @@ export function EbayBrowser({
             reset();
           }}
           aria-label="Sort eBay listings"
-          className="select-pill ml-auto h-10 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+          className={SELECT}
         >
           {SORTS.map((s) => (
             <option key={s.value} value={s.value}>
@@ -162,6 +187,7 @@ export function EbayBrowser({
             </option>
           ))}
         </select>
+        </div>
       </div>
 
       {list && (
@@ -181,7 +207,7 @@ export function EbayBrowser({
       )}
 
       {shown.length > 0 && (
-        <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="mt-6 tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {shown.slice(0, limit).map((l) => (
             <EbayTile
               key={l.item_id}

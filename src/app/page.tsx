@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CatalogBrowser } from "@/components/CatalogBrowser";
+import { CatalogTabs } from "@/components/BandTabs";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
 import { getCatalog, groupIntoSets, unreleased } from "@/lib/catalog";
@@ -17,9 +18,10 @@ export default async function CatalogPage() {
   return (
     <main>
       {/* ---------- Showcase band ---------- */}
-      <PageBand className="grid items-center gap-10 py-14 md:grid-cols-[1.05fr_1fr] md:py-20">
+      <PageBand className="grid items-center gap-8 py-8 sm:gap-10 sm:py-14 md:grid-cols-[1.05fr_1fr] md:py-20">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+          <CatalogTabs active="shards" />
+          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff] sm:mt-8">
             The fan-made Shard catalog
           </p>
           <h1 className="font-display mt-4 text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-6xl">

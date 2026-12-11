@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { useAuth } from "@/lib/auth";
 import { type Offer, useCollection } from "@/lib/collection";
 import { collectorHref } from "@/lib/collector";
-import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
+import { RARITY_LABEL, unreleased, type CatalogShard, type RarityCode } from "@/lib/catalog";
+import { OwnControls } from "../OwnControls";
 import {
   countryName,
   deleteSale,
@@ -152,15 +153,15 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   useEffect(reloadOffers, [reloadOffers]);
 
   return (
-    <div className="grid gap-6 p-6 sm:grid-cols-[9rem_minmax(0,1fr)]">
+    <div className="grid gap-6 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-6">
       <div className="hidden sm:block">
         <ShardArt shard={shard} width={300} priority tag />
       </div>
       <div className="min-w-0">
-        <div className="flex items-start justify-between gap-4">
-          <div className="min-w-0">
+        <div className="flex items-start justify-between gap-3 sm:gap-4">
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{shard.creator}</p>
-            <h2 className="font-display mt-1 text-2xl leading-tight font-bold">{shard.display_name}</h2>
+            <h2 className="font-display mt-1 text-xl leading-tight font-bold sm:text-2xl">{shard.display_name}</h2>
             <p className="mt-1 font-mono text-[11px] tracking-wide text-muted">
               {shard.item_code} · {shard.rarity}
             </p>
@@ -180,6 +181,17 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           >
             ×
           </button>
+        </div>
+
+        {/* Phones: the art under the details, with your controls beside it
+            (desktop has the art in its own column, and the controls on the cards). */}
+        <div className="mt-4 flex items-start gap-4 sm:hidden">
+          <div className="w-[58%] shrink-0">
+            <ShardArt shard={shard} width={400} priority tag />
+          </div>
+          <div className="min-w-0 flex-1">
+            <OwnControls shardId={shard.shard_id} name={shard.display_name} size="md" canOwn={!unreleased(shard)} stacked />
+          </div>
         </div>
 
         <div className="mt-5 rounded-xl border border-line bg-surface p-4">

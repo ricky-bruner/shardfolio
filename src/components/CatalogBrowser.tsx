@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect } from "./Filters";
 import {
   RARITY_LABEL,
   type CatalogSet,
@@ -93,9 +94,9 @@ export function CatalogBrowser({ sets }: Props) {
   return (
     <div>
       {/* ---------- Filters ---------- */}
-      <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 shadow-[0_8px_16px_-14px_rgb(23_21_28/0.35)] backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="z-10 -mx-4 sm:sticky sm:top-14 border-b border-line bg-paper/92 px-4 py-3 shadow-[0_8px_16px_-14px_rgb(23_21_28/0.35)] backdrop-blur sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-52 flex-1 sm:max-w-xs">
+          <label className="relative basis-full sm:min-w-52 sm:flex-1 sm:basis-auto sm:max-w-xs">
             <span className="sr-only">Search shards</span>
             <svg
               className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted"
@@ -112,11 +113,27 @@ export function CatalogBrowser({ sets }: Props) {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search name, set or item code"
-              className="h-9 w-full rounded-full border border-line bg-surface pr-4 pl-9 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft"
+              className="h-10 w-full rounded-full border border-line bg-surface pr-4 pl-9 text-sm outline-none placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent-soft sm:h-9"
             />
           </label>
 
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+          <PhoneSelect
+            label="Drop type"
+            value={dropType}
+            onChange={setDropType}
+            options={[{ value: ALL, label: "All drops" }, ...dropTypes.map((dt) => ({ value: dt.code, label: dt.name }))]}
+          />
+          <PhoneSelect
+            label="Rarity"
+            value={rarities.size === 0 ? ALL : rarities.size === 1 ? [...rarities][0] : "some"}
+            onChange={(v) => setRarities(v === ALL || v === "some" ? new Set() : new Set([v as RarityCode]))}
+            options={[
+              { value: ALL, label: "All rarities" },
+              ...(["C", "R", "U"] as RarityCode[]).map((c) => ({ value: c, label: RARITY_LABEL[c] })),
+              { value: "some", label: "Several rarities", hidden: true },
+            ]}
+          />
+          <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]`}>
             <Chip active={dropType === ALL} onClick={() => setDropType(ALL)}>
               All drops
             </Chip>
@@ -131,7 +148,7 @@ export function CatalogBrowser({ sets }: Props) {
             ))}
           </div>
 
-          <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+          <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]`}>
             {(["C", "R", "U"] as RarityCode[]).map((code) => (
               <Chip
                 key={code}
@@ -150,12 +167,12 @@ export function CatalogBrowser({ sets }: Props) {
             ))}
           </div>
 
-          <label>
+          <label className={HALF_ON_PHONE}>
             <span className="sr-only">Brand</span>
             <select
               value={creator}
               onChange={(e) => setCreator(e.target.value)}
-              className="select-pill h-9 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+              className="select-pill h-10 w-full rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent sm:h-9 sm:w-auto"
             >
               <option value={ALL}>All brands</option>
               {creators.map((c) => (
@@ -167,12 +184,12 @@ export function CatalogBrowser({ sets }: Props) {
           </label>
 
           {signedIn && (
-            <label>
+            <label className={HALF_ON_PHONE}>
               <span className="sr-only">Show</span>
               <select
                 value={ownership}
                 onChange={(e) => setOwnership(e.target.value as OwnershipFilter)}
-                className="select-pill h-9 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+                className="select-pill h-10 w-full rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent sm:h-9 sm:w-auto"
               >
                 <option value="all">All shards</option>
                 <option value="owned">Owned</option>
@@ -184,7 +201,7 @@ export function CatalogBrowser({ sets }: Props) {
             </label>
           )}
 
-          <div className="ml-auto flex items-center gap-3 text-sm text-muted">
+          <div className="ml-auto flex items-center gap-3 text-xs text-muted sm:text-sm">
             <span>
               {shardCount} shard{shardCount === 1 ? "" : "s"} · {visible.length} set
               {visible.length === 1 ? "" : "s"}
@@ -285,7 +302,7 @@ function SetSection({ set, shards }: { set: CatalogSet; shards: CatalogSet["shar
 
 function TileGrid({ shards }: { shards: CatalogSet["shards"] }) {
   return (
-    <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+    <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {shards.map((shard) => (
         <ShardTile key={shard.shard_id} shard={shard} />
       ))}

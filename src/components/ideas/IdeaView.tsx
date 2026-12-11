@@ -142,7 +142,7 @@ export function IdeaView({ shards }: { shards: CatalogShard[] }) {
 
   return (
     <>
-      <PageBand className="grid items-center gap-8 py-10 md:grid-cols-[1.2fr_1fr] md:py-14">
+      <PageBand className="grid items-center gap-5 py-6 sm:gap-8 sm:py-10 md:grid-cols-[1.2fr_1fr] md:py-14">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
             {card.maker_name ? `${card.maker_name} · ` : ""}Set idea · {card.drop_type}
@@ -226,9 +226,9 @@ export function IdeaView({ shards }: { shards: CatalogShard[] }) {
         />
       </PageBand>
 
-      <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-5 pb-12 sm:pt-10 sm:px-6">
         {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-        <ol className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
+        <ol className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
           {rarities.map((r, i) => {
             const art = slots.get(i + 1);
             return (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { CatalogTabs } from "@/components/BandTabs";
 import { MisprintTile } from "@/components/Misprints";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { getCatalog, groupIntoSets, type CatalogShard, type Misprint } from "@/lib/catalog";
@@ -22,8 +23,9 @@ export default async function OdditiesPage() {
 
   return (
     <main>
-      <PageBand className="py-10 md:py-14">
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Known misprints</p>
+      <PageBand className="py-6 sm:py-10 md:py-14">
+        <CatalogTabs active="oddities" />
+        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Known misprints</p>
         <h1 className="font-display mt-2 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
           Oddities
         </h1>
@@ -37,7 +39,7 @@ export default async function OdditiesPage() {
         </dl>
       </PageBand>
 
-      <div className="mx-auto max-w-7xl space-y-14 px-4 pt-10 pb-12 sm:px-6">
+      <div className="mx-auto max-w-7xl space-y-14 px-4 pt-5 pb-12 sm:pt-10 sm:px-6">
         {all.length === 0 && (
           <p className="py-16 text-center text-muted">No misprints recorded yet.</p>
         )}
@@ -62,7 +64,7 @@ function Group({
     <section>
       <h2 className="font-display text-2xl font-bold tracking-tight">{title}</h2>
       <p className="mt-1 text-sm text-muted">{note}</p>
-      <div className="mt-6 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+      <div className="mt-6 tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         {items.map(({ m, s }) => (
           <MisprintTile key={m.id} misprint={m} shard={s} showSet />
         ))}

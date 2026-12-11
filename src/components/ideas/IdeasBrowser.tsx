@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { CommunityTabs } from "@/components/community/CommunityTabs";
+import { CHIPS_FROM_SM, PhoneSelect } from "@/components/Filters";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { useAuth } from "@/lib/auth";
 import type { CatalogShard } from "@/lib/catalog";
@@ -103,7 +104,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
 
   return (
     <>
-      <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
+      <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
         <div>
           <CommunityTabs active="ideas" />
           <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
@@ -126,13 +127,13 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
         </Link>
       </PageBand>
 
-      <div className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-5 pb-12 sm:pt-10 sm:px-6">
         {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
         <section>
           <div className="flex flex-wrap items-center justify-between gap-3">
             {user ? (
-              <div className="flex gap-1 rounded-full border border-line bg-surface p-1" role="group" aria-label="Whose ideas">
+              <div className="flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]" role="group" aria-label="Whose ideas">
                 <ViewTab active={showing === "community"} onClick={() => setView("community")} count={data ? community.length : null}>
                   Community
                 </ViewTab>
@@ -143,8 +144,23 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
             ) : (
               <h2 className="font-display text-2xl font-bold tracking-tight">Community ideas</h2>
             )}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 sm:w-auto">
+              <PhoneSelect
+                label="Drop type"
+                value={drop ?? "all"}
+                onChange={(v) => setDrop(v === "all" ? null : v)}
+                options={[{ value: "all", label: "All drops" }, ...IDEA_DROP_TYPES.map((d) => ({ value: d.code, label: d.name }))]}
+              />
+              <PhoneSelect
+                label="Sort ideas"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "top", label: "Most wanted" },
+                  { value: "new", label: "Newest" },
+                ]}
+              />
+              <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
                 <Chip active={drop === null} onClick={() => setDrop(null)}>
                   All drops
                 </Chip>
@@ -154,7 +170,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
                   </Chip>
                 ))}
               </div>
-              <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+              <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
                 <Chip active={sort === "top"} onClick={() => setSort("top")}>
                   Most wanted
                 </Chip>

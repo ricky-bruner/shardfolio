@@ -37,7 +37,7 @@ export function AccountView({ shards }: { shards: ExportShard[] }) {
 
   if (!ready) {
     return (
-      <PageBand className="py-16">
+      <PageBand className="py-10 sm:py-16">
         <p className="text-white/60">Loading your account…</p>
       </PageBand>
     );
@@ -94,7 +94,7 @@ function AccountBand({
   subtitle?: string | null;
 }) {
   return (
-    <PageBand className="py-10 md:py-12">
+    <PageBand className="py-6 sm:py-10 md:py-12">
       <div className="flex items-center gap-5">
         {avatar && (
           <span className="rounded-full p-1 ring-2 ring-white/20">

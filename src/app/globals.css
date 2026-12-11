@@ -586,3 +586,60 @@ body {
 .idea-stacks .shard-frame { padding: 1px; }
 .idea-stacks .shard-frame > img,
 .idea-stacks .shard-frame > .shard-placeholder { border-radius: calc(0.7rem - 1px); }
+
+/* While a modal (the shard panel, bulk offers) is open, the page behind it
+   stays put, and scrolling that reaches the end of the modal stops there
+   instead of carrying on into the page. */
+html {
+  /* Keep the scrollbar's space, so locking the page doesn't shift it sideways. */
+  scrollbar-gutter: stable;
+}
+html:has(dialog[open]:modal) {
+  overflow: hidden;
+}
+dialog,
+dialog .overflow-auto,
+dialog .overflow-y-auto {
+  overscroll-behavior: contain;
+}
+
+/* Card grids sit three to a row on phones, so their captions step down a
+   size there; item codes stay on one line. */
+@media (max-width: 639.98px) {
+  .tile-grid .rarity-tag {
+    top: 0.3rem;
+    left: 0.3rem;
+    padding: 0.1rem 0.28rem;
+    font-size: 0.5rem;
+    letter-spacing: 0.04em;
+  }
+  .tile-grid figcaption .text-sm {
+    font-size: 0.75rem;
+    line-height: 1.25;
+  }
+  .tile-grid figcaption .text-xs {
+    font-size: 0.6875rem;
+  }
+  .tile-grid figcaption .font-mono {
+    font-size: 0.5rem;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Small thumbnails (list rows): a thin border, tighter corners and a quiet
+   shadow, so the frame doesn't swallow the art at 40px wide. */
+.shard-thumb .shard-frame,
+.shard-thumb .shard-frame[data-rarity] {
+  border-radius: 0.3rem;
+  padding: 1px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+}
+.shard-thumb .shard-frame > img,
+.shard-thumb .shard-frame > .shard-placeholder,
+.shard-thumb .shard-frame::after,
+.shard-thumb .shard-frame[data-rarity]::after {
+  border-radius: calc(0.3rem - 1px);
+}

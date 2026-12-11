@@ -46,7 +46,7 @@ export function BulkOffersButton({ shards }: { shards: CatalogShard[] }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(64rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50 sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:max-w-[calc(100%-6px-2em)] sm:rounded-2xl"
       >
         {open && <BulkOffers shards={shards} onClose={() => dialog.current?.close()} />}
       </dialog>
@@ -244,7 +244,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
     const priced = b.offer === "sale" || b.offer === "either";
     return (
       <div
-        className={`flex items-center gap-2 border-l border-line pl-4 ${bundleChanges.has(g.key) ? "rounded-r-full bg-accent-soft/50 py-0.5 pr-1" : ""}`}
+        className={`flex flex-wrap items-center gap-2 sm:border-l sm:border-line sm:pl-4 ${bundleChanges.has(g.key) ? "rounded-r-full bg-accent-soft/50 py-0.5 pr-1" : ""}`}
       >
         <span className="text-xs text-muted">Whole set</span>
         <select
@@ -296,23 +296,30 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
     const v = values?.get(s.shard_id)?.value;
     const priced = d.offer === "sale" || d.offer === "either";
     return (
-      <tr key={s.shard_id} className={changes.has(s.shard_id) ? "bg-accent-soft/30" : ""}>
-        <td className="py-2 pr-3 pl-1">
+      <tr
+        key={s.shard_id}
+        className={`grid grid-cols-[minmax(0,1fr)_3rem_4.5rem] items-end gap-x-2 gap-y-2 px-1 py-3 sm:table-row sm:p-0 ${changes.has(s.shard_id) ? "bg-accent-soft/30" : ""}`}
+      >
+        <td className="min-w-0 sm:table-cell self-center sm:py-2 sm:pr-3 sm:pl-1">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="w-8 shrink-0">
+            <div className="shard-thumb w-10 shrink-0">
               <ShardArt shard={s} width={100} />
             </div>
             <div className="min-w-0">
               <p className="truncate font-medium" title={s.display_name}>
                 {s.display_name}
               </p>
-              <p className="truncate font-mono text-[10.5px] text-muted">
-                {s.item_code} · {s.creator}
+              {/* Phones: brand, then the item code on its own line, so neither is cut off. */}
+              <p className="truncate text-xs text-muted sm:hidden">{s.creator}</p>
+              <p className="mt-0.5 truncate font-mono text-[8.5px] text-muted sm:mt-0 sm:text-[10.5px]">
+                {s.item_code}
+                <span className="hidden sm:inline"> · {s.creator}</span>
               </p>
             </div>
           </div>
         </td>
-        <td className="py-2 pr-3 text-right tabular-nums">
+        <td className="min-w-0 self-start text-right tabular-nums sm:table-cell sm:py-2 sm:pr-3">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted sm:hidden">Own</span>
           {h.qty_owned}
           {h.qty_owned === 1 && (
             <span className="block text-[10.5px] font-medium whitespace-nowrap text-amber-700">
@@ -320,8 +327,12 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             </span>
           )}
         </td>
-        <td className="py-2 pr-5 text-right text-muted tabular-nums">{v ? formatUsd(v) : "–"}</td>
-        <td className="py-2 pr-3">
+        <td className="min-w-0 sm:table-cell self-start text-right text-muted tabular-nums sm:py-2 sm:pr-5">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted sm:hidden">Value</span>
+          {v ? formatUsd(v) : "–"}
+        </td>
+        <td className="min-w-0 sm:table-cell sm:py-2 sm:pr-3">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted sm:hidden">Offer</span>
           <select
             value={d.offer}
             onChange={(e) => setDraft(s.shard_id, { offer: e.target.value as Offer | "" })}
@@ -334,7 +345,8 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             <option value="either">For sale or trade</option>
           </select>
         </td>
-        <td className="py-2 pr-3">
+        <td className="min-w-0 sm:table-cell sm:py-2 sm:pr-3">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted sm:hidden">Copies</span>
           <input
             type="number"
             min="1"
@@ -347,7 +359,8 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             className={field}
           />
         </td>
-        <td className="py-2 pr-3">
+        <td className="min-w-0 sm:table-cell sm:py-2 sm:pr-3">
+          <span className="mb-0.5 block text-[10px] font-medium uppercase tracking-wide text-muted sm:hidden">Asking $</span>
           <input
             type="number"
             min="1"
@@ -367,7 +380,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
 
   return (
     <form
-      className="flex h-[min(48rem,calc(100dvh-2rem))] flex-col"
+      className="flex h-dvh flex-col overflow-y-auto sm:h-[min(48rem,calc(100dvh-2rem))] sm:overflow-visible"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -388,11 +401,11 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
         }
       }}
     >
-      <div className="border-b border-line px-6 pt-6 pb-4">
+      <div className="border-b border-line px-4 pt-4 pb-3 sm:px-6 sm:pt-6 sm:pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 className="font-display text-2xl font-bold">Offer your duplicates</h2>
-            <p className="mt-1 text-sm text-muted">
+            <h2 className="font-display text-xl font-bold sm:text-2xl">Offer your duplicates</h2>
+            <p className="mt-1 text-xs text-muted sm:text-sm">
               Put spares up for trade or sale on the{" "}
               <Link href="/market/" className="font-medium text-accent hover:underline">
                 Marketplace
@@ -410,9 +423,9 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
           </button>
         </div>
 
-        <div className="mt-5 space-y-2 text-sm">
+        <div className="mt-3 space-y-2 text-sm sm:mt-5">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Show</span>
+            <span className="hidden w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted sm:inline">Show</span>
             <div className="flex gap-0.5 rounded-full border border-line p-0.5" role="group" aria-label="View">
               {(
                 [
@@ -437,14 +450,14 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
               onChange={(e) => setQ(e.target.value)}
               placeholder="Filter shards"
               aria-label="Filter shards"
-              className="h-8 w-52 rounded-full border border-line bg-transparent px-3 text-sm outline-none focus:border-accent"
+              className="h-8 min-w-0 flex-1 rounded-full border border-line bg-transparent px-3 text-sm outline-none focus:border-accent sm:w-52 sm:flex-none"
             />
             {dropTypes.length > 1 && (
               <select
                 value={dropType}
                 onChange={(e) => setDropType(e.target.value)}
                 aria-label="Filter by drop type"
-                className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+                className="select-pill h-8 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-full sm:flex-none sm:basis-auto border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
               >
                 <option value="">All drop types</option>
                 {dropTypes.map(([code, label]) => (
@@ -458,7 +471,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
               value={rarity}
               onChange={(e) => setRarity(e.target.value as RarityCode | "")}
               aria-label="Filter by rarity"
-              className="select-pill h-8 rounded-full border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
+              className="select-pill h-8 min-w-0 flex-1 basis-[calc(50%-0.25rem)] rounded-full sm:flex-none sm:basis-auto border border-line bg-transparent pl-3 text-sm outline-none focus:border-accent"
             >
               <option value="">All rarities</option>
               {(["C", "R", "U"] as const)
@@ -471,7 +484,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
             </select>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Change</span>
+            <span className="hidden w-16 shrink-0 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted sm:inline">Change</span>
             <span className="text-muted">
               {filtered ? `The ${visible.length} shown` : `All ${visible.length}`} to
             </span>
@@ -492,7 +505,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
               <option value="either">For sale or trade</option>
               <option value="none">Not offered</option>
             </select>
-            <span aria-hidden="true" className="mx-1 h-5 w-px bg-line" />
+            <span aria-hidden="true" className="mx-1 hidden h-5 w-px bg-line sm:block" />
             <button
               type="button"
               onClick={() =>
@@ -501,7 +514,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
                   return { copies: String(Math.max(1, h.qty_owned - 1)) };
                 })
               }
-              className="h-8 rounded-full px-3 font-medium text-ink hover:bg-ink/5"
+              className="h-8 rounded-full border border-line px-3 font-medium text-ink hover:bg-ink/5 sm:border-0"
             >
               Copies: all spares
             </button>
@@ -515,7 +528,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
                 })
               }
               title="Fill asking prices from each shard's value (for sale offers with sales on record)"
-              className="h-8 rounded-full px-3 font-medium text-ink hover:bg-ink/5 disabled:opacity-50"
+              className="h-8 rounded-full border border-line px-3 font-medium text-ink hover:bg-ink/5 disabled:opacity-50 sm:border-0"
             >
               Prices from values
             </button>
@@ -529,14 +542,14 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
         )}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6">
+      <div className="flex-none px-4 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:px-6">
         {owned.length === 0 ? (
           <p className="py-12 text-center text-muted">
             You haven&apos;t marked any shards as owned yet.
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead className="sticky top-0 z-[1] border-b border-line bg-paper text-left text-xs font-medium text-muted">
+          <table className="block w-full text-sm sm:table">
+            <thead className="sticky top-0 z-[1] hidden border-b border-line bg-paper text-left text-xs font-medium text-muted sm:table-header-group">
               <tr>
                 <th className="py-2 pr-3 pl-1 font-medium">Shard</th>
                 <th className="w-16 py-2 pr-3 text-right font-medium">Own</th>
@@ -547,12 +560,12 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
               </tr>
             </thead>
             {mode === "shard" ? (
-              <tbody className="divide-y divide-line">{visible.map(row)}</tbody>
+              <tbody className="block divide-y divide-line sm:table-row-group">{visible.map(row)}</tbody>
             ) : (
               groups.map((g) => (
-                <tbody key={g.key} className="divide-y divide-line">
-                  <tr>
-                    <td colSpan={6} className="pt-8 pb-3 pl-1">
+                <tbody key={g.key} className="block divide-y divide-line sm:table-row-group">
+                  <tr className="block sm:table-row">
+                    <td colSpan={6} className="block pt-6 pb-3 pl-1 sm:table-cell sm:pt-8">
                       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                         <div className="min-w-0">
                           <p className="font-display text-lg font-bold leading-tight">{g.label}</p>
@@ -572,7 +585,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
                             })()}
                           </p>
                         </div>
-                        <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:justify-end">
                           <label className="flex items-center gap-2">
                             <span className="text-xs text-muted">
                               {g.items.length === g.have ? "Each shard" : `These ${g.items.length}`}
@@ -615,7 +628,7 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 sticky bottom-0 mt-auto border-t border-line bg-paper px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:static sm:mt-0 sm:px-6 sm:py-4">
         <p className="text-sm text-muted">
           {offered} {offered === 1 ? "shard" : "shards"} offered
           {setsOffered > 0 && ` · ${setsOffered} ${setsOffered === 1 ? "set" : "sets"}`}

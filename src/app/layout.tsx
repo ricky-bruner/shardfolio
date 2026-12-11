@@ -3,6 +3,7 @@ import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
 import { AuthNotice } from "@/components/AuthNotice";
 import { Providers } from "@/components/Providers";
 import { SiteFooter } from "@/components/SiteFooter";
+import { MobileTabBar } from "@/components/MobileTabBar";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
@@ -54,12 +55,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">
+      <body className="flex min-h-full flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] sm:pb-0">
         <Providers>
           <SiteHeader />
           <AuthNotice />
           <div className="flex-1">{children}</div>
           <SiteFooter />
+          <MobileTabBar />
         </Providers>
       </body>
     </html>

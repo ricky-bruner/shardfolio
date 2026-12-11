@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -111,7 +112,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   }
   if (!collector) {
     return (
-      <PageBand className="py-16">
+      <PageBand className="py-10 sm:py-16">
         <p className="text-white/60">{error ?? "Loading collection…"}</p>
       </PageBand>
     );
@@ -139,7 +140,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
 
   return (
     <>
-      <PageBand className="grid items-center gap-10 py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+      <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
         <div className="min-w-0">
           {isMe && (
             <p className="mb-6 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/10 px-3.5 py-2 text-sm text-white/80">
@@ -225,8 +226,23 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-        <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+        <div className="z-10 -mx-4 flex border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:sticky sm:top-14 sm:-mx-6 sm:block sm:px-6">
+          <PhoneSelect
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "owned", label: `Owned (${owned.length})` },
+              { value: "sets", label: "Sets" },
+              { value: "favorites", label: `Favorites (${favorites.length})` },
+              { value: "wishlist", label: `Wishlist (${wishlist.length})` },
+              { value: "offering", label: `Offering (${offering.length + theirSets.length})` },
+              ...(!isMe ? [{ value: "trades" as const, label: trades ? `Trades (${tradeCount})` : "Trades" }] : []),
+              { value: "misprints", label: `Misprints (${misprints.length})` },
+              { value: "ideas", label: "Set ideas" },
+            ]}
+          />
+          <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
             </TabButton>
@@ -260,7 +276,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
           </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-5 sm:mt-8">
           {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
           {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
           {tab === "wishlist" && (
@@ -332,7 +348,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
           )}
           {tab === "misprints" &&
             (misprints.length ? (
-              <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {misprints.map(({ m, s }) => (
                   <MisprintTile key={m.id} misprint={m} shard={s} showSet ownerQty={collector.misprints.get(m.id) ?? 0} />
                 ))}

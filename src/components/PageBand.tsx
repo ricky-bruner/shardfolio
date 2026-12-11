@@ -1,7 +1,7 @@
 /** The dark showcase band used at the top of the main pages. */
 export function PageBand({
   children,
-  className = "py-12 md:py-16",
+  className = "py-8 sm:py-12 md:py-16",
 }: {
   children: React.ReactNode;
   className?: string;

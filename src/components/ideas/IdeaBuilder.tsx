@@ -113,7 +113,7 @@ export function IdeaBuilder({ shards }: { shards: CatalogShard[] }) {
 
   if (!user) {
     return (
-      <PageBand className="py-14 md:py-20">
+      <PageBand className="py-8 sm:py-14 md:py-20">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Set ideas</p>
         <h1 className="font-display mt-3 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
           Suggest a shard set
@@ -308,7 +308,7 @@ export function IdeaBuilder({ shards }: { shards: CatalogShard[] }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 pt-8 pb-16 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8 pb-16 sm:px-6">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <Link href="/ideas/" className="text-sm text-muted hover:text-ink">

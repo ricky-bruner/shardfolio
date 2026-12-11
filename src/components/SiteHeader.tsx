@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { UserMenu } from "./UserMenu";
 
+const NAV = [
+  { href: "/", label: "Catalog" },
+  { href: "/collection/", label: "My Collection" },
+  { href: "/community/", label: "Community" },
+  { href: "/market/", label: "Marketplace" },
+];
+
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-paper/85 backdrop-blur">
@@ -9,37 +16,16 @@ export function SiteHeader() {
           <Logo />
           <span className="font-display text-xl font-extrabold">Shardfolio</span>
         </Link>
-        <nav className="flex items-center gap-1 text-sm">
-          <Link
-            href="/"
-            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
-          >
-            Catalog
-          </Link>
-          <Link
-            href="/collection/"
-            className="rounded-full px-2.5 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:px-3"
-          >
-            My Collection
-          </Link>
-          <Link
-            href="/oddities/"
-            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
-          >
-            Oddities
-          </Link>
-          <Link
-            href="/community/"
-            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
-          >
-            Community
-          </Link>
-          <Link
-            href="/market/"
-            className="hidden rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface sm:block"
-          >
-            Marketplace
-          </Link>
+        <nav className="hidden items-center gap-1 text-sm sm:flex">
+          {NAV.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              className="rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface"
+            >
+              {n.label}
+            </Link>
+          ))}
         </nav>
         <div className="ml-auto shrink-0">
           <UserMenu />

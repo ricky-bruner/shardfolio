@@ -15,6 +15,7 @@ import {
   type ShardOffer,
 } from "@/lib/market";
 import { Chip } from "../CatalogBrowser";
+import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { BandStat, PageBand } from "../PageBand";
 import { ShardArt } from "../ShardTile";
 import { ListingLink, MarketArtButton } from "./ShardMarket";
@@ -154,7 +155,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
 
   return (
     <>
-      <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
+      <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
         <div>
           <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Marketplace
@@ -192,7 +193,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
         </div>
       </PageBand>
 
-      <div className="mx-auto max-w-7xl px-4 pt-8 pb-12 sm:px-6">
+      <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8 pb-12 sm:px-6">
         <div className="mb-6 flex gap-1 border-b border-line" role="tablist" aria-label="Where offers come from">
           {(
             [
@@ -220,7 +221,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
         <>
         {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <input
             type="search"
             value={q}
@@ -229,14 +230,32 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
             aria-label="Search offers"
             className="h-10 w-full max-w-sm rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
           />
-          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+          <PhoneSelect label="Offer type" value={kind} onChange={setKind} options={KINDS} />
+          <PhoneSelect
+            label="Rarity"
+            value={rarity ?? "all"}
+            onChange={(v) => setRarity(v === "all" ? null : (v as RarityCode))}
+            options={[{ value: "all", label: "All rarities" }, ...RARITIES.map((r) => ({ value: r, label: RARITY_LABEL[r] }))]}
+          />
+          {user && (
+            <PhoneSelect
+              label="Wishlist"
+              value={wishOnly ? "wish" : "any"}
+              onChange={(v) => setWishOnly(v === "wish")}
+              options={[
+                { value: "any", label: "Any shard" },
+                { value: "wish", label: "On my wishlist" },
+              ]}
+            />
+          )}
+          <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
             {KINDS.map((k) => (
               <Chip key={k.value} active={kind === k.value} onClick={() => setKind(k.value)}>
                 {k.label}
               </Chip>
             ))}
           </div>
-          <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+          <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
             <Chip active={rarity === null} onClick={() => setRarity(null)}>
               All rarities
             </Chip>
@@ -247,32 +266,35 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
             ))}
           </div>
           {user && (
-            <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
               <Chip active={wishOnly} onClick={() => setWishOnly(!wishOnly)} ariaPressed>
                 On my wishlist
               </Chip>
             </div>
           )}
           {countries.length > 0 && (
+            <div className={HALF_ON_PHONE}>
             <select
               value={country}
               onChange={(e) => setCountry(e.target.value)}
               aria-label="Ships from"
-              className="select-pill h-10 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+              className={SELECT}
             >
-              <option value="">Ships from anywhere</option>
+              <option value="">From anywhere</option>
               {countries.map((c) => (
                 <option key={c} value={c}>
-                  Ships from {countryName(c)}
+                  From {countryName(c)}
                 </option>
               ))}
             </select>
+            </div>
           )}
+          <div className={`${HALF_ON_PHONE} sm:ml-auto`}>
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as Sort)}
             aria-label="Sort offers"
-            className="select-pill ml-auto h-10 rounded-full border border-line bg-surface pl-3.5 text-sm outline-none focus:border-accent"
+            className={SELECT}
           >
             {SORTS.map((s) => (
               <option key={s.value} value={s.value}>
@@ -280,6 +302,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
               </option>
             ))}
           </select>
+          </div>
         </div>
 
         {!listings && !error && <p className="py-16 text-center text-muted">Loading offers…</p>}
@@ -309,7 +332,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
           </div>
         )}
         {shown.length > 0 && (
-          <div className="mt-8 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+          <div className="mt-8 tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
             {shown.map((l) => (
               <OfferTile
                 key={`${l.username}-${l.shard_id}`}

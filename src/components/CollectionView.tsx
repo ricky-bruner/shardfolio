@@ -12,6 +12,7 @@ import { collectionWorth, formatUsd, useShardValues } from "@/lib/market";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
 import { Chip } from "./CatalogBrowser";
+import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { CollectorCardEditor } from "./CollectorCardEditor";
 import { FavoritesTab } from "./FavoritesTab";
 import { MisprintTile } from "./Misprints";
@@ -65,7 +66,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
   if (!ready || (user && !loaded)) {
     return (
-      <PageBand className="py-16">
+      <PageBand className="py-10 sm:py-16">
         <p className="text-white/60">Loading your collection…</p>
       </PageBand>
     );
@@ -73,7 +74,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
   if (!user) {
     return (
-      <PageBand className="grid items-center gap-10 py-14 md:grid-cols-[1.1fr_1fr] md:py-20">
+      <PageBand className="grid items-center gap-8 py-8 sm:gap-10 sm:py-14 md:grid-cols-[1.1fr_1fr] md:py-20">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
             My Collection
@@ -122,7 +123,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
   return (
     <>
-      <PageBand className="grid items-center gap-10 py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+      <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
             <span className="rounded-full p-1 ring-2 ring-white/20">
@@ -223,8 +224,22 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-        <div className="sticky top-14 z-10 -mx-4 border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
-          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+        <div className="z-10 -mx-4 flex border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:sticky sm:top-14 sm:-mx-6 sm:block sm:px-6">
+          <PhoneSelect
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "owned", label: `Owned (${owned.length})` },
+              { value: "sets", label: "Sets" },
+              { value: "favorites", label: `Favorites (${favorites.length})` },
+              { value: "wishlist", label: `Wishlist (${wishlist.length})` },
+              { value: "duplicates", label: `Duplicates (${duplicates.length})` },
+              { value: "misprints", label: `Misprints (${misprints.length})` },
+              ...(profile ? [{ value: "card" as const, label: "Your card" }] : []),
+            ]}
+          />
+          <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
             </TabButton>
@@ -257,7 +272,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           </p>
         )}
 
-        <div className="mt-8">
+        <div className="mt-5 sm:mt-8">
           {tab === "owned" && (
             <ShardGrid
               shards={owned}
@@ -305,7 +320,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} get={get} />}
           {tab === "misprints" &&
             (misprints.length ? (
-              <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                 {misprints.map(({ m, s }) => (
                   <MisprintTile key={m.id} misprint={m} shard={s} showSet />
                 ))}
@@ -344,7 +359,7 @@ export function ShardGrid({
     return <p className="py-16 text-center text-muted">{empty}</p>;
   }
   return (
-    <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+    <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
       {shards.map((s) => (
         <div key={s.shard_id} className="min-w-0">
           {tile(s)}
@@ -465,8 +480,24 @@ export function SetList({
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+      <div className="mb-4 flex flex-wrap items-center gap-2 sm:gap-3">
+        <PhoneSelect
+          label="Set status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "all", label: "All sets" },
+            { value: "complete", label: "Complete" },
+            { value: "incomplete", label: "Incomplete" },
+          ]}
+        />
+        <PhoneSelect
+          label="Drop type"
+          value={dropType}
+          onChange={setDropType}
+          options={[{ value: "all", label: "All drops" }, ...dropTypes.map(([code, name]) => ({ value: code, label: name }))]}
+        />
+        <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]`}>
           {(
             [
               ["all", "All sets"],
@@ -479,7 +510,7 @@ export function SetList({
             </Chip>
           ))}
         </div>
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]">
+        <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none]`}>
           <Chip active={dropType === "all"} onClick={() => setDropType("all")}>
             All drops
           </Chip>

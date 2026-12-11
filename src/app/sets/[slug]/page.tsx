@@ -65,7 +65,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
 
   return (
     <main>
-      <PageBand className="grid items-center gap-10 py-10 md:grid-cols-[1.3fr_1fr] md:py-14">
+      <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:grid-cols-[1.3fr_1fr] md:py-14">
         <div className="min-w-0">
           <nav className="text-sm text-white/50">
             <Link href="/" className="hover:text-white">
@@ -145,7 +145,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
 /** Secret Drops / Event Exclusives: one shard per design. */
 function ShardGrid({ shards }: { shards: CatalogShard[] }) {
   return (
-    <div className="mt-10 grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
+    <div className="mt-10 tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
       {shards.map((s, i) => (
         <ShardCard key={s.shard_id} shard={s} priority={i < 6} />
       ))}
@@ -163,7 +163,7 @@ function RarityRows({ set }: { set: CatalogSet }) {
       {rarityTiers(set.shards).map((t, i) => (
         <section key={t.code}>
           <TierHeading code={t.code} label={t.label} finish={t.finish} shards={t.shards} />
-          <div className="grid grid-cols-2 gap-x-5 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
+          <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
             {t.shards.map((s, j) => (
               <ShardCard key={s.shard_id} shard={s} priority={i === 0 && j < 6} />
             ))}
@@ -177,17 +177,19 @@ function RarityRows({ set }: { set: CatalogSet }) {
 function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolean }) {
   return (
     <figure className="group relative scroll-mt-20" id={shard.item_code}>
-      {unreleased(shard) ? (
-        <ShardArt shard={shard} width={600} priority={priority} tag>
-          <MisprintChip misprints={shard.misprints} />
-        </ShardArt>
-      ) : (
-        <MarketArtButton shard={shard}>
+      <div className="relative">
+        {unreleased(shard) ? (
           <ShardArt shard={shard} width={600} priority={priority} tag>
             <MisprintChip misprints={shard.misprints} />
           </ShardArt>
-        </MarketArtButton>
-      )}
+        ) : (
+          <MarketArtButton shard={shard}>
+            <ShardArt shard={shard} width={600} priority={priority} tag>
+              <MisprintChip misprints={shard.misprints} />
+            </ShardArt>
+          </MarketArtButton>
+        )}
+      </div>
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 space-y-1.5 px-0.5">
         <p className="line-clamp-2 min-h-[2lh] text-sm font-semibold leading-snug" title={shard.display_name}>

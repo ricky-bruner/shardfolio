@@ -54,13 +54,15 @@ export function ShardArt({
 export function ShardTile({ shard }: { shard: CatalogShard }) {
   return (
     <figure className="group relative min-w-0">
-      {unreleased(shard) ? (
-        <ShardArt shard={shard} width={400} tag />
-      ) : (
-        <MarketArtButton shard={shard}>
+      <div className="relative">
+        {unreleased(shard) ? (
           <ShardArt shard={shard} width={400} tag />
-        </MarketArtButton>
-      )}
+        ) : (
+          <MarketArtButton shard={shard}>
+            <ShardArt shard={shard} width={400} tag />
+          </MarketArtButton>
+        )}
+      </div>
       <OwnedMark shardId={shard.shard_id} />
       <figcaption className="mt-3 px-0.5">
         <p className="flex items-center gap-1 text-sm font-semibold leading-tight" title={shard.display_name}>

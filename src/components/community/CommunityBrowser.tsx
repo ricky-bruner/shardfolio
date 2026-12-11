@@ -16,6 +16,7 @@ import { NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@
 import { TradeIcon } from "../TradeIcon";
 import { ActivityFeed } from "./ActivityFeed";
 import { CommunityTabs } from "./CommunityTabs";
+import { CHIPS_FROM_SM, PhoneSelect } from "../Filters";
 
 type Sort = "shards" | "sets" | "active" | "new" | "trades";
 
@@ -92,7 +93,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
 
   return (
     <>
-      <PageBand className="flex flex-wrap items-end justify-between gap-8 py-10 md:py-14">
+      <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
         <div>
           <CommunityTabs active="collectors" />
           <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
@@ -110,19 +111,26 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
         <YourPageLink />
       </PageBand>
 
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-10 pb-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-5 pb-12 sm:pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 sm:flex-wrap sm:justify-between sm:gap-3">
             <input
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Find a collector"
               aria-label="Find a collector by name"
-              className="h-10 w-full max-w-xs rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+              className="h-10 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft sm:w-full sm:max-w-xs sm:flex-none"
             />
-            <div className="flex gap-1 rounded-full border border-line bg-surface p-1">
+            <PhoneSelect
+              className="w-40 shrink-0"
+              label="Sort collectors"
+              value={activeSort}
+              onChange={setSort}
+              options={SORTS.filter((s) => s.value !== "trades" || canTrade)}
+            />
+            <div className={`${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`}>
               {SORTS.filter((s) => s.value !== "trades" || canTrade).map((s) => (
                 <Chip key={s.value} active={activeSort === s.value} onClick={() => setSort(s.value)}>
                   {s.label}

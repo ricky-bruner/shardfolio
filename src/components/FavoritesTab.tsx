@@ -65,13 +65,13 @@ export function FavoritesTab({ shards }: { shards: CatalogShard[] }) {
       </div>
 
       {!arranging ? (
-        <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {shards.map((s) => (
             <ShardTile key={s.shard_id} shard={s} />
           ))}
         </div>
       ) : (
-        <ol className="grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <ol className="tile-grid grid grid-cols-3 gap-x-3 gap-y-6 sm:gap-x-5 sm:gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
           {order.map((id, i) => {
             const s = byId.get(id);
             if (!s) return null;

@@ -152,13 +152,13 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               </Link>
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-            <span className="rounded-full p-1 ring-2 ring-white/20">
+          <div className="flex items-center gap-x-4 gap-y-4 sm:flex-wrap sm:gap-x-6">
+            <span className="avatar-phone rounded-full p-0.5 ring-2 ring-white/20 sm:p-1">
               <Avatar name={profile.display_name || profile.username} size={84} />
             </span>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Collector</p>
-              <h1 className="font-display mt-1 truncate text-4xl font-extrabold tracking-tight sm:text-5xl">
+              <h1 className="font-display mt-1 truncate text-3xl font-extrabold tracking-tight sm:text-5xl">
                 {name}
               </h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
@@ -180,17 +180,17 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </button>
           )}
 
-          <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
-            <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" />
-            <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" />
-            <BandStat value={stats.byRarity.U} label="Ultra-Rares" />
+          <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">
+            <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" short="Owned" />
+            <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" short="Sets done" />
+            <BandStat value={stats.byRarity.U} label="Ultra-Rares" short="Ultras" />
             <BandStat value={stats.byRarity.R} label="Rares" />
             <BandStat value={stats.byRarity.C} label="Commons" />
             <BandStat value={offering.length + theirSets.length} label="Offering" />
             <BandStat value={stats.wish} label="Wishlist" />
           </dl>
 
-          <div className="mt-8 max-w-xl">
+          <div className="mt-5 max-w-xl sm:mt-8">
             <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
               <span>Catalog progress</span>
               <span className="tabular-nums">{pct}%</span>
@@ -205,7 +205,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
         </div>
 
         {showcase.shards.length > 0 && (
-          <div className="hidden sm:block">
+          <div className="showcase-phone order-first sm:order-none">
             <Showcase shards={showcase.shards} style={profile.showcase_style} seed={seed} />
             <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">

@@ -21,15 +21,27 @@ export function PageBand({
 export function BandStat({
   value,
   label,
+  short,
   of,
 }: {
   value: number | string;
   label: string;
+  /** A shorter label for phones, where stats sit four across. */
+  short?: string;
   of?: number;
 }) {
   return (
     <div className="flex flex-col-reverse">
-      <dt className="text-xs font-medium uppercase tracking-[0.14em] text-white/50">{label}</dt>
+      <dt className="text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+        {short ? (
+          <>
+            <span className="sm:hidden">{short}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </>
+        ) : (
+          label
+        )}
+      </dt>
       <dd className="font-display text-3xl font-bold tabular-nums">
         {value}
         {of !== undefined && <span className="text-lg font-semibold text-white/40"> / {of}</span>}

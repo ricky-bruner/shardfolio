@@ -643,3 +643,31 @@ dialog .overflow-y-auto {
 .shard-thumb .shard-frame[data-rarity]::after {
   border-radius: calc(0.3rem - 1px);
 }
+
+/* Collection headers on phones: the favorites showcase leads at a smaller
+   scale (every layout keeps its shape), a smaller avatar, and the stats
+   four across. */
+@media (max-width: 639.98px) {
+  .showcase-phone > :first-child {
+    zoom: 0.56;
+  }
+  .avatar-phone > span {
+    zoom: 0.62;
+  }
+  .stats-phone {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.9rem 0.5rem;
+  }
+  .stats-phone dd {
+    font-size: 1.3rem;
+    line-height: 1.75rem;
+  }
+  .stats-phone dd span {
+    font-size: 0.75rem;
+  }
+  .stats-phone dt {
+    font-size: 0.625rem;
+    letter-spacing: 0.08em;
+  }
+}

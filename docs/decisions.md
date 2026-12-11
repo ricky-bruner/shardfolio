@@ -92,6 +92,11 @@ private working data and is never imported or committed.
   small size for grids and the original for detail pages.
 - A nightly link check marks broken images; the tile falls back to a
   placeholder with name, rarity and item code.
+- Link previews (Discord and other chat apps): set pages and each shard's
+  share page (`/sets/<set>/<item code>/`, the set page with that shard's
+  panel open) point `og:image` at the art's CDN URL, the same linking as
+  the tiles. Collector pages are one static page that reads `?u=` in the
+  browser, so their preview is a shared, generic card.
 
 ## Data model
 

@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ShareButton } from "../ShareButton";
+import { shardPath } from "@/lib/share";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
@@ -64,7 +66,12 @@ export function MarketHost() {
   useEffect(() => {
     const d = dialog.current;
     if (!d) return;
-    if (shard && !d.open) d.showModal();
+    if (shard && !d.open) {
+      d.showModal();
+      // Start on the close button, not the first link (the set link wore a
+      // focus box every time the panel opened).
+      d.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.focus();
+    }
     if (!shard && d.open) d.close();
   }, [shard]);
   return (
@@ -75,7 +82,7 @@ export function MarketHost() {
         // A click on the backdrop (the dialog itself, not its content) closes it.
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50 lg:w-[min(58rem,calc(100vw-2rem))]"
     >
       {shard && <MarketPanel key={shard.shard_id} shard={shard} onClose={() => dialog.current?.close()} />}
     </dialog>
@@ -154,9 +161,9 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
   useEffect(reloadOffers, [reloadOffers]);
 
   return (
-    <div className="grid gap-6 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-6">
-      <div className="hidden sm:block">
-        <ShardArt shard={shard} width={300} priority tag />
+    <div className="grid gap-6 p-4 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8 lg:p-8">
+      <div className="hidden self-start sm:sticky sm:top-6 sm:block">
+        <SheenArt key={shard.shard_id} shard={shard} width={600} />
       </div>
       <div className="min-w-0">
         <div className="flex items-start justify-between gap-3 sm:gap-4">
@@ -173,6 +180,13 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
             >
               {shard.set_name} set ›
             </Link>
+            <span className="mx-2 text-xs text-muted">·</span>
+            <ShareButton
+              path={shardPath(shard)}
+              title={`${shard.display_name} on Shardfolio`}
+              tone="link"
+              label="Share this shard"
+            />
           </div>
           <button
             type="button"
@@ -188,7 +202,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
             (desktop has the art in its own column, and the controls on the cards). */}
         <div className="mt-4 flex items-start gap-4 sm:hidden">
           <div className="w-[58%] shrink-0">
-            <ShardArt shard={shard} width={400} priority tag />
+            <SheenArt key={shard.shard_id} shard={shard} width={400} />
           </div>
           <div className="min-w-0 flex-1">
             <OwnControls shardId={shard.shard_id} name={shard.display_name} size="md" canOwn={!unreleased(shard)} stacked />
@@ -888,4 +902,22 @@ function shortDate(iso: string, withYear = false) {
 /** "A", "A and B", "A, B and C". */
 function andList(names: string[]) {
   return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+/** The panel's art, with the grid's sheen: it sweeps once as the panel opens
+ *  and again each time you hover it (Rares and Ultra Rares only, by CSS). */
+function SheenArt({ shard, width }: { shard: CatalogShard; width: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const replay = () => {
+    const el = box.current;
+    if (!el) return;
+    el.classList.remove("sheen-play");
+    void el.offsetWidth; // let the animation start over
+    el.classList.add("sheen-play");
+  };
+  return (
+    <div ref={box} className="sheen-play" onMouseEnter={replay}>
+      <ShardArt shard={shard} width={width} priority tag />
+    </div>
+  );
 }

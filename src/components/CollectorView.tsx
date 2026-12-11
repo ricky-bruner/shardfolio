@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
+import { DocumentTitle, ShareButton } from "./ShareButton";
+import { collectorPath } from "@/lib/share";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
@@ -165,6 +167,14 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
                 {profile.display_name && <span>@{profile.username}</span>}
                 <span>Collecting since {joinedLabel(profile.created_at)}</span>
               </p>
+              <DocumentTitle title={`${name}’s shards`} />
+              <ShareButton
+                path={collectorPath(profile.username)}
+                title={`${name}’s shards on Shardfolio`}
+                tone="dark"
+                label={isMe ? "Share my page" : "Share"}
+                className="mt-3"
+              />
             </div>
           </div>
           {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}

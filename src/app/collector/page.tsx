@@ -1,9 +1,22 @@
-import type { Metadata } from "next";
+import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import { CollectorView } from "@/components/CollectorView";
 import { getCatalog, groupIntoSets } from "@/lib/catalog";
 
-export const metadata: Metadata = { title: "Collector" };
+// Link previews can only show what is baked in at build time, and the
+// collector is read from the link in the browser, so every collector link
+// shares this card: written to read well whoever it is.
+const title = "A collector’s shards";
+const description =
+  "Shards they have for trade or sale, the ones they’re hunting, and how their collection is coming along. On Shardfolio, the fan-made Displate Shard tracker.";
+export async function generateMetadata(_: unknown, parent: ResolvingMetadata): Promise<Metadata> {
+  return {
+    title,
+    description,
+    // Keep the site-wide share image (setting openGraph here would drop it).
+    openGraph: { title, description, siteName: "Shardfolio", type: "profile", images: (await parent).openGraph?.images ?? [] },
+  };
+}
 
 export default async function CollectorPage() {
   const sets = groupIntoSets(await getCatalog());

@@ -209,6 +209,29 @@ body {
   animation: sheen 1.4s ease-in-out 2 alternate;
 }
 
+/* Big art (the shard panel): no lift, but the same sheen, played once when
+   it appears and again on hover (SheenArt restarts it). Rests off the card. */
+@keyframes sheen-pass {
+  from {
+    opacity: 1;
+    background-position: 100% 100%;
+  }
+  to {
+    opacity: 1;
+    background-position: 0% 0%;
+  }
+}
+
+.sheen-play .shard-frame[data-rarity="R"],
+.sheen-play .shard-frame[data-rarity="U"] {
+  animation: holo-spin 1.4s ease-in-out 2 alternate;
+}
+
+.sheen-play .shard-frame[data-rarity="R"]::after,
+.sheen-play .shard-frame[data-rarity="U"]::after {
+  animation: sheen-pass 1.4s ease-in-out 2 alternate;
+}
+
 /* Small rarity tag in the plate's top-left corner. */
 .rarity-tag {
   position: absolute;
@@ -429,7 +452,9 @@ body {
   .binder-sheet {
     transition: none;
   }
-  .group:hover .shard-frame::after {
+  .group:hover .shard-frame::after,
+  .sheen-play .shard-frame,
+  .sheen-play .shard-frame::after {
     animation: none !important;
   }
 }

@@ -1,7 +1,7 @@
 // The eBay listings the listing helper writes.
 //
 //   npm run test:listing
-import { buildListing, finishPhrase, features, listingTitle, shardOdds, STARTER_DEFAULTS } from '../../src/lib/listing.ts';
+import { boxesToCollect, buildListing, buildLotListing, finishPhrase, features, listingTitle, lotTitle, shardOdds, STARTER_DEFAULTS } from '../../src/lib/listing.ts';
 
 let pass = 0, fail = 0;
 const eq = (name, got, want) => {
@@ -76,6 +76,44 @@ eq('seller notes stay within eBay\'s limit', listing(ciri, { defaults: { ...STAR
 eq('no brand details: no category, no franchise specifics',
   listing(ciri, { brand: { ebay_category: null, ebay_specifics: {} } }).specifics.some(([k]) => k.startsWith('Video Game')), false);
 has('HTML is escaped', listing({ ...ciri, display_name: 'A <b> & C' }).descriptionHtml, 'A &lt;b&gt; &amp; C');
+
+console.log('\nlots and whole sets');
+eq('one design: 25 boxes for a 4% Rare', boxesToCollect([0.04]), 25);
+eq('both Rares: 37.5 boxes', boxesToCollect([0.04, 0.04]), 37.5);
+eq('a whole Secret Drop set: about 64 boxes', Math.round(boxesToCollect([0.3, 0.3, 0.3, 0.04, 0.04, 0.02])), 64);
+
+const fan = (no, code, name, r) => ({ ...ciri, item_code: code, display_name: name, rarity_code: r, set_slug: 'the-witcher-fantasy-collection', design_no: no,
+  finish: { C: '3D textured', R: 'textured + holo', U: 'textured + holo + gold' }[r] });
+const FAN = [fan(1, 'WIT-FAN-C1-SD', 'School of Wolf', 'C'), fan(2, 'WIT-FAN-C2-SD', 'Geralt of Rivia', 'C'), fan(3, 'WIT-FAN-C3-SD', 'Ciri of Cintra', 'C'),
+  fan(4, 'WIT-FAN-R1-SD', 'Ciri', 'R'), fan(5, 'WIT-FAN-R2-SD', 'Cirilla', 'R'), fan(6, 'WIT-FAN-U1-SD', 'White Wolf', 'U')];
+const lot = (shards, completeSet = null) => buildLotListing({
+  shards, completeSet, setRarities: { 'the-witcher-fantasy-collection': SD_SET }, brands: { 'The Witcher': witcher },
+  storePrices: { 'Fantasy Collection': 14.99 }, condition: 'open_box', defaults: STARTER_DEFAULTS,
+});
+const whole = lot(FAN, { name: 'Fantasy Collection', rarity: null });
+eq('a whole set is titled as one', whole.title, 'The Witcher Displate Shard Complete Set of 6 Fantasy Collection Secret Drop');
+has('and lists every shard with its code', whole.description, '• Ciri – Rare – WIT-FAN-R1-SD\n• Cirilla – Rare – WIT-FAN-R2-SD');
+has('and prices completing it yourself', whole.description, 'takes an average of 64 boxes, about $959 at retail');
+eq('features cover every finish in it', whole.specifics.find(([k]) => k === 'Features')[1], 'Gold, Holo, Metal, Textured');
+has('list lines break in HTML', whole.descriptionHtml, 'WIT-FAN-C1-SD<br>&bull; Geralt');
+
+const rares = lot([FAN[3], FAN[4]]);
+eq('a lot names its shards', rares.title, 'The Witcher Displate Shard Lot of 2: Ciri, Cirilla');
+has('and prices pulling them all', rares.description, 'To pull these 2 exact shards yourself from blind boxes takes an average of 38 boxes');
+
+const cp = { ...ciri, creator: 'Cyberpunk 2077', display_name: 'Reflection Male V', item_code: 'CP-NF-U1-SD', rarity_code: 'U',
+  series_name: 'Neo Futures Collection', set_slug: 'cyberpunk-2077-neo-futures-collection', design_no: 6 };
+const mixed = lot([FAN[3], cp]);
+eq('a mixed-brand lot drops the brand from the title, listing by brand', mixed.title, 'Displate Shard Lot of 2: Reflection Male V, Ciri');
+has('and names the brand on each line', mixed.description, '• Cyberpunk 2077 – Reflection Male V – Ultra Rare – CP-NF-U1-SD');
+lacks('no single-set odds across sets', mixed.description, 'average of');
+eq('and no franchise specifics', mixed.specifics.some(([k]) => k.startsWith('Video Game')), false);
+const many = lotTitle({ shards: FAN.map((s) => ({ ...s, display_name: s.display_name + ' Deluxe Edition' })), completeSet: null });
+eq('a long lot title ends "and more" within 80', [many.length <= 80, many.endsWith('and more')], [true, true]);
+const ldSet = lot([{ ...FAN[3], drop_type: 'Limited Drop', drop_type_code: 'LD' }, { ...FAN[4], drop_type: 'Limited Drop', drop_type_code: 'LD' }],
+  { name: 'Fantasy Collection', rarity: 'R' });
+has('a Limited Drop set names its finish', ldSet.title, 'Complete Rare Set of 2');
+has('and says why it costs what it does', ldSet.description, 'gone for good');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

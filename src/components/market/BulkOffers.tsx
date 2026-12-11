@@ -14,6 +14,7 @@ import {
   type SetOfferDraft,
 } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
+import { openListing } from "./ListingHelper";
 
 type Draft = { offer: Offer | ""; copies: string; price: string };
 /** A whole-set offer being edited (one per set group). */
@@ -25,9 +26,17 @@ const NO_BUNDLE: Bundle = { offer: "", quantity: "1", price: "" };
  * change what's already offered, saved in one go. Lists every duplicate
  * plus any single copy that's already on offer.
  */
-export function BulkOffersButton({ shards }: { shards: CatalogShard[] }) {
+export function BulkOffersButton({ shards, openNow = false }: { shards: CatalogShard[]; openNow?: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
+  // Opened from a link (the Marketplace’s "Offer it on Shardfolio").
+  useEffect(() => {
+    const show = () => {
+      setOpen(true);
+      if (!dialog.current?.open) dialog.current?.showModal();
+    };
+    if (openNow) show();
+  }, [openNow]);
   return (
     <>
       <button
@@ -46,7 +55,7 @@ export function BulkOffersButton({ shards }: { shards: CatalogShard[] }) {
         onClick={(e) => {
           if (e.target === e.currentTarget) e.currentTarget.close();
         }}
-        className="m-0 h-dvh max-h-none w-full max-w-none bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50 sm:m-auto sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:max-w-[calc(100%-6px-2em)] sm:rounded-2xl"
+        className="m-0 h-dvh max-h-none w-full max-w-none bg-paper p-0 text-ink shadow-2xl backdrop:bg-black/50 sm:m-auto sm:h-fit sm:max-h-[calc(100dvh-2rem)] sm:w-[min(64rem,calc(100vw-2rem))] sm:max-w-[calc(100%-6px-2em)] sm:rounded-2xl"
       >
         {open && <BulkOffers shards={shards} onClose={() => dialog.current?.close()} />}
       </dialog>
@@ -609,6 +618,17 @@ function BulkOffers({ shards, onClose }: { shards: CatalogShard[]; onClose: () =
                             </select>
                           </label>
                           {mine && g.have === g.total && bundleControls(g)}
+                          {(g.have === g.total || g.items.length > 1) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                openListing((g.have === g.total ? g.shards : g.items).map((s) => s.shard_id))
+                              }
+                              className="text-xs font-semibold text-accent hover:underline"
+                            >
+                              {g.have === g.total ? "List the set on eBay" : `List these ${g.items.length} on eBay`}
+                            </button>
+                          )}
                         </div>
                       </div>
                     </td>

@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { SellSetButtons } from "@/components/market/ListingHelper";
 import { MarketArtButton, ShardMarket } from "@/components/market/ShardMarket";
 import { FinishChips } from "@/components/FinishChips";
 import { KnownMisprints, MisprintChip } from "@/components/Misprints";
@@ -103,6 +104,7 @@ export default async function SetPage(props: PageProps<"/sets/[slug]">) {
           ) : (
             <div className="mt-7 max-w-xs">
               <SetProgressBadge set={set} large tone="dark" />
+              <SellSetButtons shards={set.shards} />
             </div>
           )}
           {set.collections.length > 0 && (

@@ -136,16 +136,60 @@ function counts(setRarities: Rarity[]) {
   return { total: setRarities.length, list };
 }
 
+type Section = [string, string[]];
+
+/** What a drop type is, for the "About …" section. */
+function aboutSection(s: ListingShard, setRarities: Rarity[]): Section | null {
+  switch (s.drop_type_code) {
+    case "SD": {
+      const c = counts(setRarities);
+      const rates = `${pct(PULL_RATES.C)} / ${pct(PULL_RATES.R)} / ${pct(PULL_RATES.U)}`;
+      return [
+        "About Secret Drop shards",
+        [
+          `Secret Drops are sticker-sealed blind boxes sold at retail stores. Each series has ${c.total} designs: ${c.list}, with pull rates of ${rates}.`,
+        ],
+      ];
+    }
+    case "LD":
+      return [
+        "About Limited Drops",
+        [
+          "Limited Drops are sold only as complete sets on Displate's website, in small runs that get smaller as the rarity goes up. They typically sell out within minutes of release.",
+        ],
+      ];
+    case "EE":
+      return [
+        "About Event Exclusives",
+        [
+          `Event Exclusives are sold only at the event they're made for: ${s.series_name}. Once the event ends or they sell out, there's no other way to get one.`,
+        ],
+      ];
+    case "AD":
+      return [
+        "About Artist Drops",
+        [`Artist Drops are shard sets by independent Displate artists${s.artist ? `, this one by ${s.artist}` : ""}.`],
+      ];
+    default:
+      return null;
+  }
+}
+
+/** Why sold-out drops cost what they do (Secret Drops get odds instead). */
+const SCARCITY: Record<string, string> = {
+  LD: "Once a Limited Drop sells out, it's gone for good. The only way to get one now is from another collector.",
+  EE: "You had to be there. After the event, the only way to get one is from a collector who was.",
+};
+
 /** The drop type's explainer and price reasoning: [heading, paragraphs][]. */
 function dropSections(i: ListingInput): [string, string[]][] {
   const s = i.shard;
   const word = RARITY_WORDS[s.rarity_code];
+  const about = aboutSection(s, i.setRarities);
   switch (s.drop_type_code) {
     case "SD": {
-      const c = counts(i.setRarities);
       const odds = shardOdds(s.rarity_code, i.setRarities);
       const box = i.storePrice ?? DEFAULT_BOX_PRICE;
-      const rates = `${pct(PULL_RATES.C)} / ${pct(PULL_RATES.R)} / ${pct(PULL_RATES.U)}`;
       const why =
         s.rarity_code === "C"
           ? [`Each Common turns up in about 1 box in ${odds.boxes}.`]
@@ -157,49 +201,43 @@ function dropSections(i: ListingInput): [string, string[]][] {
               } That's an average of ${odds.boxes} blind boxes, about ${money(odds.boxes * box)} at retail, to pull this exact shard.`,
               "This listing lets you skip the gamble and get the exact shard you want.",
             ];
-      return [
-        [
-          "About Secret Drop shards",
-          [
-            `Secret Drops are sticker-sealed blind boxes sold at retail stores. Each series has ${c.total} designs: ${c.list}, with pull rates of ${rates}.`,
-          ],
-        ],
-        ["Why this price", why],
-      ];
+      return [about!, ["Why this price", why]];
     }
-    case "LD":
-      return [
-        [
-          "About Limited Drops",
-          [
-            "Limited Drops are sold only as complete sets on Displate's website, in small runs that get smaller as the rarity goes up. They typically sell out within minutes of release.",
-          ],
-        ],
-        ["Why this price", ["Once a Limited Drop sells out, it's gone for good. The only way to get one now is from another collector."]],
-      ];
-    case "EE":
-      return [
-        [
-          "About Event Exclusives",
-          [
-            `Event Exclusives are sold only at the event they're made for: ${s.series_name}. Once the event ends or they sell out, there's no other way to get one.`,
-          ],
-        ],
-        ["Why this price", ["You had to be there. After the event, the only way to get one is from a collector who was."]],
-      ];
-    case "AD":
-      return [
-        [
-          "About Artist Drops",
-          [`Artist Drops are shard sets by independent Displate artists${s.artist ? `, this one by ${s.artist}` : ""}.`],
-        ],
-      ];
-    default:
-      return [];
+    default: {
+      const scarce = SCARCITY[s.drop_type_code];
+      return [...(about ? [about] : []), ...(scarce ? ([["Why this price", [scarce]]] as Section[]) : [])];
+    }
   }
 }
 
 const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** Sections to text and HTML. The heading block keeps its lines together;
+ *  elsewhere each paragraph gets a blank line, as in a hand-written listing. */
+function render(sections: [string | null, string[]][]) {
+  const description = sections
+    .map(([h, ps], n) => (n === 0 ? `${h}\n${ps.join("\n")}` : `${h ? `${h.toUpperCase()}\n` : ""}${ps.join("\n\n")}`))
+    .join("\n\n");
+  const descriptionHtml = sections
+    .map(([h, ps], n) =>
+      n === 0
+        ? `<p><b>${esc(h!)}</b><br>${ps.map(esc).join("<br>")}</p>`
+        : ps.map((p, i) => `<p>${i === 0 && h ? `<b>${esc(h.toUpperCase())}</b><br>` : ""}${esc(p)}</p>`).join("\n"),
+    )
+    .join("\n");
+  return { description, descriptionHtml };
+}
+
+/** The collector's condition, shipping and sign-off, as sections. */
+function personal(d: ListingDefaults) {
+  return {
+    middle: [
+      ...(d.condition.trim() ? ([["Condition", [d.condition.trim()]]] as Section[]) : []),
+      ...(d.shipping.trim() ? ([["Shipping", [d.shipping.trim()]]] as Section[]) : []),
+    ],
+    end: d.closing.trim() ? ([[null, d.closing.trim().split(/\n\s*\n/)]] as [string | null, string[]][]) : [],
+  };
+}
 
 export function buildListing(i: ListingInput): Listing {
   const s = i.shard;
@@ -238,18 +276,7 @@ export function buildListing(i: ListingInput): Listing {
     ...(d.closing.trim() ? ([[null, d.closing.trim().split(/\n\s*\n/)]] as [string | null, string[]][]) : []),
   ];
 
-  const description = sections
-    // The heading block keeps its lines together; elsewhere each paragraph
-    // gets a blank line, as in a hand-written listing.
-    .map(([h, ps], n) => (n === 0 ? `${h}\n${ps.join("\n")}` : `${h ? `${h.toUpperCase()}\n` : ""}${ps.join("\n\n")}`))
-    .join("\n\n");
-  const descriptionHtml = sections
-    .map(([h, ps], n) =>
-      n === 0
-        ? `<p><b>${esc(h!)}</b><br>${ps.map(esc).join("<br>")}</p>`
-        : ps.map((p, i) => `<p>${i === 0 && h ? `<b>${esc(h.toUpperCase())}</b><br>` : ""}${esc(p)}</p>`).join("\n"),
-    )
-    .join("\n");
+  const { description, descriptionHtml } = render(sections);
 
   const facts = [
     `Shard: ${s.display_name} (${word}), item code ${s.item_code}`,
@@ -278,6 +305,178 @@ export function buildListing(i: ListingInput): Listing {
     specifics,
     description,
     descriptionHtml,
+    aiPrompt,
+  };
+}
+
+// --- Several shards: a lot, or a whole set ------------------------------------
+
+/**
+ * Average number of blind boxes to pull every one of these designs at least
+ * once, given each one's chance per box (inclusion–exclusion over the
+ * coupon collector's problem). Null past 16 designs, where it gets slow.
+ */
+export function boxesToCollect(ps: number[]): number | null {
+  const n = ps.length;
+  if (n === 0 || n > 16) return null;
+  let e = 0;
+  for (let mask = 1; mask < 1 << n; mask++) {
+    let sum = 0;
+    let bits = 0;
+    for (let i = 0; i < n; i++) {
+      if (mask & (1 << i)) {
+        sum += ps[i];
+        bits++;
+      }
+    }
+    e += (bits % 2 ? 1 : -1) / sum;
+  }
+  return e;
+}
+
+export type LotShard = ListingShard & { set_slug: string; design_no: number };
+
+export type LotInput = {
+  shards: LotShard[];
+  /** The whole set these make up, if they do (a Limited Drop set is one rarity's worth). */
+  completeSet: { name: string; rarity: Rarity | null } | null;
+  /** Rarities of every design, by set slug. */
+  setRarities: Record<string, Rarity[]>;
+  /** eBay details by brand name. */
+  brands: Record<string, ListingInput["brand"]>;
+  /** Retail price by series name. */
+  storePrices: Record<string, number | null>;
+  condition: Condition;
+  defaults: ListingDefaults;
+};
+
+const unique = <T,>(xs: T[]) => [...new Set(xs)];
+
+/** Fit as many parts as eBay's 80 characters allow, in order. */
+function fitTitle(head: string, tails: string[][]): string {
+  for (const tail of tails) {
+    const t = [head, ...tail].join(" ");
+    if (t.length <= TITLE_MAX) return t;
+  }
+  return head.slice(0, TITLE_MAX).trimEnd();
+}
+
+export function lotTitle(i: Pick<LotInput, "shards" | "completeSet">): string {
+  const s = i.shards;
+  const brands = unique(s.map((x) => x.creator));
+  const brand = brands.length === 1 ? `${brands[0]} ` : "";
+  if (i.completeSet) {
+    const what = `${brand}Displate Shard Complete ${i.completeSet.rarity ? `${RARITY_WORDS[i.completeSet.rarity]} ` : ""}Set of ${s.length}`;
+    return fitTitle(what, [[i.completeSet.name, s[0].drop_type], [i.completeSet.name], []]);
+  }
+  // A lot: as many names as fit, then "and more".
+  let t = `${brand}Displate Shard Lot of ${s.length}:`;
+  const names = unique(s.map((x) => x.display_name));
+  for (let n = names.length; n >= 1; n--) {
+    const more = n < names.length ? " and more" : "";
+    const candidate = `${t} ${names.slice(0, n).join(", ")}${more}`;
+    if (candidate.length <= TITLE_MAX) return candidate;
+  }
+  t = t.slice(0, -1);
+  return t.length <= TITLE_MAX ? t : t.slice(0, TITLE_MAX);
+}
+
+export function buildLotListing(i: LotInput): Listing {
+  const s = [...i.shards].sort(
+    (a, b) => a.creator.localeCompare(b.creator) || a.set_slug.localeCompare(b.set_slug) || a.design_no - b.design_no,
+  );
+  const brands = unique(s.map((x) => x.creator));
+  const series = unique(s.map((x) => x.series_name));
+  const drops = unique(s.map((x) => x.drop_type));
+  const sets = unique(s.map((x) => x.set_slug));
+  const years = unique(s.map((x) => x.release_date?.slice(0, 4) ?? null));
+  const brand = brands.length === 1 ? i.brands[brands[0]] : null;
+  const title = lotTitle({ shards: s, completeSet: i.completeSet });
+
+  const specifics: [string, string][] = [
+    ["Brand", "Displate"],
+    ["Model", drops.join(", ")],
+    ...(years.length === 1 && years[0] ? ([["Year Manufactured", years[0]]] as [string, string][]) : []),
+    ...(brand ? Object.entries(brand.ebay_specifics).filter(([k, v]) => k.trim() && String(v).trim()) : []),
+    ["Country of Origin", "Poland"],
+    ["Type", "Metal"],
+    ["Features", unique(s.flatMap((x) => features(x.finish))).sort().join(", ")],
+    ...(series.length === 1 ? ([["Product Line", series[0]]] as [string, string][]) : []),
+  ];
+
+  const set = i.completeSet;
+  const heading = set
+    ? [
+        `Complete ${set.rarity ? `${RARITY_WORDS[set.rarity]} ` : ""}Set – ${brands.join(" / ")} "${set.name}"`.toUpperCase(),
+        [`${s.length} Displate Shards – ${series.join(", ")} – ${drops.join(", ")}`],
+      ]
+    : [
+        `Lot of ${s.length} Displate Shards${brands.length === 1 ? ` – ${brands[0]}` : ""}`.toUpperCase(),
+        [`${series.join(", ")} – ${drops.join(", ")}`],
+      ];
+  const line = (x: LotShard) =>
+    `• ${brands.length > 1 ? `${x.creator} – ` : ""}${x.display_name} – ${RARITY_WORDS[x.rarity_code]} – ${x.item_code}`;
+
+  // About each drop type once, using the first shard of that type.
+  const abouts = unique(s.map((x) => x.drop_type_code))
+    .map((code) => {
+      const first = s.find((x) => x.drop_type_code === code)!;
+      return aboutSection(first, i.setRarities[first.set_slug] ?? [first.rarity_code]);
+    })
+    .filter((a): a is Section => !!a);
+
+  // Why this price: blind-box odds when every shard is a Secret Drop from one
+  // set; otherwise each sold-out drop's scarcity.
+  const why: string[] = [];
+  if (sets.length === 1 && s.every((x) => x.drop_type_code === "SD")) {
+    const rarities = i.setRarities[sets[0]] ?? s.map((x) => x.rarity_code);
+    const boxes = boxesToCollect(s.map((x) => shardOdds(x.rarity_code, rarities).p));
+    if (boxes) {
+      const box = i.storePrices[s[0].series_name] ?? DEFAULT_BOX_PRICE;
+      const n = Math.round(boxes);
+      why.push(
+        set
+          ? `To complete this set yourself from blind boxes takes an average of ${n} boxes, about ${money(n * box)} at retail, and a pile of duplicates along the way.`
+          : `To pull these ${s.length} exact shards yourself from blind boxes takes an average of ${n} boxes, about ${money(n * box)} at retail.`,
+      );
+      why.push(set ? "This listing gets you the whole set in one go." : "This listing lets you skip the gamble.");
+    }
+  }
+  for (const code of unique(s.map((x) => x.drop_type_code))) if (SCARCITY[code]) why.push(SCARCITY[code]);
+
+  const p = personal(i.defaults);
+  const sections: [string | null, string[]][] = [
+    heading as [string, string[]],
+    [set ? "In this set" : "In this lot", [s.map(line).join("\n")]],
+    ...p.middle,
+    ...abouts,
+    ...(why.length ? ([["Why this price", why]] as Section[]) : []),
+    ...p.end,
+  ];
+  const { description, descriptionHtml } = render(sections);
+  // The list keeps its own line breaks in HTML too.
+  const html = descriptionHtml.replace(/• /g, "&bull; ").replace(/\n(?=&bull;)/g, "<br>");
+
+  const aiPrompt = [
+    `Help me polish an eBay listing for ${set ? "a complete set" : "a lot"} of Displate Shards (collectible metal mini prints) I'm selling.`,
+    "Keep every fact as it is and don't add any that aren't here. Keep the title under 80 characters.",
+    "",
+    `Condition: ${CONDITION_LABEL[i.condition]}`,
+    "",
+    `Title: ${title}`,
+    "",
+    "Description:",
+    description,
+  ].join("\n");
+
+  return {
+    title,
+    category: brand?.ebay_category?.trim() || null,
+    condition: CONDITION_LABEL[i.condition],
+    sellerNotes: i.defaults.seller_notes.trim().slice(0, SELLER_NOTES_MAX),
+    specifics,
+    description,
+    descriptionHtml: html,
     aiPrompt,
   };
 }

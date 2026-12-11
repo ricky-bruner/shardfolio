@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { BulkOffersButton } from "./market/BulkOffers";
-import { useMemo, useState } from "react";
+import { WriteListingButton } from "./market/ListingHelper";
+import { useEffect, useMemo, useState } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
@@ -28,6 +29,25 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
   const { loaded, get, holdings, misprintQty, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
+  // "Offer your duplicates" opened straight from a link (/collection/#offer).
+  const [offerNow, setOfferNow] = useState(false);
+  // A link can open a tab directly, e.g. /collection/#duplicates.
+  useEffect(() => {
+    const fromHash = () => {
+      const h = window.location.hash.slice(1);
+      if (h === "offer") {
+        setTab("duplicates");
+        setOfferNow(true);
+        // Once is enough: a reload or Back shouldn't pop it open again.
+        history.replaceState(null, "", "#duplicates");
+      } else if (["owned", "sets", "favorites", "wishlist", "duplicates", "misprints", "card"].includes(h)) {
+        setTab(h as Tab);
+      }
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   // Wishlist and Duplicates: one grid, or split up by set. Shared, so the
   // choice carries over between the two tabs.
   const [listView, setListView] = useState<ListView>("all");
@@ -304,7 +324,10 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
                   ? `You're offering ${offeredCount} ${offeredCount === 1 ? "shard" : "shards"} on the Marketplace.`
                   : "Put your spares up for trade or sale on the Marketplace, all at once."}
               </p>
-              <BulkOffersButton shards={allShards} />
+              <span className="flex flex-wrap gap-2">
+                <WriteListingButton />
+                <BulkOffersButton shards={allShards} openNow={offerNow} />
+              </span>
             </div>
           )}
           {tab === "duplicates" && (

@@ -17,6 +17,7 @@ import {
 import { Chip } from "../CatalogBrowser";
 import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { BandStat, PageBand } from "../PageBand";
+import { SellGuideButton } from "./SellGuide";
 import { ShardArt } from "../ShardTile";
 import { ListingLink, MarketArtButton } from "./ShardMarket";
 import { EbayBrowser } from "./EbayBrowser";
@@ -175,13 +176,10 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
         </div>
         <div className="max-w-xs text-sm text-white/60">
           {user ? (
-            <>
-              To offer one of yours, open any shard you own (on{" "}
-              <Link href="/collection/" className="font-medium text-white underline-offset-2 hover:underline">
-                My Collection
-              </Link>
-              ) and choose <strong className="text-white">Offer for trade or sale</strong>.
-            </>
+            <div className="flex flex-col items-start gap-2.5">
+              <SellGuideButton />
+              <span>Offer your spares here, or get an eBay listing written for you.</span>
+            </div>
           ) : (
             <>
               <Link href="/signin/" className="font-medium text-white underline-offset-2 hover:underline">

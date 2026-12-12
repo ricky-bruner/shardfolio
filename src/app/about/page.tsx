@@ -4,6 +4,7 @@ import { BandStat, PageBand } from "@/components/PageBand";
 import { getCatalog, groupIntoSets } from "@/lib/catalog";
 import { TIPS } from "@/lib/safety";
 import { ContactEmail } from "@/components/LegalPage";
+import { contactHref, SUBJECTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "About",
@@ -248,10 +249,31 @@ export default async function AboutPage() {
             <div className={body}>
               <p>
                 Spotted a mistake in the catalog, a missing shard or a misprint we don&rsquo;t know about? Have an
-                idea, or a concern about something on the site, including a copyright or takedown request? Reach
-                Shardfolio at <ContactEmail />.
+                idea, or a concern about something on the site? Reach Shardfolio at <ContactEmail />.
+              </p>
+              <p>
+                Shardfolio is run by one collector, so replies can take a few days. Takedown and privacy requests
+                are answered first.
               </p>
             </div>
+            <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+              {(
+                [
+                  ["Fix the catalog", "A misspelled name, a missing shard, a misprint we don’t know about. Or use “Spot a mistake?” in any shard’s panel.", contactHref(SUBJECTS.catalog, "Shard or set:\n\nWhat's wrong or missing:\n\n")],
+                  ["Report a collector", "Scams, fake offers or harassment. Or use “Report this collector” on their page.", contactHref(SUBJECTS.collector, "Collector's username:\n\nWhat happened:\n\n")],
+                  ["Privacy request", "A copy of your data, a correction, or deletion.", contactHref(SUBJECTS.privacy, "Your Shardfolio username:\n\nWhat you'd like:\n\n")],
+                  ["Copyright or takedown", "Something on the site that uses your work or brand.", contactHref(SUBJECTS.takedown, "What it is, and where it appears on Shardfolio:\n\nHow to reach you:\n\n")],
+                ] as const
+              ).map(([title, text, href]) => (
+                <li key={title}>
+                  <a href={href} className="group block h-full rounded-xl border border-line bg-surface p-4 hover:border-ink">
+                    <span className="font-semibold">{title}</span>
+                    <span className="mt-1 block text-sm text-muted">{text}</span>
+                    <span className="mt-2 block text-xs font-semibold text-accent group-hover:underline">Email us ›</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </section>
         </div>
       </div>

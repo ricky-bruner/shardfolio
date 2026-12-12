@@ -5,6 +5,7 @@ import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
 import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
+import { contactHref, SUBJECTS } from "@/lib/site";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
@@ -168,13 +169,25 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
                 <span>Collecting since {joinedLabel(profile.created_at)}</span>
               </p>
               <DocumentTitle title={`${name}’s shards`} />
-              <ShareButton
-                path={collectorPath(profile.username)}
-                title={`${name}’s shards on Shardfolio`}
-                tone="dark"
-                label={isMe ? "Share my page" : "Share"}
-                className="mt-3"
-              />
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                <ShareButton
+                  path={collectorPath(profile.username)}
+                  title={`${name}’s shards on Shardfolio`}
+                  tone="dark"
+                  label={isMe ? "Share my page" : "Share"}
+                />
+                {!isMe && (
+                  <a
+                    href={contactHref(
+                      `${SUBJECTS.collector}: @${profile.username}`,
+                      `Collector: @${profile.username}\n\nWhat happened (offers, messages, a deal that went wrong):\n\n`,
+                    )}
+                    className="text-xs font-medium text-white/50 hover:text-white hover:underline"
+                  >
+                    Report this collector
+                  </a>
+                )}
+              </div>
             </div>
           </div>
           {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { contactHref, SUBJECTS } from "@/lib/site";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
@@ -65,6 +66,16 @@ export function SignInForm() {
           Open its link in this browser to finish signing in (or, if the email
           has a code, type it below). It can take a minute to arrive; check
           spam if it doesn&apos;t.
+        </p>
+        <p className="mt-2 text-xs text-muted">
+          Still nothing after a few minutes?{" "}
+          <a
+            href={contactHref(SUBJECTS.signIn, `I tried to sign in with: ${email}\n\nWhat happened:\n\n`)}
+            className="font-medium text-accent hover:underline"
+          >
+            Email us
+          </a>{" "}
+          and we&apos;ll sort it out.
         </p>
         <label className="mt-4 block">
           <span className="text-sm font-medium">Code (optional)</span>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ShareButton } from "../ShareButton";
 import { shardPath } from "@/lib/share";
+import { contactHref, SUBJECTS } from "@/lib/site";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/lib/auth";
@@ -278,6 +279,15 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
           Values come from sales collectors report: the median of the last five, so one odd sale
           never sets the price. Shardfolio doesn&rsquo;t buy or sell anything.
         </p>
+        <a
+          href={contactHref(
+            `${SUBJECTS.catalog}: ${shard.item_code}`,
+            `Shard: ${shard.display_name} (${shard.item_code})\nSet: ${shard.creator} ${shard.set_name}\n\nWhat's wrong or missing:\n\n`,
+          )}
+          className="mt-2 inline-block text-[11px] font-medium text-accent hover:underline"
+        >
+          Spot a mistake? Tell us
+        </a>
       </div>
     </div>
   );

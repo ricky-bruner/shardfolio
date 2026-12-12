@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactEmail, LegalPage } from "@/components/LegalPage";
+import { SUBJECTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -121,7 +122,8 @@ export default function TermsPage() {
           title: "Copyright and takedown requests",
           body: (
             <p>
-              If you believe something on Shardfolio infringes your rights, contact <ContactEmail /> with what it is,
+              If you believe something on Shardfolio infringes your rights, contact{" "}
+              <ContactEmail subject={SUBJECTS.takedown} /> with what it is,
               where it appears on the site, and how to reach you. Valid requests are handled promptly, and accounts
               that repeatedly post infringing material are removed.
             </p>

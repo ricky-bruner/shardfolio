@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactEmail, LegalPage } from "@/components/LegalPage";
+import { contactHref, SUBJECTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -170,8 +171,20 @@ export default function PrivacyPage() {
               </p>
               <p>
                 You can also ask for a copy of your data, or for anything to be corrected or deleted, by contacting{" "}
-                <ContactEmail />. Depending on where you live (for example the EU, UK or California), you may have
-                these rights by law; Shardfolio honors them for everyone.
+                <ContactEmail subject={SUBJECTS.privacy} />. Depending on where you live (for example the EU, UK or California), you may have
+                these rights by law; Shardfolio honors them for everyone. Requests are answered within 30 days,
+                usually much sooner.
+              </p>
+              <p>
+                <a
+                  href={contactHref(
+                    SUBJECTS.privacy,
+                    "Your Shardfolio username:\n\nWhat you'd like (a copy of your data, a correction, or deletion):\n\n",
+                  )}
+                  className="inline-flex h-9 items-center rounded-full border border-ink/15 bg-surface px-4 text-sm font-semibold no-underline hover:border-ink"
+                >
+                  Make a privacy request
+                </a>
               </p>
             </>
           ),
@@ -182,7 +195,7 @@ export default function PrivacyPage() {
           body: (
             <p>
               Shardfolio isn&rsquo;t meant for children under 13, and doesn&rsquo;t knowingly collect their data. If
-              you think a child under 13 has an account, contact <ContactEmail /> and it will be deleted.
+              you think a child under 13 has an account, contact <ContactEmail subject={SUBJECTS.privacy} /> and it will be deleted.
             </p>
           ),
         },
@@ -192,7 +205,7 @@ export default function PrivacyPage() {
           body: (
             <p>
               If this policy changes, the date at the top changes too, and big changes will be noted on the site.
-              Questions or requests: <ContactEmail />.
+              Questions or requests: <ContactEmail subject={SUBJECTS.privacy} />.
             </p>
           ),
         },

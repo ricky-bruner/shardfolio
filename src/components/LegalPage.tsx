@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { PageBand } from "./PageBand";
-import { CONTACT_EMAIL, POLICIES_UPDATED } from "@/lib/site";
+import { CONTACT_EMAIL, contactHref, POLICIES_UPDATED, SUBJECTS } from "@/lib/site";
 
-/** The contact address as a link, wherever a policy says "contact us". */
-export function ContactEmail() {
+/** The contact address as a link, wherever a policy says "contact us",
+ *  with a subject line filled in so the email can be sorted on arrival. */
+export function ContactEmail({ subject = SUBJECTS.general }: { subject?: string }) {
   if (!CONTACT_EMAIL) return <span>the contact address on the About page</span>;
   return (
-    <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-accent hover:underline">
+    <a href={contactHref(subject)} className="font-medium text-accent hover:underline">
       {CONTACT_EMAIL}
     </a>
   );

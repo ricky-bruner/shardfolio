@@ -232,6 +232,15 @@ body {
   animation: sheen-pass 1.4s ease-in-out 2 alternate;
 }
 
+/* Lists inside the Privacy and Terms pages. */
+.legal-body ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.legal-body li + li {
+  margin-top: 0.35rem;
+}
+
 /* Small rarity tag in the plate's top-left corner. */
 .rarity-tag {
   position: absolute;

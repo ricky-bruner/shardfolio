@@ -1,0 +1,202 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ContactEmail, LegalPage } from "@/components/LegalPage";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description: "What Shardfolio collects, who can see it, who helps run the site, and how to delete your data.",
+};
+
+const a = "font-medium text-accent hover:underline";
+
+export default function PrivacyPage() {
+  return (
+    <LegalPage
+      title="Privacy Policy"
+      intro={
+        <p>
+          Shardfolio is a free, fan-made site run by an individual collector. It collects only what it needs to
+          track your collection and connect you with other collectors. It has no ads and no tracking, and your
+          data is never sold.
+        </p>
+      }
+      other={{ href: "/terms/", label: "Terms of Service" }}
+      sections={[
+        {
+          id: "collect",
+          title: "What we collect",
+          body: (
+            <>
+              <p>When you make an account and use the site, Shardfolio stores:</p>
+              <ul>
+                <li>
+                  <strong>Your account:</strong> your email address, your username, and the display name and bio
+                  you choose to add.
+                </li>
+                <li>
+                  <strong>Your collection:</strong> which shards you own and how many, your favorites, wishlist,
+                  duplicates and misprints, and any private notes you write.
+                </li>
+                <li>
+                  <strong>Offers:</strong> shards and sets you put up for trade or sale, with your asking prices
+                  and any listing links you add.
+                </li>
+                <li>
+                  <strong>Contact handles</strong> you choose to add (eBay, Mercari, Reddit, Discord, Instagram)
+                  and a short contact note.
+                </li>
+                <li>
+                  <strong>Sales you report:</strong> the shard, price, date, where it sold and an optional link.
+                </li>
+                <li>
+                  <strong>Set ideas</strong> you make, the ideas you like, and ideas you report.
+                </li>
+                <li>
+                  <strong>Your listing wording</strong> if you save it in the eBay listing helper.
+                </li>
+                <li>
+                  <strong>A record of collection milestones</strong> (shards added, sets completed), used for the
+                  activity shown in Community when your collection is public.
+                </li>
+              </ul>
+              <p>
+                You don&rsquo;t need an account to browse the catalog, the Marketplace or collectors&rsquo; public
+                pages.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "visible",
+          title: "Who can see what",
+          body: (
+            <>
+              <p>
+                New collections start <strong>private</strong>. You choose on your{" "}
+                <Link href="/account/" className={a}>
+                  account page
+                </Link>{" "}
+                whether to make yours public.
+              </p>
+              <ul>
+                <li>
+                  <strong>Public:</strong> anyone can see your page: your username, display name and bio, the
+                  shards you own, favorites, duplicates, wishlist and misprints, and what you&rsquo;ve offered.
+                  You&rsquo;re listed in Community.
+                </li>
+                <li>
+                  <strong>Private:</strong> nobody else sees your collection or your offers.
+                </li>
+                <li>
+                  <strong>Always private:</strong> your email address, your notes and your saved listing wording.
+                </li>
+                <li>
+                  <strong>Signed-in collectors only:</strong> your contact handles.
+                </li>
+                <li>
+                  <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas you publish are
+                  public, with your username.
+                </li>
+              </ul>
+            </>
+          ),
+        },
+        {
+          id: "use",
+          title: "How we use it",
+          body: (
+            <ul>
+              <li>To run the site: your collection, set progress, offers, values and Community.</li>
+              <li>To sign you in. The only emails Shardfolio sends are sign-in links; there&rsquo;s no newsletter or marketing.</li>
+              <li>To keep the site working and safe, for example removing spam or false sale reports.</li>
+            </ul>
+          ),
+        },
+        {
+          id: "providers",
+          title: "Services that help run the site",
+          body: (
+            <>
+              <p>Shardfolio doesn&rsquo;t sell or share your data with advertisers. A few services handle it on its behalf:</p>
+              <ul>
+                <li>
+                  <strong>Supabase</strong> stores the database and handles sign-in. Like most services, it keeps
+                  technical logs (such as IP addresses and sign-in times) for security.
+                </li>
+                <li>
+                  <strong>Brevo</strong> sends the sign-in emails, so it receives your email address.
+                </li>
+                <li>
+                  <strong>GitHub Pages</strong> hosts the site and may log visits (such as IP addresses) as any web
+                  host does.
+                </li>
+              </ul>
+              <p>
+                Shard art loads straight from Displate&rsquo;s servers, and eBay listing photos from eBay&rsquo;s, so
+                your browser contacts them when you view those images. Links out to Displate, eBay, Mercari and
+                other sites follow those sites&rsquo; own privacy policies.
+              </p>
+              <p>
+                These services may store data outside your country. We may also share information if the law
+                requires it.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "storage",
+          title: "Cookies and browser storage",
+          body: (
+            <p>
+              Shardfolio uses no advertising or tracking cookies and no analytics. Your browser keeps your sign-in
+              session and a few small preferences (such as having read the trading safety tips) in its own storage,
+              so the site remembers you. Signing out clears your session.
+            </p>
+          ),
+        },
+        {
+          id: "delete",
+          title: "Keeping and deleting your data",
+          body: (
+            <>
+              <p>
+                Your data stays until you change or delete it. You can delete your account at any time from your{" "}
+                <Link href="/account/" className={a}>
+                  account page
+                </Link>
+                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas and
+                saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
+                out.
+              </p>
+              <p>
+                You can also ask for a copy of your data, or for anything to be corrected or deleted, by contacting{" "}
+                <ContactEmail />. Depending on where you live (for example the EU, UK or California), you may have
+                these rights by law; Shardfolio honors them for everyone.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "children",
+          title: "Children",
+          body: (
+            <p>
+              Shardfolio isn&rsquo;t meant for children under 13, and doesn&rsquo;t knowingly collect their data. If
+              you think a child under 13 has an account, contact <ContactEmail /> and it will be deleted.
+            </p>
+          ),
+        },
+        {
+          id: "changes",
+          title: "Changes and contact",
+          body: (
+            <p>
+              If this policy changes, the date at the top changes too, and big changes will be noted on the site.
+              Questions or requests: <ContactEmail />.
+            </p>
+          ),
+        },
+      ]}
+    />
+  );
+}

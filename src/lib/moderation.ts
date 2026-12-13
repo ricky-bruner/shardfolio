@@ -1,4 +1,6 @@
+import { CONTACT_EMAIL } from "./site";
 import { supabase } from "./supabase";
+import { makeZip, toCsv, type ZipFile } from "./zip";
 
 // Admin moderation: what the Terms and Privacy Policy promise. Every call goes
 // through an admin_* database function, which checks the caller is an admin
@@ -153,20 +155,105 @@ export async function deleteCollector(id: string, why: string): Promise<string |
   return fail(error);
 }
 
-/** Download a collector's data as a JSON file, for a privacy request. */
+/** The sections of an export, in the order the README lists them. Objects
+ *  (one record) become field/value CSVs; lists become one row per item. */
+const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
+  { key: "account", file: "account.csv", what: "Your sign-in email and when the account was made and last used." },
+  { key: "profile", file: "profile.csv", what: "Your username, display name, bio, privacy setting and card style." },
+  { key: "collection", file: "collection.csv", what: "Every shard in your collection: copies owned, wishlist, favorites and offers." },
+  { key: "notes", file: "notes.csv", what: "Private notes you wrote on shards." },
+  { key: "misprints", file: "misprints.csv", what: "Misprints you own." },
+  { key: "set_offers", file: "set_offers.csv", what: "Whole sets you offered for trade or sale." },
+  { key: "contacts", file: "contacts.csv", what: "Contact handles and the contact note you added." },
+  { key: "sale_reports", file: "sale_reports.csv", what: "Sales you reported." },
+  { key: "set_ideas", file: "set_ideas.csv", what: "Set ideas you made, with their slots." },
+  { key: "ideas_liked", file: "ideas_liked.csv", what: "Set ideas you liked." },
+  { key: "ideas_reported", file: "ideas_reported.csv", what: "Set ideas you reported, with your reasons." },
+  { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
+  { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
+];
+
+type ExportData = Record<string, unknown> & { exported_at: string };
+
+/** The export as a ZIP: data.json (everything), one CSV per section that has
+ *  data, and a README saying what each file is. */
+export function exportFiles(data: ExportData, username: string | null): ZipFile[] {
+  const files: ZipFile[] = [];
+  const listed: string[] = [];
+  const empty: string[] = [];
+  for (const s of EXPORT_SECTIONS) {
+    const v = data[s.key];
+    let rows: Record<string, unknown>[] = [];
+    if (Array.isArray(v)) rows = v as Record<string, unknown>[];
+    else if (v && typeof v === "object")
+      rows = Object.entries(v as Record<string, unknown>).map(([field, value]) => ({ field, value }));
+    if (rows.length) {
+      files.push({ name: s.file, text: toCsv(rows) });
+      listed.push(`  ${s.file.padEnd(22)}${s.what}${Array.isArray(v) ? ` (${rows.length})` : ""}`);
+    } else {
+      empty.push(s.file.replace(".csv", "").replace(/_/g, " "));
+    }
+  }
+  const when = new Date(data.exported_at).toLocaleString("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+  const readme = [
+    "Your Shardfolio data",
+    "====================",
+    "",
+    `Account: ${username ? `@${username}` : "(no username)"}`,
+    `Exported: ${when} UTC`,
+    "",
+    "This is a copy of everything Shardfolio stores about your account, sent in",
+    "answer to your request.",
+    "",
+    "  data.json             Everything, in one file (JSON, for programs).",
+    ...listed,
+    "",
+    ...(empty.length ? [`Nothing stored for: ${empty.join(", ")}.`, ""] : []),
+    "The CSV files open in any spreadsheet app (Excel, Numbers, Google Sheets).",
+    "Shards are identified by their item code, such as CP-NF-C1-SD. Times are",
+    "in UTC.",
+    "",
+    "Not included: technical logs our providers keep for security (such as IP",
+    "addresses and sign-in times at Supabase, and visit logs at GitHub Pages).",
+    "See the Privacy Policy: https://shardfolio.com/privacy/",
+    "",
+    `Questions, corrections or deletion: ${CONTACT_EMAIL}`,
+    "",
+  ].join("\r\n");
+  return [{ name: "README.txt", text: readme }, { name: "data.json", text: JSON.stringify(data, null, 2) }, ...files];
+}
+
+/** Download a collector's data as a ZIP, for a privacy request. Logged as an export. */
 export async function exportCollector(id: string, username: string | null): Promise<string | null> {
   const { data, error } = await supabase.rpc("admin_export_collector", { target: id });
   if (error) return error.message;
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const blob = makeZip(exportFiles(data as ExportData, username));
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `shardfolio-data-${username ?? id.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = `shardfolio-data-${username ?? id.slice(0, 8)}-${new Date().toISOString().slice(0, 10)}.zip`;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
   return null;
+}
+
+export type ExportRecord = { id: number; user_id: string | null; username: string | null; created_at: string; admin: string | null };
+
+/** Past exports, newest first: the record that a request was answered. */
+export async function loadExportHistory(): Promise<ExportRecord[]> {
+  const { data, error } = await supabase
+    .from("moderation_actions")
+    .select("id, user_id, username, created_at, admin:profiles!moderation_actions_admin_id_fkey(username)")
+    .eq("action", "export")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data as unknown as (Omit<ExportRecord, "admin"> & { admin: { username: string | null } | null })[]).map((r) => ({
+    ...r,
+    admin: r.admin?.username ?? null,
+  }));
 }
 
 export async function loadIdeaReports(): Promise<IdeaReport[]> {

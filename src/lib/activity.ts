@@ -25,13 +25,12 @@ export type ActivityItem = Who & { at: string } & (
 /** Shards one collector adds within this long of each other become one item. */
 const GROUP_WINDOW_MS = 12 * 60 * 60 * 1000;
 
-export async function loadActivity(): Promise<ActivityItem[]> {
-  const { data, error } = await supabase
-    .from("community_activity")
-    .select("*")
-    .order("at", { ascending: false })
-    .limit(400)
-    .returns<ActivityRow[]>();
+/** Everyone's recent activity, or only these collectors' (the ones you follow). */
+export async function loadActivity(usernames?: string[]): Promise<ActivityItem[]> {
+  if (usernames && usernames.length === 0) return [];
+  let query = supabase.from("community_activity").select("*");
+  if (usernames) query = query.in("username", usernames);
+  const { data, error } = await query.order("at", { ascending: false }).limit(400).returns<ActivityRow[]>();
   if (error) throw error;
   return groupActivity(data ?? []);
 }

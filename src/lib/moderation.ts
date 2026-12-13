@@ -169,6 +169,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "set_ideas", file: "set_ideas.csv", what: "Set ideas you made, with their slots." },
   { key: "ideas_liked", file: "ideas_liked.csv", what: "Set ideas you liked." },
   { key: "ideas_reported", file: "ideas_reported.csv", what: "Set ideas you reported, with your reasons." },
+  { key: "following", file: "following.csv", what: "Collectors you follow, and when you followed them." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
 ];

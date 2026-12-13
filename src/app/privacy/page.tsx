@@ -53,6 +53,9 @@ export default function PrivacyPage() {
                   <strong>Set ideas</strong> you make, the ideas you like, and ideas you report.
                 </li>
                 <li>
+                  <strong>Who you follow:</strong> the collectors you choose to follow.
+                </li>
+                <li>
                   <strong>Your listing wording</strong> if you save it in the eBay listing helper.
                 </li>
                 <li>
@@ -89,7 +92,8 @@ export default function PrivacyPage() {
                   <strong>Private:</strong> nobody else sees your collection or your offers.
                 </li>
                 <li>
-                  <strong>Always private:</strong> your email address, your notes and your saved listing wording.
+                  <strong>Always private:</strong> your email address, your notes, your saved listing wording and who
+                  you follow. Nobody, including the collectors you follow, can see who follows them.
                 </li>
                 <li>
                   <strong>Signed-in collectors only:</strong> your contact handles.
@@ -165,8 +169,8 @@ export default function PrivacyPage() {
                 <Link href="/account/" className={a}>
                   account page
                 </Link>
-                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas and
-                saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
+                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows
+                and saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
                 out. If an account is suspended or removed for breaking the Terms, a short record (the username, what
                 happened and why) is kept so repeat problems can be spotted.
               </p>

@@ -15,6 +15,8 @@ import { timeAgo } from "@/lib/ideas";
 import { NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@/lib/trades";
 import { TradeIcon } from "../TradeIcon";
 import { ActivityFeed } from "./ActivityFeed";
+import { useFollowing } from "@/lib/follows";
+import { FollowButton } from "../FollowButton";
 import { CommunityTabs } from "./CommunityTabs";
 import { CHIPS_FROM_SM, PhoneSelect } from "../Filters";
 
@@ -35,6 +37,9 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<Sort>("shards");
+  const follows = useFollowing();
+  const [onlyFollowing, setOnlyFollowing] = useState(false);
+  const showFollowing = onlyFollowing && follows.signedIn;
   const mine = useCollection();
   const canTrade = mine.signedIn && mine.loaded;
 
@@ -73,9 +78,8 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
     const term = q.trim().toLowerCase().replace(/^@/, "");
     const list = (cards ?? []).filter(
       (c) =>
-        !term ||
-        c.username.includes(term) ||
-        (c.display_name ?? "").toLowerCase().includes(term),
+        (!showFollowing || follows.usernames.has(c.username)) &&
+        (!term || c.username.includes(term) || (c.display_name ?? "").toLowerCase().includes(term)),
     );
     const by: Record<Sort, (a: CollectorCard, b: CollectorCard) => number> = {
       shards: (a, b) => b.unique_owned - a.unique_owned || b.sets_complete - a.sets_complete,
@@ -87,7 +91,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
         b.unique_owned - a.unique_owned,
     };
     return [...list].sort(by[activeSort]);
-  }, [cards, q, activeSort, matches]);
+  }, [cards, q, activeSort, matches, showFollowing, follows.usernames]);
 
   const tracked = (cards ?? []).reduce((n, c) => n + c.unique_owned, 0);
 
@@ -123,6 +127,16 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
               aria-label="Find a collector by name"
               className="h-10 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft sm:w-full sm:max-w-xs sm:flex-none"
             />
+            {follows.signedIn && (
+              <div role="group" aria-label="Whose collections" className="flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1">
+                <Chip active={!showFollowing} onClick={() => setOnlyFollowing(false)}>
+                  Everyone
+                </Chip>
+                <Chip active={showFollowing} onClick={() => setOnlyFollowing(true)}>
+                  Following{follows.loaded ? ` (${follows.usernames.size})` : ""}
+                </Chip>
+              </div>
+            )}
             <PhoneSelect
               className="w-40 shrink-0"
               label="Sort collectors"
@@ -140,10 +154,22 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
           </div>
 
           {!cards && !error && <p className="py-16 text-center text-muted">Loading collectors…</p>}
-          {cards && shown.length === 0 && (
+          {cards && shown.length === 0 && showFollowing && !q.trim() && (
+            <div className="py-16 text-center">
+              <p className="font-medium">You&rsquo;re not following anyone yet.</p>
+              <p className="mt-1 text-sm text-muted">
+                Use Follow on a collector&rsquo;s tile or page. Only you can see who you follow.
+              </p>
+            </div>
+          )}
+          {cards && shown.length === 0 && !(showFollowing && !q.trim()) && (
             <div className="py-16 text-center">
               <p className="font-medium">
-                {q.trim() ? "No public collector matches that name." : "No public collections yet."}
+                {q.trim()
+                  ? showFollowing
+                    ? "Nobody you follow matches that name."
+                    : "No public collector matches that name."
+                  : "No public collections yet."}
               </p>
               {!q.trim() && (
                 <p className="mt-1 text-sm text-muted">
@@ -291,6 +317,7 @@ export function CollectorTile({
             </p>
           )}
         </div>
+        {!isMe && !preview && <FollowButton username={card.username} className="relative z-[3] shrink-0" />}
       </div>
       {/* One link over the whole tile; the showcase's own plate links are inert. */}
       {!preview && (

@@ -819,6 +819,33 @@ ok('nobody else reads them, admins included',
 await as('anon');
 await errs('visitors cannot read listing defaults', `select * from public.listing_defaults`, 'permission');
 
+console.log('\nfollows');
+await as('authenticated', ADMIN);
+await db.exec(`select public.follow_collector('alice', true)`);
+await db.exec(`select public.follow_collector('alice', true)`); // twice is fine
+ok('collectors follow public collections', (await db.query(`select username from public.my_following()`)).rows.map(r => r.username).join() === 'alice');
+await errs('you cannot follow yourself', `select public.follow_collector('admin', true)`, 'private or doesn|yourself');
+await as('authenticated', ALICE);
+await errs('private collections cannot be followed', `select public.follow_collector('admin', true)`, 'private');
+await errs('nor by inserting directly', `insert into public.collector_follows (follower_id, followed_id) values ('${ALICE}', '${ADMIN}')`, 'row-level security');
+ok('nobody sees who follows them', (await db.query(`select count(*)::int n from public.collector_follows`)).rows[0].n === 0);
+await errs('nor can they follow on someone else\'s behalf',
+  `insert into public.collector_follows (follower_id, followed_id) values ('${ADMIN}', '${ALICE}')`, 'row-level security|duplicate');
+await as('anon');
+await errs('visitors cannot read follows', `select * from public.collector_follows`, 'permission');
+await errs('visitors cannot follow', `select public.follow_collector('alice', true)`, 'permission');
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set is_public = false where id = '${ALICE}'`);
+await as('authenticated', ADMIN);
+ok('a follow goes quiet while the collection is private', (await db.query(`select count(*)::int n from public.my_following()`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set is_public = true where id = '${ALICE}'`);
+await as('authenticated', ADMIN);
+ok('and comes back when it is public again', (await db.query(`select count(*)::int n from public.my_following()`)).rows[0].n === 1);
+ok('the export lists who you follow', (await db.query(`select public.admin_export_collector('${ADMIN}') d`)).rows[0].d.following?.[0]?.username === 'alice');
+await db.exec(`select public.follow_collector('alice', false)`);
+ok('collectors unfollow', (await db.query(`select count(*)::int n from public.my_following()`)).rows[0].n === 0);
+
 console.log('\nmoderation');
 const CAROL = '00000000-0000-0000-0000-0000000000c0';
 await asOwner();
@@ -918,7 +945,7 @@ ok('the collector page shows email, sales and the log',
 const exported = (await db.query(`select public.admin_export_collector('${CAROL}') d`)).rows[0].d;
 ok('the export has their account and collection', exported.account.email === 'carol@example.com'
   && Array.isArray(exported.collection) && Array.isArray(exported.set_ideas) && !('role' in exported.profile));
-ok('exports are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action = 'export'`)).rows[0].n === 1);
+ok('exports are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action = 'export' and username = 'carol'`)).rows[0].n === 1);
 
 
 await errs('admins cannot be deleted here', `select public.admin_delete_collector('${ADMIN}', 'x')`, 'own account');

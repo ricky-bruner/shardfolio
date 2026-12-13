@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
+import { FollowButton } from "./FollowButton";
 import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
 import { contactHref, SUBJECTS } from "@/lib/site";
@@ -170,6 +171,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               </p>
               <DocumentTitle title={`${name}’s shards`} />
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                {!isMe && profile.is_public && <FollowButton username={profile.username} tone="dark" signInPrompt />}
                 <ShareButton
                   path={collectorPath(profile.username)}
                   title={`${name}’s shards on Shardfolio`}

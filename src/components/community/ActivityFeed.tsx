@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ShardArt } from "@/components/ShardTile";
 import { Avatar } from "@/components/UserMenu";
 import { type ActivityItem, loadActivity } from "@/lib/activity";
+import { useFollowing } from "@/lib/follows";
 import type { CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
 import { timeAgo } from "@/lib/ideas";
@@ -17,19 +18,27 @@ const THUMBS = 5;
  * joining and set ideas published, newest first.
  */
 export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogShard> }) {
-  const [items, setItems] = useState<ActivityItem[] | null>(null);
+  const follows = useFollowing();
+  const [scope, setScope] = useState<"everyone" | "following">("everyone");
+  const following = scope === "following" && follows.signedIn;
+  // Who to ask for: everyone, or (once they've loaded) the people you follow.
+  const key = following ? (follows.loaded ? [...follows.usernames].sort().join(",") : null) : "*";
+  const [loaded, setLoaded] = useState<{ key: string; items: ActivityItem[] } | null>(null);
   const [failed, setFailed] = useState(false);
   const [shown, setShown] = useState(PAGE);
 
   useEffect(() => {
+    if (key === null) return;
     let cancelled = false;
-    loadActivity()
-      .then((a) => !cancelled && setItems(a))
+    loadActivity(key === "*" ? undefined : key ? key.split(",") : [])
+      .then((a) => !cancelled && setLoaded({ key, items: a }))
       .catch(() => !cancelled && setFailed(true));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [key]);
+
+  const items = loaded && loaded.key === key ? loaded.items : null;
 
   const setsById = useMemo(() => {
     const m = new Map<number, { name: string; slug: string }>();
@@ -39,11 +48,37 @@ export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogSh
 
   return (
     <aside className="rounded-2xl border border-line bg-surface p-5">
-      <h2 className="font-display text-lg font-bold tracking-tight">Recent activity</h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h2 className="font-display text-lg font-bold tracking-tight whitespace-nowrap">Recent activity</h2>
+        {follows.signedIn && (
+          <div role="group" aria-label="Whose activity" className="flex gap-0.5 rounded-full bg-ink/5 p-0.5 text-xs font-semibold">
+            {(["everyone", "following"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={scope === v}
+                onClick={() => {
+                  setScope(v);
+                  setShown(PAGE);
+                }}
+                className={`rounded-full px-2.5 py-1 ${scope === v ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              >
+                {v === "everyone" ? "Everyone" : "Following"}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
       {failed && <p className="mt-4 text-sm text-muted">Couldn&apos;t load recent activity.</p>}
       {!failed && !items && <p className="mt-4 text-sm text-muted">Loading…</p>}
       {items && items.length === 0 && (
-        <p className="mt-4 text-sm text-muted">Nothing yet. Activity from public collections shows up here.</p>
+        <p className="mt-4 text-sm text-muted">
+          {following
+            ? follows.usernames.size === 0
+              ? "Follow collectors to see what they add, complete and publish here."
+              : "Nothing lately from the collectors you follow."
+            : "Nothing yet. Activity from public collections shows up here."}
+        </p>
       )}
       {items && items.length > 0 && (
         <>

@@ -167,7 +167,8 @@ export default function PrivacyPage() {
                 </Link>
                 . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas and
                 saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
-                out.
+                out. If an account is suspended or removed for breaking the Terms, a short record (the username, what
+                happened and why) is kept so repeat problems can be spotted.
               </p>
               <p>
                 You can also ask for a copy of your data, or for anything to be corrected or deleted, by contacting{" "}

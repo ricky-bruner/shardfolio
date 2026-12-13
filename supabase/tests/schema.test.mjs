@@ -17,7 +17,10 @@ await db.exec(`
   create role anon nologin;
   create role authenticated nologin;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, created_at timestamptz default now(),
+    last_sign_in_at timestamptz, banned_until timestamptz);
+  create table auth.sessions (id uuid primary key default gen_random_uuid(),
+    user_id uuid references auth.users (id) on delete cascade);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
@@ -815,6 +818,115 @@ ok('nobody else reads them, admins included',
   (await db.query(`select count(*)::int n from public.listing_defaults`)).rows[0].n === 0);
 await as('anon');
 await errs('visitors cannot read listing defaults', `select * from public.listing_defaults`, 'permission');
+
+console.log('\nmoderation');
+const CAROL = '00000000-0000-0000-0000-0000000000c0';
+await asOwner();
+await db.exec(`insert into auth.users (id, email) values ('${CAROL}', 'carol@example.com');
+  update public.profiles set username = 'carol', is_public = true, bio = 'Trading shards!' where id = '${CAROL}';
+  insert into auth.sessions (user_id) values ('${CAROL}');
+  insert into public.profile_contacts (user_id, ebay) values ('${CAROL}', 'carolsells');`);
+await as('authenticated', CAROL);
+const ideaC = (await db.query(`insert into public.set_ideas (author_id, title, drop_type_id) values ('${CAROL}', 'Carol set', ${EE}) returning id`)).rows[0].id;
+for (let p = 1; p <= 5; p++)
+  await db.exec(`insert into public.set_idea_slots (idea_id, position, design_ref_id) values (${ideaC}, ${p}, ${ref(p)})`);
+await db.exec(`update public.set_ideas set status = 'published' where id = ${ideaC}`);
+const carolSale = (await db.query(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue)
+  values ('${CAROL}', ${u1}, 999, '2026-11-02', 'ebay') returning id`)).rows[0].id;
+
+await as('authenticated', ALICE);
+await errs('collectors cannot look people up', `select * from public.admin_find_collectors('carol')`, 'only admins');
+await errs('collectors cannot suspend anyone', `select public.admin_set_suspended('${CAROL}', true, 'x')`, 'only admins');
+await errs('collectors cannot read the moderation log', `insert into public.moderation_actions (action) values ('note')`, 'permission');
+await db.exec(`insert into public.set_idea_reports (idea_id, reporter_id, reason) values (${ideaC}, '${ALICE}', 'Copied from my set')`);
+ok('collectors see no suspensions', (await db.query(`select count(*)::int n from public.account_suspensions`)).rows[0].n === 0);
+
+await as('authenticated', ADMIN);
+const recent = (await db.query(`select * from public.admin_recent_sales(365)`)).rows;
+ok('recent sales come with the shard and its typical price', recent.length > 0 && recent.every(r => r.item_code && 'typical' in r), JSON.stringify(recent.slice(0,2)));
+const reports = (await db.query(`select * from public.admin_idea_reports()`)).rows;
+ok('reported ideas are listed with reasons', reports.length >= 1 && Array.isArray(reports[0].reports) && reports[0].reports[0].reason, JSON.stringify(reports));
+await db.exec(`select public.admin_dismiss_idea_reports(${reports[0].idea_id}, 'Fine')`);
+ok('dismissing clears the reports', (await db.query(`select count(*)::int n from public.set_idea_reports where idea_id = ${reports[0].idea_id}`)).rows[0].n === 0);
+
+await as('authenticated', ADMIN);
+let found = (await db.query(`select * from public.admin_find_collectors('EXAMPLE.com')`)).rows;
+ok('admins find collectors by email', found.length === 1 && found[0].username === 'carol' && found[0].email === 'carol@example.com');
+ok('an empty search lists accounts', (await db.query(`select count(*)::int n from public.admin_find_collectors('')`)).rows[0].n >= 3);
+await errs('admins cannot suspend themselves', `select public.admin_set_suspended('${ADMIN}', true, 'x')`, 'own account');
+await errs('a suspension needs a reason', `select public.admin_set_suspended('${CAROL}', true, '  ')`, 'reason');
+
+const carolSales = async () => (await db.query(`select count(*)::int n from public.shard_sales_public where shard_id = ${u1}`)).rows[0].n;
+await as('anon');
+const salesBefore = await carolSales();
+ok('before: carol is public with an idea', (await db.query(`select count(*)::int n from public.set_idea_cards where id = ${ideaC}`)).rows[0].n === 1
+  && (await db.query(`select count(*)::int n from public.profiles where id = '${CAROL}'`)).rows[0].n === 1);
+
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_set_suspended('${CAROL}', true, 'Fake sale reports')`);
+await errs('cannot suspend twice', `select public.admin_set_suspended('${CAROL}', true, 'again')`, 'already');
+await asOwner();
+const banned = (await db.query(`select banned_until > now() + interval '50 years' b,
+  (select count(*) from auth.sessions where user_id = '${CAROL}')::int s from auth.users where id = '${CAROL}'`)).rows[0];
+ok('suspending bans sign-in and ends sessions', banned.b === true && banned.s === 0);
+await as('anon');
+ok('a suspended profile goes private', (await db.query(`select count(*)::int n from public.profiles where id = '${CAROL}'`)).rows[0].n === 0);
+ok('their ideas disappear', (await db.query(`select count(*)::int n from public.set_idea_cards where id = ${ideaC}`)).rows[0].n === 0
+  && (await db.query(`select count(*)::int n from public.set_ideas where id = ${ideaC}`)).rows[0].n === 0);
+ok('their sales stop counting', (await carolSales()) === salesBefore - 1);
+await as('authenticated', CAROL);
+await db.exec(`update public.profiles set is_public = true where id = '${CAROL}'`);
+ok('a suspended collector cannot go public again',
+  (await db.query(`select is_public from public.profiles where id = '${CAROL}'`)).rows[0].is_public === false);
+
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_set_suspended('${CAROL}', false, 'Appeal accepted')`);
+await asOwner();
+ok('unsuspending lifts the ban and restores public',
+  (await db.query(`select (select banned_until from auth.users where id = '${CAROL}') is null b,
+    (select is_public from public.profiles where id = '${CAROL}') p`)).rows.every(r => r.b && r.p));
+await as('anon');
+ok('and brings back their ideas and sales', (await db.query(`select count(*)::int n from public.set_idea_cards where id = ${ideaC}`)).rows[0].n === 1
+  && (await carolSales()) === salesBefore);
+
+await as('authenticated', ALICE);
+await db.exec(`insert into public.set_idea_reports (idea_id, reporter_id, reason) values (${ideaC}, '${ALICE}', 'Copied from my set')`);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_remove('${CAROL}', 'bio', null, 'Spam link in bio')`);
+await db.exec(`select public.admin_remove('${CAROL}', 'contacts', null, 'Scam handle')`);
+await db.exec(`select public.admin_remove('${CAROL}', 'sale', ${carolSale}, 'False report')`);
+await db.exec(`select public.admin_remove('${CAROL}', 'idea', ${ideaC}, 'Offensive title')`);
+await errs('removing needs a reason', `select public.admin_remove('${CAROL}', 'bio', null, '')`, 'reason');
+await errs('nothing left to clear', `select public.admin_remove('${CAROL}', 'bio', null, 'again')`, 'nothing');
+await errs('unknown kinds are refused', `select public.admin_remove('${CAROL}', 'role', null, 'x')`, 'unknown');
+await errs('a sale must be theirs', `select public.admin_remove('${CAROL}', 'sale', -1, 'x')`, 'no such');
+await asOwner();
+const cleared = (await db.query(`select (select bio from public.profiles where id = '${CAROL}') bio,
+  (select count(*) from public.profile_contacts where user_id = '${CAROL}')::int c,
+  (select count(*) from public.shard_sales where id = ${carolSale})::int s,
+  (select hidden from public.set_ideas where id = ${ideaC}) h,
+  (select count(*) from public.set_idea_reports where idea_id = ${ideaC})::int r`)).rows[0];
+ok('removals clear the bio, contacts and sale, and hide the idea', cleared.bio === null && cleared.c === 0 && cleared.s === 0 && cleared.h === true && cleared.r === 0);
+
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_add_note('${CAROL}', 'warning', 'Second false report')`);
+await errs('notes are a note or a warning', `select public.admin_add_note('${CAROL}', 'ban', 'x')`, 'note or a warning');
+const detail = (await db.query(`select public.admin_collector('${CAROL}') d`)).rows[0].d;
+ok('the collector page shows email, sales and the log',
+  detail.profile.email === 'carol@example.com' && Array.isArray(detail.sales) && detail.log.length === 8
+  && detail.log[0].action === 'warning' && detail.log.some(l => l.details?.was === 'Trading shards!'), JSON.stringify(detail.log.map(l => l.action)));
+const exported = (await db.query(`select public.admin_export_collector('${CAROL}') d`)).rows[0].d;
+ok('the export has their account and collection', exported.account.email === 'carol@example.com'
+  && Array.isArray(exported.collection) && Array.isArray(exported.set_ideas) && !('role' in exported.profile));
+ok('exports are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action = 'export'`)).rows[0].n === 1);
+
+
+await errs('admins cannot be deleted here', `select public.admin_delete_collector('${ADMIN}', 'x')`, 'own account');
+await db.exec(`select public.admin_delete_collector('${CAROL}', 'Repeat infringer')`);
+await asOwner();
+ok('deleting removes the account', (await db.query(`select count(*)::int n from auth.users where id = '${CAROL}'`)).rows[0].n === 0);
+const kept = (await db.query(`select count(*)::int n, bool_and(user_id is null) gone from public.moderation_actions where username = 'carol'`)).rows[0];
+ok('the log keeps the username after deletion', kept.n === 10 && kept.gone === true, JSON.stringify(kept));
 
 await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');

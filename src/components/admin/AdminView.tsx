@@ -7,13 +7,16 @@ import { DEPLOY_URL } from "@/lib/admin";
 import { PageBand } from "../PageBand";
 import { AddSet } from "./AddSet";
 import { CatalogEditor } from "./CatalogEditor";
+import { CollectorsAdmin } from "./CollectorsAdmin";
 import { EbayReview } from "./EbayReview";
+import { ReportsAdmin } from "./ReportsAdmin";
 
-type Tab = "catalog" | "add" | "ebay";
+type Tab = "catalog" | "add" | "ebay" | "collectors" | "reports";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
   const [tab, setTab] = useState<Tab>("catalog");
+  const [collector, setCollector] = useState<string | null>(null);
 
   if (!ready) {
     return (
@@ -45,6 +48,8 @@ export function AdminView() {
               ["catalog", "Catalog"],
               ["add", "Add a set"],
               ["ebay", "eBay"],
+              ["collectors", "Collectors"],
+              ["reports", "Reports"],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -62,17 +67,32 @@ export function AdminView() {
           ))}
         </div>
         <h1 className="font-display mt-5 text-3xl font-bold sm:text-4xl">Admin</h1>
-        <p className="mt-2 max-w-2xl text-sm text-white/60">
-          Changes save to the database straight away, and show on the site after its next rebuild.{" "}
-          <a href={DEPLOY_URL} target="_blank" rel="noreferrer" className="font-medium text-[#c7b4ff] hover:underline">
-            Rebuild the site ↗
-          </a>
-        </p>
+        {tab === "collectors" || tab === "reports" ? (
+          <p className="mt-2 max-w-2xl text-sm text-white/60">
+            Moderation takes effect straight away, and every action is logged with your reason.
+          </p>
+        ) : (
+          <p className="mt-2 max-w-2xl text-sm text-white/60">
+            Changes save to the database straight away, and show on the site after its next rebuild.{" "}
+            <a href={DEPLOY_URL} target="_blank" rel="noreferrer" className="font-medium text-[#c7b4ff] hover:underline">
+              Rebuild the site ↗
+            </a>
+          </p>
+        )}
       </PageBand>
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
         {tab === "catalog" && <CatalogEditor />}
         {tab === "add" && <AddSet onAdded={() => setTab("catalog")} />}
         {tab === "ebay" && <EbayReview />}
+        {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}
+        {tab === "reports" && (
+          <ReportsAdmin
+            onOpenCollector={(id) => {
+              setCollector(id);
+              setTab("collectors");
+            }}
+          />
+        )}
       </section>
     </>
   );

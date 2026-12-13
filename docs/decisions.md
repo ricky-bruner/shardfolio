@@ -391,3 +391,12 @@ in the Supabase SQL editor:
 ```sql
 update public.profiles set role = 'admin' where username = '<your-username>';
 ```
+
+**Moderation** (admin → Collectors and Reports) backs what the Terms and
+Privacy Policy promise. Every action goes through an `admin_*` database
+function that checks the caller is an admin and writes `moderation_actions`,
+which keeps the username and reason even after an account is deleted.
+Suspending sets Supabase Auth's `banned_until` and deletes the account's
+sessions, records the account in `account_suspensions`, and makes the
+collection private; set ideas and sale reports from suspended accounts drop
+out of the public views. Admins can't be moderated from the page.

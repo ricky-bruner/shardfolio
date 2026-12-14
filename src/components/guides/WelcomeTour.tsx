@@ -101,7 +101,6 @@ export function WelcomeTour() {
 function TourDialog() {
   const ref = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState(0);
-  const s = STEPS[step];
   const last = step === STEPS.length - 1;
 
   useEffect(() => {
@@ -127,31 +126,54 @@ function TourDialog() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
           Welcome to Shardfolio · {step + 1} of {STEPS.length}
         </p>
-        <div className="mt-4 flex items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#c7b4ff]">
-            {s.icon}
-          </span>
-          <h2 id="tour-title" className="font-display text-2xl font-extrabold tracking-tight">
-            {s.title}
-          </h2>
+        {/* Every step sits in the same grid cell, with only the current one
+            visible, so the box is always as tall as the tallest step. */}
+        <div className="mt-4 grid">
+          {STEPS.map((t, i) => (
+            <div
+              key={t.title}
+              aria-hidden={i !== step}
+              className={`col-start-1 row-start-1 flex items-center gap-4 ${i === step ? "" : "invisible"}`}
+            >
+              <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#c7b4ff]">
+                {t.icon}
+              </span>
+              <h2
+                id={i === step ? "tour-title" : undefined}
+                className="font-display text-2xl font-extrabold tracking-tight"
+              >
+                {t.title}
+              </h2>
+            </div>
+          ))}
         </div>
       </div>
 
       <div className="space-y-4 p-6">
-        <p className="min-h-[7.5rem] text-[15px] leading-relaxed">{s.body}</p>
-        <Link
-          href={s.link.href}
-          onClick={() => ref.current?.close()}
-          className="inline-block text-sm font-semibold text-accent hover:underline"
-        >
-          {s.link.label} ›
-        </Link>
-        {last && (
-          <p className="text-sm text-muted">
-            The <strong>Getting started</strong> list on My Collection walks you through the first steps, and
-            you can open this tour again from your account menu.
-          </p>
-        )}
+        <div className="grid">
+          {STEPS.map((t, i) => (
+            <div
+              key={t.title}
+              aria-hidden={i !== step}
+              className={`col-start-1 row-start-1 space-y-4 ${i === step ? "" : "invisible"}`}
+            >
+              <p className="text-[15px] leading-relaxed">{t.body}</p>
+              <Link
+                href={t.link.href}
+                onClick={() => ref.current?.close()}
+                className="inline-block text-sm font-semibold text-accent hover:underline"
+              >
+                {t.link.label} ›
+              </Link>
+              {i === STEPS.length - 1 && (
+                <p className="text-sm text-muted">
+                  The <strong>Getting started</strong> list on My Collection walks you through the first steps,
+                  and you can open this tour again from your account menu.
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
 
         <div className="flex items-center gap-3 border-t border-line pt-4">
           <span className="flex gap-1.5" aria-hidden="true">

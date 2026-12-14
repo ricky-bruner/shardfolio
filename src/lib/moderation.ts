@@ -177,6 +177,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "interest_blocked", file: "interest_blocked.csv", what: "Collectors you blocked from pinging you." },
   { key: "collector_reports_made", file: "collector_reports_made.csv", what: "Reports you made about other collectors, and whether they were closed." },
   { key: "interest_warnings", file: "interest_warnings.csv", what: "Warnings you got about suspended collectors you'd been in touch with." },
+  { key: "guides_seen", file: "guides_seen.csv", what: "Which tips and guides you've dismissed, so they don't show again." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
 ];

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowButton } from "@/components/FavoritesTab";
 import { PageBand } from "@/components/PageBand";
+import { Tip } from "@/components/guides/Tip";
 import { useAuth } from "@/lib/auth";
 import { displateImage, type CatalogShard, type DropTypeCode } from "@/lib/catalog";
 import {
@@ -309,6 +310,11 @@ export function IdeaBuilder({ shards }: { shards: CatalogShard[] }) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8 pb-16 sm:px-6">
+      <Tip id="tip-idea-builder" title="Dream up a set" className="mb-6">
+        Pick a drop type, then fill each slot with a Displate design. Every design has to come from the same
+        brand, or for an Artist Drop the same artist. Publish it to share it in Set ideas, where collectors can
+        like it.
+      </Tip>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <div>
           <Link href="/ideas/" className="text-sm text-muted hover:text-ink">

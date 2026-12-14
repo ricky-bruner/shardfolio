@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CatalogBrowser } from "@/components/CatalogBrowser";
+import { Tip } from "@/components/guides/Tip";
 import { CatalogTabs } from "@/components/BandTabs";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
@@ -64,6 +65,18 @@ export default async function CatalogPage() {
       </PageBand>
 
       <div id="catalog" className="mx-auto max-w-7xl scroll-mt-14 px-4 pb-12 sm:px-6">
+        <Tip id="tip-tile-controls" title="Mark what you own right here" className="mt-4">
+          Press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and <strong>−</strong> to count
+          duplicates. The heart makes a favorite and the list button adds it to your wishlist. Click the art for
+          values, eBay listings and who has one on offer.
+        </Tip>
+        <Tip id="tip-shard-panel" title="Click any shard for more" signedIn={false} className="mt-4">
+          Each shard&rsquo;s art opens its values, eBay listings and the collectors offering it.{" "}
+          <Link href="/signin/" className="font-medium text-accent hover:underline">
+            Sign in
+          </Link>{" "}
+          to mark what you own and track every set.
+        </Tip>
         <CatalogBrowser sets={sets} />
       </div>
     </main>

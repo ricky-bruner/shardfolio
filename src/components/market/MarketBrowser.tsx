@@ -24,6 +24,7 @@ import { ListingLink, MarketArtButton } from "./ShardMarket";
 import { EbayBrowser } from "./EbayBrowser";
 import { loadAllEbayListings, type EbayMarketListing } from "@/lib/ebay";
 import { loadPublicSetOffers, setGroups, type PublicSetOffer, type SetGroup } from "@/lib/setOffers";
+import { Tip } from "../guides/Tip";
 
 type Listing = ShardOffer & { updated_at: string };
 type Kind = "all" | "sale" | "trade";
@@ -193,6 +194,12 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8 pb-12 sm:px-6">
+        <Tip id="tip-interested" title="Found one you want?" signedIn={null} className="mb-6">
+          Press <strong>I&rsquo;m interested</strong> on an offer. The collector gets a ping with your Discord username
+          and can message you there, and you&rsquo;ll see in your bell when they have. Add your Discord under Contact on
+          your account page first. Shardfolio doesn&rsquo;t handle the deal itself, so read the safety tips before you
+          pay or ship.
+        </Tip>
         <div className="mb-6 flex gap-1 border-b border-line" role="tablist" aria-label="Where offers come from">
           {(
             [

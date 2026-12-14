@@ -200,7 +200,9 @@ export default function PrivacyPage() {
             <p>
               Shardfolio uses no advertising or tracking cookies and no analytics. Your browser keeps your sign-in
               session and a few small preferences (such as having read the trading safety tips) in its own storage,
-              so the site remembers you. Signing out clears your session.
+              so the site remembers you. Signing out clears your session. When you&rsquo;re signed in, which tips and
+              guides you&rsquo;ve dismissed are also kept on your account, so they don&rsquo;t come back on another
+              device.
             </p>
           ),
         },

@@ -128,9 +128,15 @@ function Card({
   danger?: boolean;
   children: React.ReactNode;
 }) {
+  const id = title.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  // Links like /account/#contact land here once the card has rendered.
+  useEffect(() => {
+    if (window.location.hash === `#${id}`) document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }, [id]);
   return (
     <section
-      className={`rounded-3xl border bg-surface p-6 shadow-[0_18px_40px_-30px_rgb(23_21_28/0.45)] sm:p-8 ${
+      id={id}
+      className={`scroll-mt-24 rounded-3xl border bg-surface p-6 shadow-[0_18px_40px_-30px_rgb(23_21_28/0.45)] sm:p-8 ${
         danger ? "border-red-200" : "border-line"
       }`}
     >

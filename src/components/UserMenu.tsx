@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useIsSalesLogger } from "@/lib/salesLog";
 import { useInterest } from "@/lib/interest";
+import { openTour } from "@/lib/guides";
 
 export function UserMenu() {
   const { ready, user, profile, signOut } = useAuth();
@@ -119,6 +120,17 @@ export function UserMenu() {
               Admin
             </Link>
           )}
+          <button
+            role="menuitem"
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              openTour();
+            }}
+            className="block w-full px-4 py-2 text-left hover:bg-paper"
+          >
+            Getting started
+          </button>
           {!profile?.username && (
             <Link
               role="menuitem"

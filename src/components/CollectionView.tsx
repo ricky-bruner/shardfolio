@@ -4,6 +4,8 @@ import { AchievementsPanel } from "./AchievementsPanel";
 import { useAchievements } from "@/lib/useAchievements";
 import Link from "next/link";
 import { BulkOffersButton } from "./market/BulkOffers";
+import { GettingStarted } from "./guides/GettingStarted";
+import { Tip } from "./guides/Tip";
 import { WriteListingButton } from "./market/ListingHelper";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
@@ -273,6 +275,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+        <GettingStarted owned={owned.length} offered={offeredCount} onTab={setTab} />
         <div className="z-10 -mx-4 flex border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:sticky sm:top-14 sm:-mx-6 sm:block sm:px-6">
           <PhoneSelect
             label="Show"
@@ -388,8 +391,24 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <DuplicatesGrid shards={duplicates} sets={sets} view={listView} onView={setListView} />
           )}
           {tab === "achievements" && <AchievementsPanel view={achievements} own />}
-          {tab === "card" && <CollectorCardEditor allShards={allShards} get={get} stats={stats} />}
-          {tab === "page" && <PageEditor earned={new Set(achievements.earned.keys())} />}
+          {tab === "card" && (
+            <>
+              <Tip id="tip-your-card" title="Your card in Community" className="mb-6">
+                This is how you appear in Community when your collection is public. It shows your top six favorites
+                (pick them with the heart), in the layout and background you choose here.
+              </Tip>
+              <CollectorCardEditor allShards={allShards} get={get} stats={stats} />
+            </>
+          )}
+          {tab === "page" && (
+            <>
+              <Tip id="tip-your-page" title="Your public page" className="mb-6">
+                Style the page other collectors see: a header background, an accent colour, a title you&rsquo;ve earned
+                with achievements, and which tabs visitors see and land on. Your own My Collection page takes on the same look.
+              </Tip>
+              <PageEditor earned={new Set(achievements.earned.keys())} />
+            </>
+          )}
           {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} get={get} />}
           {tab === "misprints" &&
             (misprints.length ? (

@@ -1092,6 +1092,24 @@ await as('authenticated', ADMIN);
 ok('the export lists reports made', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.collector_reports_made.length === 1);
 await db.exec(`select public.admin_set_suspended('${DAVE}', false, 'Test over')`);
 
+console.log('\nguides seen');
+await as('authenticated', ALICE);
+await db.exec(`insert into public.guides_seen (user_id, guide) values ('${ALICE}', 'tour') on conflict do nothing`);
+await db.exec(`insert into public.guides_seen (user_id, guide) values ('${ALICE}', 'tour') on conflict do nothing`);
+ok('collectors mark guides seen, once each', (await db.query(`select count(*)::int n from public.guides_seen`)).rows[0].n === 1);
+await errs('guide names are short slugs', `insert into public.guides_seen (user_id, guide) values ('${ALICE}', 'Not A Slug!')`, 'check');
+await errs('nobody marks guides for someone else', `insert into public.guides_seen (user_id, guide) values ('${ADMIN}', 'tour')`, 'row-level security');
+await as('authenticated', DAVE);
+ok("nor sees anyone else's", (await db.query(`select count(*)::int n from public.guides_seen`)).rows[0].n === 0);
+await as('anon');
+await errs('visitors have no access', `select * from public.guides_seen`, 'permission');
+await as('authenticated', ALICE);
+await db.exec(`delete from public.guides_seen where guide = 'tour'`);
+ok('collectors can reset their guides', (await db.query(`select count(*)::int n from public.guides_seen`)).rows[0].n === 0);
+await db.exec(`insert into public.guides_seen (user_id, guide) values ('${ALICE}', 'checklist')`);
+await as('authenticated', ADMIN);
+ok('the export lists guides seen', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.guides_seen.length === 1);
+
 console.log('\nmoderation');
 const CAROL = '00000000-0000-0000-0000-0000000000c0';
 await asOwner();

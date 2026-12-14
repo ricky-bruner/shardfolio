@@ -207,7 +207,7 @@ function Received({
     <ul className="mt-6 space-y-3">
       {list.map((p) => {
         const a = about(p);
-        const name = p.display_name || `@${p.username}`;
+        const name = p.display_name || (p.username ? `@${p.username}` : "A collector");
         return (
           <li
             key={p.id}
@@ -216,9 +216,13 @@ function Received({
             <Art art={a.art} />
             <div className="min-w-0 flex-1">
               <p className="text-sm">
-                <Link href={collectorHref(p.username)} className="font-semibold hover:text-accent hover:underline">
-                  {name}
-                </Link>{" "}
+                {p.sender_public === false || !p.username ? (
+                  <span className="font-semibold">{name}</span>
+                ) : (
+                  <Link href={collectorHref(p.username)} className="font-semibold hover:text-accent hover:underline">
+                    {name}
+                  </Link>
+                )}{" "}
                 would like {WANT[p.want]} <span className="font-semibold">{a.label}</span>
               </p>
               <p className="mt-0.5 text-xs text-muted">
@@ -273,7 +277,7 @@ function Received({
                     </button>
                   </span>
                 )}
-                {confirmBlock === p.id ? (
+                {!p.username ? null : confirmBlock === p.id ? (
                   <span className="text-xs">
                     Hide all pings from {name} and stop new ones?{" "}
                     <button type="button" onClick={() => onBlock(p)} className="font-semibold text-red-700 hover:underline">

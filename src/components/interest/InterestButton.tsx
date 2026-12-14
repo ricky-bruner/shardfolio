@@ -28,7 +28,7 @@ export function InterestButton({
   isMine: boolean;
   className?: string;
 }) {
-  const { ready, user } = useAuth();
+  const { ready, user, profile } = useAuth();
   const interest = useInterest(user?.id);
   const [open, setOpen] = useState(false);
   if (isMine || !ready) return null;
@@ -53,6 +53,7 @@ export function InterestButton({
           target={target}
           offer={offer}
           discord={interest.discord}
+          noUsername={!!profile && !profile.username}
           onClose={() => setOpen(false)}
         />
       )}
@@ -66,6 +67,7 @@ function PingDialog({
   target,
   offer,
   discord,
+  noUsername,
   onClose,
 }: {
   username: string;
@@ -73,6 +75,8 @@ function PingDialog({
   target: PingTarget;
   offer: "trade" | "sale" | "either";
   discord: string | null | undefined;
+  /** They have no username yet: pings need one, so the collector knows who it is. */
+  noUsername: boolean;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -119,6 +123,14 @@ function PingDialog({
               Interest page
             </Link>
             .
+          </p>
+        ) : noUsername ? (
+          <p className="text-sm">
+            Pings show the collector who you are, so pick a username on your{" "}
+            <Link href="/account/" className="font-medium text-accent hover:underline">
+              account page
+            </Link>{" "}
+            first.
           </p>
         ) : discord === null ? (
           <p className="text-sm">
@@ -168,9 +180,9 @@ function PingDialog({
             onClick={() => ref.current?.close()}
             className="h-9 rounded-full border border-line bg-surface px-4 text-sm font-medium hover:border-ink/30"
           >
-            {done || discord === null ? "Close" : "Cancel"}
+            {done || noUsername || discord === null ? "Close" : "Cancel"}
           </button>
-          {!done && discord && (
+          {!done && !noUsername && discord && (
             <button
               type="button"
               disabled={busy}

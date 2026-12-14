@@ -20,6 +20,8 @@ export type ReceivedPing = {
   id: number;
   username: string;
   display_name: string | null;
+  /** Whether the sender has a public collector page to link to. */
+  sender_public?: boolean;
   discord: string;
   shard_id: number | null;
   set_id: number | null;
@@ -116,6 +118,7 @@ export function interestDiscordChanged(discord: string | null) {
 
 const message = (err: { message?: string } | null) => {
   const m = err?.message ?? "";
+  if (/Pick a username/.test(m)) return "Pick a username on your account page first.";
   if (/Discord/.test(m)) return "Add your Discord username on your account page first.";
   if (/already/.test(m)) return "You've already let them know about this one.";
   if (/taking pings/.test(m)) return "This collector isn't taking pings right now.";

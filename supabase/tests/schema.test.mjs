@@ -923,7 +923,7 @@ ok('collectors unfollow', (await db.query(`select count(*)::int n from public.my
 console.log('\ninterest pings');
 const DAVE = '00000000-0000-0000-0000-0000000000d0';
 await asOwner();
-await db.exec(`insert into auth.users (id) values ('${DAVE}'); update public.profiles set username = 'dave' where id = '${DAVE}'`);
+await db.exec(`insert into auth.users (id) values ('${DAVE}')`);
 await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, offer, qty_for_trade) values ('${ALICE}', ${c1}, 2, 'trade', 1)
   on conflict (user_id, shard_id) do update set qty_owned = 2, offer = 'trade', qty_for_trade = 1, asking_price = null, listing_url = null`);
 await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned)
@@ -932,6 +932,8 @@ await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned)
   insert into public.set_offers (user_id, set_id, offer, price) values ('${ALICE}', ${nfSet}, 'sale', 150) on conflict do nothing`);
 const aliceSetOffer = (await db.query(`select count(*)::int n from public.set_offers_public where username = 'alice' and set_id = ${nfSet}`)).rows[0].n;
 await as('authenticated', DAVE);
+await errs('pinging needs a username', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'Pick a username');
+await db.exec(`update public.profiles set username = 'dave' where id = '${DAVE}'`);
 await errs('pinging needs a Discord username', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'Discord');
 await db.exec(`insert into public.profile_contacts (discord) values ('bob.collects')`);
 await errs('only for what they offer', `select public.send_interest('alice', ${u1}, null, null, 'trade')`, 'offering');
@@ -955,6 +957,7 @@ await as('authenticated', ALICE);
 ok('the offerer has an unread ping', (await db.query(`select public.my_interest_unread() n`)).rows[0].n >= 1);
 const got = (await db.query(`select * from public.my_interest_received() where shard_id = ${c1}`)).rows[0];
 ok('with the Discord username it was sent with', got?.discord === 'bob.collects' && got.username === 'dave' && got.want === 'trade');
+ok('and whether their page can be linked', got?.sender_public === false);
 await db.exec(`select public.mark_interest_seen()`);
 ok('seen pings stop counting as new', (await db.query(`select public.my_interest_unread() n`)).rows[0].n === 0);
 await errs('only the offerer answers', `select public.answer_interest(${ping} + 1000, 'contacted')`, 'No such');

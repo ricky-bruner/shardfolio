@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { pingKey, sendPing, useInterest, wantsFor, type PingTarget, type Want } from "@/lib/interest";
 import { SafetyTips } from "./SafetyTips";
+import { TradePicker } from "./TradePicker";
 
 const WANT_LABEL: Record<Want, string> = { buy: "Buy it", trade: "Trade for it" };
 
@@ -85,6 +86,7 @@ function PingDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [offering, setOffering] = useState<number[]>([]);
 
   useEffect(() => {
     const d = ref.current;
@@ -94,7 +96,7 @@ function PingDialog({
   async function send() {
     setBusy(true);
     setError(null);
-    const err = await sendPing(username, target, want);
+    const err = await sendPing(username, target, want, offering);
     setBusy(false);
     if (err) setError(err);
     else setDone(true);
@@ -105,7 +107,7 @@ function PingDialog({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current?.close()}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl border border-line bg-paper p-0 text-left text-ink shadow-2xl backdrop:bg-black/50"
+      className="m-auto max-h-[calc(100vh-2rem)] w-[min(32rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-paper p-0 text-left text-ink shadow-2xl backdrop:bg-black/50"
     >
       <div className="space-y-4 p-6">
         <div>
@@ -159,6 +161,7 @@ function PingDialog({
                 ))}
               </div>
             )}
+            {want === "trade" && <TradePicker picked={offering} onChange={setOffering} />}
             <p className="text-sm">
               They&rsquo;ll get your Discord username{discord ? <> (<strong>{discord}</strong>)</> : null} and can
               message you there. Shardfolio doesn&rsquo;t carry messages. You&rsquo;ll see here whether they&rsquo;ve

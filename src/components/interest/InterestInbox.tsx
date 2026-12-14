@@ -20,6 +20,7 @@ import { TabButton } from "../CollectionView";
 import { PageBand } from "../PageBand";
 import { ShardArt } from "../ShardTile";
 import { SafetyTips } from "./SafetyTips";
+import { Thumb } from "./TradePicker";
 
 type Tab = "received" | "sent";
 const RARITY: Record<string, string> = { C: "Common", R: "Rare", U: "Ultra-Rare" };
@@ -121,6 +122,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
               {tab === "received" ? (
                 <Received
                   list={received}
+                  byId={byId}
                   about={about}
                   takingPings={profile?.accepts_interest !== false}
                   onStatus={async (p, s) => {
@@ -136,6 +138,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
               ) : (
                 <Sent
                   list={sent}
+                  byId={byId}
                   about={about}
                   onWithdraw={async (p) => {
                     if (await withdrawPing(p)) setSent((list) => list?.filter((x) => x.id !== p.id));
@@ -177,14 +180,48 @@ function Art({ art }: { art: CatalogShard[] }) {
   );
 }
 
+/** The shards a trade ping says the sender would put in. */
+function Offering({
+  ids,
+  byId,
+  who,
+}: {
+  ids: number[] | undefined;
+  byId: Map<number, CatalogShard>;
+  who: string;
+}) {
+  const list = (ids ?? []).flatMap((id) => byId.get(Number(id)) ?? []);
+  if (!list.length) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-muted">{who} put in</p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+        {list.map((s) => (
+          <li key={s.shard_id} className="flex items-center gap-2 text-sm">
+            <Thumb s={s} />
+            <span>
+              <span className="block">{s.display_name}</span>
+              <span className="block text-xs text-muted">
+                {s.rarity} · {s.set_name}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Received({
   list,
+  byId,
   about,
   takingPings,
   onStatus,
   onBlock,
 }: {
   list: ReceivedPing[] | null | undefined;
+  byId: Map<number, CatalogShard>;
   about: About;
   takingPings: boolean;
   onStatus: (p: ReceivedPing, s: PingStatus) => void;
@@ -229,6 +266,7 @@ function Received({
                 {when(p.created_at)}
                 {!p.seen && " · new"}
               </p>
+              <Offering ids={p.offering} byId={byId} who="They'd" />
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-muted">Discord</span>
                 <code className="rounded-md bg-paper px-2 py-0.5 font-mono text-sm">{p.discord}</code>
@@ -313,10 +351,12 @@ const SENT_STATUS: Record<PingStatus, string> = {
 
 function Sent({
   list,
+  byId,
   about,
   onWithdraw,
 }: {
   list: SentPing[] | null | undefined;
+  byId: Map<number, CatalogShard>;
   about: About;
   onWithdraw: (p: SentPing) => void;
 }) {
@@ -348,6 +388,7 @@ function Sent({
                 </Link>
               </p>
               <p className="mt-0.5 text-xs text-muted">Sent {when(p.created_at)}</p>
+              <Offering ids={p.offering} byId={byId} who="You'd" />
               <p className={`mt-2 text-sm ${p.status === "contacted" ? "font-medium" : "text-muted"}`}>
                 {SENT_STATUS[p.status]}
               </p>

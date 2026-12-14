@@ -938,10 +938,14 @@ await errs('pinging needs a Discord username', `select public.send_interest('ali
 await db.exec(`insert into public.profile_contacts (discord) values ('bob.collects')`);
 await errs('only for what they offer', `select public.send_interest('alice', ${u1}, null, null, 'trade')`, 'offering');
 await errs('and how they offer it', `select public.send_interest('alice', ${c1}, null, null, 'buy')`, 'trade only');
-const ping = (await db.query(`select public.send_interest('ALICE', ${c1}, null, null, 'trade') id`)).rows[0].id;
+await errs('trades only offer shards you own', `select public.send_interest('alice', ${c1}, null, null, 'trade', array[${u1}]::bigint[])`, 'only offer shards you own');
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${DAVE}', ${u1}, 1)`);
+await errs('each shard once', `select public.send_interest('alice', ${c1}, null, null, 'trade', array[${u1}, ${u1}]::bigint[])`, 'only offer shards you own');
+const ping = (await db.query(`select public.send_interest('ALICE', ${c1}, null, null, 'trade', array[${u1}]::bigint[]) id`)).rows[0].id;
 ok('collectors ping an offer', !!ping);
 await errs('once per offer', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'already');
 ok('(alice offers a full set)', aliceSetOffer === 1);
+await errs('buy pings carry no shards', `select public.send_interest('alice', null, ${nfSet}, null, 'buy', array[${u1}]::bigint[])`, 'Only trades');
 {
   await db.exec(`select public.send_interest('alice', null, ${nfSet}, null, 'buy')`);
   ok('set offers can be pinged', (await db.query(`select count(*)::int n from public.my_interest_sent() where set_id = ${nfSet}`)).rows[0].n === 1);
@@ -958,6 +962,7 @@ ok('the offerer has an unread ping', (await db.query(`select public.my_interest_
 const got = (await db.query(`select * from public.my_interest_received() where shard_id = ${c1}`)).rows[0];
 ok('with the Discord username it was sent with', got?.discord === 'bob.collects' && got.username === 'dave' && got.want === 'trade');
 ok('and whether their page can be linked', got?.sender_public === false);
+ok("and the shards they'd put in", got?.offering?.length === 1 && Number(got.offering[0]) === Number(u1));
 await db.exec(`select public.mark_interest_seen()`);
 ok('seen pings stop counting as new', (await db.query(`select public.my_interest_unread() n`)).rows[0].n === 0);
 await errs('only the offerer answers', `select public.answer_interest(${ping} + 1000, 'contacted')`, 'No such');

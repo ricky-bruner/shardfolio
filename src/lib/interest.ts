@@ -23,6 +23,8 @@ export type ReceivedPing = {
   /** Whether the sender has a public collector page to link to. */
   sender_public?: boolean;
   discord: string;
+  /** Shards they'd put into a trade (shard ids; empty for buys). Older databases leave it out. */
+  offering?: number[];
   shard_id: number | null;
   set_id: number | null;
   rarity_code: string | null;
@@ -122,6 +124,8 @@ const message = (err: { message?: string } | null) => {
   if (/Discord/.test(m)) return "Add your Discord username on your account page first.";
   if (/already/.test(m)) return "You've already let them know about this one.";
   if (/taking pings/.test(m)) return "This collector isn't taking pings right now.";
+  if (/only offer shards you own/.test(m)) return "You can only offer shards you own. Check your collection and try again.";
+  if (/up to 10/.test(m)) return `Pick up to ${MAX_OFFERING} shards to offer.`;
   if (/aren't offering|offering that for/.test(m)) return "They aren't offering that like this any more.";
   if (/most pings/.test(m)) return `That's the most pings you can send today (${DAILY_PINGS}). Try again tomorrow.`;
   if (/suspended/.test(m)) return "Your account is suspended, so you can't send pings.";
@@ -130,13 +134,20 @@ const message = (err: { message?: string } | null) => {
   return "Couldn't send that. Try again.";
 };
 
-export async function sendPing(username: string, target: PingTarget, want: Want): Promise<string | null> {
+export async function sendPing(
+  username: string,
+  target: PingTarget,
+  want: Want,
+  offering: number[] = [],
+): Promise<string | null> {
   const { error } = await supabase.rpc("send_interest", {
     to_username: username,
     p_shard: "shardId" in target ? target.shardId : null,
     p_set: "setId" in target ? target.setId : null,
     p_rarity: "setId" in target ? target.rarityCode : null,
     p_want: want,
+    // Left out when empty, so plain pings work before the trade-offer migration.
+    ...(want === "trade" && offering.length ? { p_offering: offering } : {}),
   });
   if (error) return message(error);
   emit({ sent: new Set([...(state.sent ?? []), pingKey(username, target)]) });
@@ -185,3 +196,36 @@ export async function loadBlocks(): Promise<{ username: string; blocked_at: stri
 /** Whether a "trade" or "buy" ping fits an offer. */
 export const wantsFor = (offer: "trade" | "sale" | "either"): Want[] =>
   offer === "trade" ? ["trade"] : offer === "sale" ? ["buy"] : ["buy", "trade"];
+
+/** The most shards a trade ping can include. */
+export const MAX_OFFERING = 10;
+
+/** Enough about a shard to show it in the trade picker. */
+export type OwnShard = {
+  shard_id: number;
+  display_name: string;
+  item_code: string;
+  rarity: string;
+  set_name: string;
+  creator: string;
+  rarity_code: string;
+  image_url: string | null;
+  image_status: string | null;
+};
+
+// Catalog rows for shards the user owns, fetched once per page load.
+const ownCache = new Map<number, OwnShard>();
+
+/** Catalog details for these shards (the user's own), for the trade picker. */
+export async function loadOwnShards(ids: number[]): Promise<OwnShard[] | null> {
+  const missing = ids.filter((id) => !ownCache.has(id));
+  for (let i = 0; i < missing.length; i += 300) {
+    const { data, error } = await supabase
+      .from("shard_catalog")
+      .select("shard_id, display_name, item_code, rarity, rarity_code, set_name, creator, image_url, image_status")
+      .in("shard_id", missing.slice(i, i + 300));
+    if (error) return null;
+    for (const s of (data ?? []) as OwnShard[]) ownCache.set(Number(s.shard_id), { ...s, shard_id: Number(s.shard_id) });
+  }
+  return ids.flatMap((id) => ownCache.get(id) ?? []);
+}

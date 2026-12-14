@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
@@ -10,6 +10,7 @@ import {
   blockPings,
   loadReceived,
   loadSent,
+  markAnswersSeen,
   markSeen,
   withdrawPing,
   type PingStatus,
@@ -54,11 +55,22 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
       setReceived(r);
       setSent(s);
       if (r?.some((p) => !p.seen)) void markSeen();
+      // Only answers to your pings are new: open the Sent tab.
+      else if (s?.some((p) => p.news) && !window.location.hash) setTab("sent");
     });
     return () => {
       cancelled = true;
     };
   }, [user]);
+
+  // Seeing the Sent tab clears its "messaged you" notices (rows keep their "new" mark until reload).
+  const answersMarked = useRef(false);
+  useEffect(() => {
+    if (tab !== "sent" || answersMarked.current || !sent?.some((p) => p.news)) return;
+    answersMarked.current = true;
+    void markAnswersSeen();
+  }, [tab, sent]);
+  const newAnswers = sent?.filter((p) => p.news).length ?? 0;
 
   const byId = useMemo(() => new Map(shards.map((s) => [s.shard_id, s])), [shards]);
   const setById = useMemo(() => {
@@ -116,6 +128,9 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
                 </TabButton>
                 <TabButton active={tab === "sent"} onClick={() => setTab("sent")} count={sent?.length}>
                   You sent
+                  {newAnswers > 0 && (
+                    <span className="ml-1.5 h-2 w-2 rounded-full bg-accent" title={`${newAnswers} new`} aria-label={`${newAnswers} new`} />
+                  )}
                 </TabButton>
               </div>
 
@@ -417,7 +432,10 @@ function Sent({
       {list.map((p) => {
         const a = about(p);
         return (
-          <li key={p.id} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+          <li
+            key={p.id}
+            className={`flex gap-4 rounded-2xl border bg-surface p-4 ${p.news ? "border-accent" : "border-line"}`}
+          >
             <Art art={a.art} />
             <div className="min-w-0 flex-1">
               <p className="text-sm">
@@ -426,7 +444,9 @@ function Sent({
                   {p.display_name || `@${p.username}`}
                 </Link>
               </p>
-              <p className="mt-0.5 text-xs text-muted">Sent {when(p.created_at)}</p>
+              <p className="mt-0.5 text-xs text-muted">Sent {when(p.created_at)}
+                {p.news && " · new"}
+              </p>
               <Offering ids={p.offering} byId={byId} who="You'd" />
               <StatusNote
                 status={p.status}

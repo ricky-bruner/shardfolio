@@ -35,7 +35,10 @@ export type ReceivedPing = {
   answered_at: string | null;
 };
 
-export type SentPing = Omit<ReceivedPing, "discord" | "seen">;
+export type SentPing = Omit<ReceivedPing, "discord" | "seen"> & {
+  /** They marked it "messaged" since you last looked (older databases leave it out). */
+  news?: boolean;
+};
 
 export const DAILY_PINGS = 20;
 
@@ -164,9 +167,21 @@ export async function loadSent(): Promise<SentPing[] | null> {
   return error ? null : ((data ?? []) as SentPing[]);
 }
 
+async function refreshUnread() {
+  const { data } = await supabase.rpc("my_interest_unread");
+  if (typeof data === "number") emit({ unread: data });
+}
+
+/** You've seen the pings about your offers. */
 export async function markSeen() {
   await supabase.rpc("mark_interest_seen");
-  emit({ unread: 0 });
+  await refreshUnread();
+}
+
+/** You've seen the answers to pings you sent (the Sent tab). */
+export async function markAnswersSeen() {
+  const { error } = await supabase.rpc("mark_interest_answers_seen");
+  if (!error) await refreshUnread();
 }
 
 export async function answerPing(id: number, answer: PingStatus): Promise<boolean> {

@@ -970,6 +970,24 @@ await db.exec(`select public.answer_interest(${ping}, 'contacted')`);
 await as('authenticated', DAVE);
 await errs('senders cannot answer their own', `select public.answer_interest(${ping}, 'declined')`, 'No such');
 ok('the sender sees it was answered', (await db.query(`select status from public.my_interest_sent() where id = ${ping}`)).rows[0].status === 'contacted');
+{
+  const unread = async () => (await db.query(`select public.my_interest_unread() n`)).rows[0].n;
+  const news = async () => (await db.query(`select news from public.my_interest_sent() where id = ${ping}`)).rows[0].news;
+  ok('and gets a notice when the offerer has messaged them', (await unread()) === 1 && (await news()) === true);
+  await db.exec(`select public.mark_interest_answers_seen()`);
+  ok('which clears once they look', (await unread()) === 0 && (await news()) === false);
+  const answer = async (a) => {
+    await as('authenticated', ALICE);
+    await db.exec(`select public.answer_interest(${ping}, '${a}')`);
+    await as('authenticated', DAVE);
+  };
+  await answer('declined');
+  ok('passing stays quiet', (await unread()) === 0);
+  await answer('contacted');
+  const again = await unread();
+  await answer('open');
+  ok('undoing a "messaged" clears the notice', again === 1 && (await unread()) === 0);
+}
 await as('authenticated', ALICE);
 await db.exec(`select public.block_interest('dave', true)`);
 ok('blocking hides their pings', (await db.query(`select count(*)::int n from public.my_interest_received()`)).rows[0].n === 0);

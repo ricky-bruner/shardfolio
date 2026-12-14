@@ -24,6 +24,7 @@ import { ACHIEVEMENTS } from "@/lib/achievements";
 import { loadLoggers, setSalesLogger } from "@/lib/salesLog";
 import { collectorPath } from "@/lib/share";
 import { CollectorSearch } from "./CollectorSearch";
+import { WarnContactsButton } from "./WarnContactsButton";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -206,6 +207,14 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
                 >
                   Unsuspend
                 </button>
+              ) : null}
+              {suspended ? (
+                <WarnContactsButton
+                  id={id}
+                  name={name}
+                  className={`${SMALL_BTN} border-red-300 text-red-700 hover:border-red-600`}
+                  onAsk={setPending}
+                />
               ) : (
                 <button
                   type="button"

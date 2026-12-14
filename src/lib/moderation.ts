@@ -20,7 +20,7 @@ export type CollectorRow = {
 
 export type LogEntry = {
   id: number;
-  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award" | "add_logger" | "remove_logger";
+  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award" | "add_logger" | "remove_logger" | "warn_contacts";
   reason: string | null;
   details: Record<string, unknown>;
   created_at: string;
@@ -175,6 +175,8 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "interest_sent", file: "interest_sent.csv", what: "Pings you sent about other collectors' offers, with the Discord username they carried." },
   { key: "interest_received", file: "interest_received.csv", what: "Pings other collectors sent about your offers, and how you answered." },
   { key: "interest_blocked", file: "interest_blocked.csv", what: "Collectors you blocked from pinging you." },
+  { key: "collector_reports_made", file: "collector_reports_made.csv", what: "Reports you made about other collectors, and whether they were closed." },
+  { key: "interest_warnings", file: "interest_warnings.csv", what: "Warnings you got about suspended collectors you'd been in touch with." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
 ];
@@ -298,11 +300,12 @@ export const ACTION_LABEL: Record<LogEntry["action"], string> = {
   delete_account: "Account deleted",
   remove: "Removed",
   export: "Data exported",
-  dismiss_reports: "Reports dismissed",
+  dismiss_reports: "Reports closed",
   award: "Achievement awarded",
   revoke_award: "Award taken back",
   add_logger: "Made a sales logger",
   remove_logger: "No longer a sales logger",
+  warn_contacts: "Ping contacts warned",
 };
 
 export function shortDate(iso: string | null): string {
@@ -334,5 +337,62 @@ export async function awardAchievement(id: string, code: string, why: string): P
 
 export async function revokeAward(id: string, code: string, why: string): Promise<string | null> {
   const { error } = await supabase.rpc("admin_revoke_award", { target: id, c: code, why });
+  return fail(error);
+}
+
+// --- Collector reports and warnings -----------------------------------------------
+
+export type CollectorReport = {
+  id: number;
+  reason: string;
+  details: string;
+  reporter: string | null;
+  reporter_id: string | null;
+  created_at: string;
+  closed_at: string | null;
+  ping: {
+    id: number;
+    item: string | null;
+    want: "trade" | "buy";
+    status: string;
+    created_at: string;
+    /** The reporter sent the ping (otherwise the reported collector did). */
+    from_reporter: boolean;
+  } | null;
+};
+
+export type ReportedCollector = {
+  reported_id: string;
+  reported_username: string | null;
+  suspended: boolean;
+  open_reports: number;
+  reports: CollectorReport[];
+  last_reported_at: string;
+};
+
+export async function loadCollectorReports(includeClosed = false): Promise<ReportedCollector[]> {
+  const { data, error } = await supabase.rpc("admin_collector_reports", { include_closed: includeClosed });
+  if (error) {
+    if (/does not exist|Could not find/i.test(error.message)) return [];
+    throw new Error(error.message);
+  }
+  return data as ReportedCollector[];
+}
+
+export async function closeCollectorReports(id: string, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_close_collector_reports", { target: id, why });
+  return fail(error);
+}
+
+/** How many collectors they exchanged pings with in 90 days, and how many were warned. */
+export async function loadPingContacts(id: string): Promise<{ contacts: number; warned: number } | null> {
+  const { data, error } = await supabase.rpc("admin_ping_contacts", { target: id });
+  if (error) return null;
+  const row = (data as { contacts: number; warned: number }[])[0];
+  return row ?? { contacts: 0, warned: 0 };
+}
+
+export async function warnContacts(id: string, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_warn_contacts", { target: id, why });
   return fail(error);
 }

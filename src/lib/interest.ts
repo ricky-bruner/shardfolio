@@ -244,3 +244,59 @@ export async function loadOwnShards(ids: number[]): Promise<OwnShard[] | null> {
   }
   return ids.flatMap((id) => ownCache.get(id) ?? []);
 }
+
+// --- Reporting a collector ------------------------------------------------------
+
+export const REPORT_REASONS = [
+  { value: "never_shipped", label: "They took payment or my shards and never sent theirs" },
+  { value: "never_paid", label: "They got my shards and never paid" },
+  { value: "not_as_described", label: "What arrived wasn't what they described" },
+  { value: "fake_offer", label: "The offer looks fake, or they asked for something odd" },
+  { value: "harassment", label: "Harassment or abuse" },
+  { value: "other", label: "Something else" },
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number]["value"];
+
+/** Report a collector to Shardfolio's admins; null when it's sent. */
+export async function reportCollector(
+  username: string,
+  reason: ReportReason,
+  details: string,
+  pingId: number | null = null,
+): Promise<string | null> {
+  const { error } = await supabase.rpc("report_collector", {
+    about_username: username,
+    p_reason: reason,
+    p_details: details,
+    p_ping: pingId,
+  });
+  if (!error) return null;
+  const m = error.message;
+  if (/already reported/.test(m)) return "You've already reported them today. We'll look at it.";
+  if (/most reports/.test(m)) return "That's the most reports you can send in a day. Email us if it's urgent.";
+  if (/sentence or two/.test(m)) return "Say what happened in a sentence or two.";
+  if (/suspended/.test(m)) return "Your account is suspended.";
+  if (/function .* does not exist|Could not find the function/i.test(m)) return "Reports need a database update first.";
+  return "Couldn't send that. Try again, or email us.";
+}
+
+// --- Warnings about suspended collectors ------------------------------------------
+
+export type InterestWarning = {
+  id: number;
+  about_username: string;
+  shard_id: number | null;
+  set_id: number | null;
+  seen: boolean;
+  created_at: string;
+};
+
+export async function loadWarnings(): Promise<InterestWarning[]> {
+  const { data, error } = await supabase.rpc("my_interest_warnings");
+  return error ? [] : ((data ?? []) as InterestWarning[]);
+}
+
+export async function markWarningsSeen() {
+  const { error } = await supabase.rpc("mark_interest_warnings_seen");
+  if (!error) await refreshUnread();
+}

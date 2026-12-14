@@ -7,12 +7,15 @@ import { unreleased, type CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
 import {
   answerPing,
+  loadWarnings,
+  markWarningsSeen,
   blockPings,
   loadReceived,
   loadSent,
   markAnswersSeen,
   markSeen,
   withdrawPing,
+  type InterestWarning,
   type PingStatus,
   type ReceivedPing,
   type SentPing,
@@ -21,6 +24,7 @@ import { TabButton } from "../CollectionView";
 import { PageBand } from "../PageBand";
 import { MarketArtButton } from "../market/ShardMarket";
 import { ShardArt } from "../ShardTile";
+import { ReportDialog } from "./ReportDialog";
 import { SafetyTips } from "./SafetyTips";
 
 type Tab = "received" | "sent";
@@ -39,6 +43,8 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
   const [tab, setTab] = useState<Tab>("received");
   const [received, setReceived] = useState<ReceivedPing[] | null | undefined>(undefined);
   const [sent, setSent] = useState<SentPing[] | null | undefined>(undefined);
+  const [warnings, setWarnings] = useState<InterestWarning[]>([]);
+  const [reporting, setReporting] = useState<{ username: string; pingId: number | null; about?: string } | null>(null);
 
   useEffect(() => {
     const fromHash = () => setTab(window.location.hash === "#sent" ? "sent" : "received");
@@ -50,10 +56,12 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([loadReceived(), loadSent()]).then(([r, s]) => {
+    Promise.all([loadReceived(), loadSent(), loadWarnings()]).then(([r, s, w]) => {
       if (cancelled) return;
       setReceived(r);
       setSent(s);
+      setWarnings(w);
+      if (w.some((x) => !x.seen)) void markWarningsSeen();
       if (r?.some((p) => !p.seen)) void markSeen();
       // Only answers to your pings are new: open the Sent tab.
       else if (s?.some((p) => p.news) && !window.location.hash) setTab("sent");
@@ -112,6 +120,14 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+        {reporting && (
+          <ReportDialog
+            username={reporting.username}
+            pingId={reporting.pingId}
+            about={reporting.about}
+            onClose={() => setReporting(null)}
+          />
+        )}
         {!ready ? null : !user ? (
           <p className="text-sm text-muted">
             <Link href="/signin/" className="font-medium text-accent hover:underline">
@@ -122,6 +138,11 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
         ) : (
           <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div>
+              <Warnings
+                list={warnings}
+                about={about}
+                onReport={(w) => setReporting({ username: w.about_username, pingId: null })}
+              />
               <div className="inline-flex items-center gap-1 rounded-full border border-line bg-surface p-0.5">
                 <TabButton active={tab === "received"} onClick={() => setTab("received")} count={received?.length}>
                   About your offers
@@ -144,6 +165,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
                     setStatus(p.id, s);
                     if (!(await answerPing(p.id, s))) setStatus(p.id, p.status);
                   }}
+                  onReport={(p) => p.username && setReporting({ username: p.username, pingId: p.id, about: about(p).label })}
                   onBlock={async (p) => {
                     if (await blockPings(p.username, true)) {
                       setReceived((list) => list?.filter((x) => x.username !== p.username));
@@ -155,6 +177,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
                   list={sent}
                   byId={byId}
                   about={about}
+                  onReport={(p) => setReporting({ username: p.username, pingId: p.id, about: about(p).label })}
                   onWithdraw={async (p) => {
                     if (await withdrawPing(p)) setSent((list) => list?.filter((x) => x.id !== p.id));
                   }}
@@ -261,12 +284,56 @@ function Offering({
   );
 }
 
+/** Notices that a collector you were in touch with has been suspended. */
+function Warnings({
+  list,
+  about,
+  onReport,
+}: {
+  list: InterestWarning[];
+  about: About;
+  onReport: (w: InterestWarning) => void;
+}) {
+  if (!list.length) return null;
+  return (
+    <ul className="mb-6 space-y-3">
+      {list.map((w) => {
+        const what = w.shard_id != null || w.set_id != null ? about({ ...w, rarity_code: null }).label : null;
+        return (
+          <li
+            key={w.id}
+            className={`rounded-2xl border p-4 text-sm ${w.seen ? "border-red-200 bg-red-50/60" : "border-red-300 bg-red-50"}`}
+          >
+            <p className="font-semibold text-red-900">
+              @{w.about_username}, a collector you were in touch with, has been suspended
+              {!w.seen && <span className="font-normal text-red-800"> · new</span>}
+            </p>
+            <p className="mt-1 text-red-950/80">
+              {what ? <>You exchanged a ping about {what}. </> : null}
+              If a deal with them is still open, don&rsquo;t send anything more. If you&rsquo;ve already paid or shipped
+              and lost out, open a claim with how you paid (PayPal Goods &amp; Services, your card) as soon as you can,
+              and tell us what happened.
+            </p>
+            <div className="mt-2 flex items-center gap-4 text-xs">
+              <span className="text-red-900/60">{when(w.created_at)}</span>
+              <button type="button" onClick={() => onReport(w)} className="font-semibold text-red-800 hover:underline">
+                Tell us what happened
+              </button>
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Received({
   list,
   byId,
   about,
   takingPings,
   onStatus,
+  onReport,
   onBlock,
 }: {
   list: ReceivedPing[] | null | undefined;
@@ -274,6 +341,7 @@ function Received({
   about: About;
   takingPings: boolean;
   onStatus: (p: ReceivedPing, s: PingStatus) => void;
+  onReport: (p: ReceivedPing) => void;
   onBlock: (p: ReceivedPing) => void;
 }) {
   const [copied, setCopied] = useState<number | null>(null);
@@ -380,13 +448,22 @@ function Received({
                     </button>
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmBlock(p.id)}
-                    className="ml-auto text-xs font-medium text-muted hover:text-ink"
-                  >
-                    Block pings from {name}
-                  </button>
+                  <span className="ml-auto flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={() => onReport(p)}
+                      className="text-xs font-medium text-muted hover:text-red-700"
+                    >
+                      Report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmBlock(p.id)}
+                      className="text-xs font-medium text-muted hover:text-ink"
+                    >
+                      Block pings from {name}
+                    </button>
+                  </span>
                 )}
               </div>
             </div>
@@ -407,11 +484,13 @@ function Sent({
   list,
   byId,
   about,
+  onReport,
   onWithdraw,
 }: {
   list: SentPing[] | null | undefined;
   byId: Map<number, CatalogShard>;
   about: About;
+  onReport: (p: SentPing) => void;
   onWithdraw: (p: SentPing) => void;
 }) {
   if (list === undefined) return <p className="mt-6 text-sm text-muted">Loading…</p>;
@@ -465,6 +544,15 @@ function Sent({
               >
                 {SENT_STATUS[p.status]}
               </StatusNote>
+              <p className="mt-2 text-right">
+                <button
+                  type="button"
+                  onClick={() => onReport(p)}
+                  className="text-xs font-medium text-muted hover:text-red-700"
+                >
+                  Report @{p.username}
+                </button>
+              </p>
             </div>
           </li>
         );

@@ -62,6 +62,10 @@ export default function PrivacyPage() {
                   anyone you block from pinging you.
                 </li>
                 <li>
+                  <strong>Reports:</strong> if you report a collector, what you chose and wrote, and the ping it was
+                  about. If a collector you exchanged pings with is suspended, the warning we showed you.
+                </li>
+                <li>
                   <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection
                   when it&rsquo;s public.
                 </li>
@@ -111,6 +115,11 @@ export default function PrivacyPage() {
                 <li>
                   <strong>Pings:</strong> only you and the collector you pinged see a ping. They see your Discord
                   username in it, even if your collection is private; you see only whether they answered.
+                </li>
+                <li>
+                  <strong>Reports</strong> are seen only by Shardfolio&rsquo;s admins. We never publish them or tell
+                  the collector who reported them. If we suspend a collector, the people they exchanged pings with in
+                  the last 90 days may be told they were suspended, by username, with no reason given.
                 </li>
                 <li>
                   <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas you publish are

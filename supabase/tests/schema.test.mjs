@@ -1040,6 +1040,58 @@ await as('authenticated', ADMIN);
   ok('admins add, edit and remove misprints', (await db.query(`select count(*)::int n from public.misprints where id = ${m}`)).rows[0].n === 0);
 }
 
+console.log('\ncollector reports and warnings');
+await asOwner();
+await db.exec(`delete from public.interest_pings where sender_id = '${DAVE}'`);
+await as('authenticated', DAVE);
+const dPing = (await db.query(`select public.send_interest('alice', ${c1}, null, null, 'trade') id`)).rows[0].id;
+await as('authenticated', ALICE);
+await errs('reports need a few words', `select public.report_collector('dave', 'never_shipped', 'bad')`, 'sentence or two');
+await errs('nobody reports themselves', `select public.report_collector('alice', 'other', 'This is about me somehow.')`, 'yourself');
+await errs('reports need a reason from the list', `select public.report_collector('dave', 'rude', 'They were rude to me on Discord.')`, 'Pick what happened');
+{
+  const other = (await db.query(`select id from public.my_interest_received() where username <> 'dave' limit 1`)).rows[0]?.id;
+  if (other) await errs('a ping must be between the two of you', `select public.report_collector('dave', 'other', 'Something odd happened here.', ${other})`, 'between the two');
+}
+const rep = (await db.query(`select public.report_collector('DAVE', 'never_shipped', 'I paid on Dec 1 and nothing arrived.', ${dPing}) id`)).rows[0].id;
+ok('collectors report each other about a ping', !!rep);
+await errs('once a day per collector', `select public.report_collector('dave', 'other', 'Another note about the same deal.')`, 'already reported');
+await errs('reports cannot be read directly', `select * from public.collector_reports`, 'permission');
+await errs('collectors cannot list reports', `select * from public.admin_collector_reports()`, 'Only admins');
+await as('authenticated', DAVE);
+await errs('nor see who reported them', `select * from public.admin_collector_reports()`, 'Only admins');
+await as('anon');
+await errs('visitors cannot report', `select public.report_collector('dave', 'other', 'Something odd happened here.')`, 'permission');
+await as('authenticated', ADMIN);
+{
+  const rows = (await db.query(`select * from public.admin_collector_reports()`)).rows;
+  const d = rows.find((r) => r.reported_username === 'dave');
+  ok('admins see reports grouped by collector, with the ping', d?.open_reports === 1 && d.reports[0].reporter === 'alice' && d.reports[0].ping?.from_reporter === false && !!d.reports[0].ping.item);
+  await errs('warnings need a suspension first', `select public.admin_warn_contacts('${DAVE}', 'scam')`, 'Suspend them first');
+  const contacts = (await db.query(`select * from public.admin_ping_contacts('${DAVE}')`)).rows[0];
+  ok('admins see how many collectors to warn', contacts.contacts >= 1 && contacts.warned === 0);
+  await db.exec(`select public.admin_set_suspended('${DAVE}', true, 'Did not ship after payment')`);
+  const warned = (await db.query(`select public.admin_warn_contacts('${DAVE}', 'Did not ship after payment') n`)).rows[0].n;
+  ok('suspending then warning reaches their ping contacts', warned === contacts.contacts);
+  ok('nobody is warned twice', (await db.query(`select public.admin_warn_contacts('${DAVE}', 'again') n`)).rows[0].n === 0);
+  ok('and it goes in the log', (await db.query(`select count(*)::int n from public.moderation_actions where user_id = '${DAVE}' and action = 'warn_contacts'`)).rows[0].n === 2);
+  ok('admins close reports', (await db.query(`select public.admin_close_collector_reports('${DAVE}', 'Suspended') n`)).rows[0].n === 1);
+  await errs('only open ones', `select public.admin_close_collector_reports('${DAVE}', 'again')`, 'No open reports');
+  ok('closed reports drop off the list', !(await db.query(`select * from public.admin_collector_reports()`)).rows.some((r) => r.reported_username === 'dave'));
+  ok('but stay in the record', (await db.query(`select * from public.admin_collector_reports(true)`)).rows.some((r) => r.reported_username === 'dave'));
+}
+await as('authenticated', ALICE);
+{
+  const w = (await db.query(`select * from public.my_interest_warnings()`)).rows;
+  ok('the warned collector sees who and what about', w.length === 1 && w[0].about_username === 'dave' && Number(w[0].shard_id) === Number(c1) && w[0].seen === false);
+  const before = (await db.query(`select public.my_interest_unread() n`)).rows[0].n;
+  await db.exec(`select public.mark_interest_warnings_seen()`);
+  ok('warnings count in the bell until seen', before - (await db.query(`select public.my_interest_unread() n`)).rows[0].n === 1);
+}
+await as('authenticated', ADMIN);
+ok('the export lists reports made', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.collector_reports_made.length === 1);
+await db.exec(`select public.admin_set_suspended('${DAVE}', false, 'Test over')`);
+
 console.log('\nmoderation');
 const CAROL = '00000000-0000-0000-0000-0000000000c0';
 await asOwner();

@@ -460,3 +460,14 @@ day; collectors can turn pings off or block one collector. Everything goes
 through security-definer functions; the table has no direct grants. Safety
 tips (exact usernames, buyer-protected payments, no links or codes) show
 with every ping.
+
+**Reports, not public ratings** (`collector_reports`, `interest_warnings`):
+collectors report each other from a ping or a collector's page; reports go
+to admins only, with the ping attached, and are never published. Deals
+happen off the site, so Shardfolio can't check either side of a dispute,
+and public accusations would make it the judge (and a defamation target).
+Admins act instead: suspend the account, then optionally warn everyone who
+exchanged pings with it in the last 90 days (a notice on their Interest
+page and in the bell, naming the account but giving no reason). Signed-out
+visitors still report by email. A positive-only "confirmed trades" count
+is an option for later.

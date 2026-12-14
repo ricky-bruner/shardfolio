@@ -13,6 +13,7 @@ import {
   type IdeaReport,
   type RecentSale,
 } from "@/lib/moderation";
+import { CollectorReports } from "./CollectorReports";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -38,14 +39,26 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
 
   useEffect(reload, [reload]);
 
-  if (error) return <p className="text-red-600">Couldn&apos;t load reports: {error}</p>;
-  if (!ideas || !sales) return <p className="text-muted">Loading reports…</p>;
+  const collectors = <CollectorReports onOpenCollector={onOpenCollector} />;
+  if (error || !ideas || !sales) {
+    return (
+      <div className="space-y-8">
+        {collectors}
+        {error ? (
+          <p className="text-red-600">Couldn&apos;t load reports: {error}</p>
+        ) : (
+          <p className="text-muted">Loading reports…</p>
+        )}
+      </div>
+    );
+  }
 
   const odd = sales.filter(isOutlier);
   const shownSales = onlyOdd ? odd : sales;
 
   return (
     <div className="space-y-8">
+      {collectors}
       <ReasonDialog
         action={pending}
         onDone={(ok) => {
@@ -58,7 +71,7 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
         <h2 className="font-display text-2xl font-bold">Reported set ideas</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Collectors report ideas from the idea page. Hide one that breaks the Terms, or dismiss the reports if it&rsquo;s
-          fine. Reports about collectors come in by email: look them up in Collectors.
+          fine.
         </p>
         {ideas.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-line p-6 text-sm text-muted">No open reports.</p>

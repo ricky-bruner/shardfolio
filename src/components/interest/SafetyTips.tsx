@@ -34,7 +34,7 @@ const TIPS: { title: string; body: string; short?: boolean }[] = [
   },
   {
     title: "Report anything off",
-    body: "If something feels wrong, stop, and use “Report this collector” on their page.",
+    body: "If something feels wrong, stop, and use Report on the ping or “Report this collector” on their page.",
   },
 ];
 

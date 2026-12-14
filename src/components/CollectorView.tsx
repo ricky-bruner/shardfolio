@@ -5,12 +5,12 @@ import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
 import { AchievementsPanel } from "./AchievementsPanel";
 import { FollowButton } from "./FollowButton";
+import { ReportCollectorLink } from "./interest/ReportCollectorLink";
 import { useAchievements } from "@/lib/useAchievements";
 import { ACHIEVEMENT_BY_CODE } from "@/lib/achievements";
 import { accentVars, pageBackgroundCss } from "@/lib/pageStyle";
 import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
-import { contactHref, SUBJECTS } from "@/lib/site";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
@@ -223,15 +223,10 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
                   label={isMe ? "Share my page" : "Share"}
                 />
                 {!isMe && (
-                  <a
-                    href={contactHref(
-                      `${SUBJECTS.collector}: @${profile.username}`,
-                      `Collector: @${profile.username}\n\nWhat happened (offers, messages, a deal that went wrong):\n\n`,
-                    )}
+                  <ReportCollectorLink
+                    username={profile.username}
                     className="text-xs font-medium text-white/50 hover:text-white hover:underline"
-                  >
-                    Report this collector
-                  </a>
+                  />
                 )}
               </div>
             </div>

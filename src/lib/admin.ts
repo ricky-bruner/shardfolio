@@ -1,4 +1,4 @@
-import type { CatalogShard, CatalogStatus, RarityCode } from "./catalog";
+import type { CatalogShard, CatalogStatus, Misprint, RarityCode } from "./catalog";
 import { RARITY_CODES } from "./itemCodes";
 import { supabase } from "./supabase";
 
@@ -338,4 +338,169 @@ export async function removeAlias(id: number): Promise<string | null> {
   const { data, error } = await supabase.from("design_aliases").delete().eq("id", id).select("id");
   if (error) return error.message;
   return data?.length ? null : "the database refused the change (are you still signed in as an admin?)";
+}
+
+// --- Rebuilding the site ------------------------------------------------------
+
+export type DeployRun = {
+  id: number;
+  status: string;
+  conclusion: string | null;
+  event: string;
+  created_at: string;
+  updated_at: string;
+  url: string;
+  commit: string;
+};
+
+async function rebuildSite<T>(action: "status" | "rebuild"): Promise<T | { error: string }> {
+  const { data, error } = await supabase.functions.invoke<T & { error?: string }>("rebuild-site", { body: { action } });
+  if (data?.error) return { error: data.error };
+  if (error) {
+    // The function's own message, when it sent one.
+    const ctx = (error as { context?: Response }).context;
+    const body = ctx && typeof ctx.json === "function" ? await ctx.json().catch(() => null) : null;
+    if (body?.error) return { error: body.error };
+    return {
+      error: /not found|404|Failed to send/i.test(error.message)
+        ? "The rebuild-site function isn't deployed yet."
+        : error.message,
+    };
+  }
+  return data as T;
+}
+
+/** The last few deploys of the site. */
+export const loadDeploys = () => rebuildSite<{ runs: DeployRun[] }>("status");
+
+/** Start a deploy, so catalog changes go live. */
+export const startDeploy = () => rebuildSite<{ started: boolean }>("rebuild");
+
+// --- eBay sync status ---------------------------------------------------------
+
+export type SyncRun = {
+  id: number;
+  started_at: string;
+  finished_at: string;
+  listings: number | null;
+  matched: number | null;
+  removed: number | null;
+  error: string | null;
+};
+export type SyncStatus = { runs: SyncRun[]; listings: number; matched: number; last_seen_at: string | null };
+
+export async function loadSyncStatus(): Promise<SyncStatus | { error: string }> {
+  const { data, error } = await supabase.rpc("admin_ebay_sync_status");
+  if (error) {
+    return { error: /does not exist|Could not find/i.test(error.message) ? "Sync status needs a database update first." : error.message };
+  }
+  return data as SyncStatus;
+}
+
+// --- Misprints ----------------------------------------------------------------
+
+export type MisprintRow = Misprint;
+export type MisprintDraft = Omit<Misprint, "id"> & { id: number | null };
+
+export async function loadMisprints(shardIds: number[]): Promise<Misprint[]> {
+  if (!shardIds.length) return [];
+  const { data, error } = await supabase
+    .from("misprints")
+    .select("id, shard_id, kind, label, description, replaced, source_url")
+    .in("shard_id", shardIds)
+    .order("id");
+  if (error) throw new Error(error.message);
+  return data as Misprint[];
+}
+
+/** Add or update a misprint; returns the stored row. */
+export async function saveMisprint(m: MisprintDraft): Promise<Misprint | { error: string }> {
+  const row = {
+    shard_id: m.shard_id,
+    kind: m.kind,
+    label: m.label.trim(),
+    description: m.description?.trim() || null,
+    replaced: m.replaced,
+    source_url: m.source_url?.trim() || null,
+  };
+  if (!row.label) return { error: "Give it a label." };
+  if (row.source_url && !row.source_url.startsWith("https://")) return { error: "The source link must start with https://." };
+  const cols = "id, shard_id, kind, label, description, replaced, source_url";
+  const res = m.id
+    ? await supabase.from("misprints").update(row).eq("id", m.id).select(cols).single()
+    : await supabase.from("misprints").insert(row).select(cols).single();
+  return res.error ? { error: res.error.message } : (res.data as Misprint);
+}
+
+export async function deleteMisprint(id: number): Promise<string | null> {
+  const { error } = await supabase.from("misprints").delete().eq("id", id);
+  return error?.message ?? null;
+}
+
+// --- Brands and series ----------------------------------------------------------
+
+export type BrandRow = {
+  id: number;
+  name: string;
+  code: string;
+  kind: "licensed" | "artist";
+  displate_url: string | null;
+  displate_brand_slug: string | null;
+};
+export type SeriesEditRow = {
+  id: number;
+  name: string;
+  code: string;
+  drop_type_id: number;
+  status: CatalogStatus;
+  release_date: string | null;
+  store_price: number | null;
+  notes: string | null;
+};
+
+export async function loadBrandsAndSeries(): Promise<{ brands: BrandRow[]; series: SeriesEditRow[]; dropTypes: Lookup[] }> {
+  const [b, s, dt] = await Promise.all([
+    supabase.from("creators").select("id, name, code, kind, displate_url, displate_brand_slug").order("name"),
+    supabase.from("series").select("id, name, code, drop_type_id, status, release_date, store_price, notes").order("release_date", { ascending: false, nullsFirst: true }),
+    supabase.from("drop_types").select("id, name, code").order("sort_order"),
+  ]);
+  const error = b.error ?? s.error ?? dt.error;
+  if (error) throw new Error(error.message);
+  return {
+    brands: b.data as BrandRow[],
+    series: (s.data as SeriesEditRow[]).map((x) => ({ ...x, store_price: x.store_price == null ? null : Number(x.store_price) })),
+    dropTypes: dt.data as Lookup[],
+  };
+}
+
+export async function saveBrand(b: BrandRow): Promise<string | null> {
+  const name = b.name.trim();
+  if (!name) return "Give the brand a name.";
+  const slug = b.displate_brand_slug?.trim().toLowerCase() || null;
+  if (slug && !/^[a-z0-9-]{1,80}$/.test(slug)) return "The Displate brand slug is lowercase letters, digits and dashes.";
+  const url = b.displate_url?.trim() || null;
+  if (url && !url.startsWith("https://")) return "The Displate link must start with https://.";
+  const { error } = await supabase
+    .from("creators")
+    .update({ name, kind: b.kind, displate_url: url, displate_brand_slug: slug })
+    .eq("id", b.id);
+  if (error?.code === "23505") return "Another brand already uses that name or slug.";
+  return error?.message ?? null;
+}
+
+export async function saveSeries(s: SeriesEditRow): Promise<string | null> {
+  const name = s.name.trim();
+  if (!name) return "Give the series a name.";
+  const { error } = await supabase
+    .from("series")
+    .update({
+      name,
+      status: s.status,
+      release_date: s.release_date || null,
+      store_price: s.store_price,
+      notes: s.notes?.trim() || null,
+    })
+    .eq("id", s.id);
+  if (error?.code === "23505") return "Another series of that drop type already has that name.";
+  return error?.message ?? null;
 }

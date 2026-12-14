@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { RARITY_LABEL, type CatalogShard, type CatalogStatus } from "@/lib/catalog";
 import { loadLiveCatalog, loadSetDetail, saveSetDetail, STATUSES, type SetDetail } from "@/lib/admin";
+import { MisprintsEditor } from "./MisprintsEditor";
 
 const FIELD =
   "h-8 w-full min-w-0 rounded-lg border border-line bg-surface px-2 text-sm outline-none focus:border-accent";
@@ -387,6 +388,8 @@ function SetEditor({ setId, slug, onSaved }: { setId: number; slug: string; onSa
           </div>
         ))}
       </div>
+
+      <MisprintsEditor shards={saved.designs.flatMap((d) => d.shards.map((s) => ({ ...s, name: d.display_name || d.name })))} />
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <button

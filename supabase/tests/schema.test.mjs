@@ -1012,6 +1012,34 @@ await as('authenticated', ADMIN);
 await db.exec(`select public.send_interest('alice', ${c1}, null, null, 'trade')`).catch(() => {});
 ok('the export lists pings', Array.isArray((await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.interest_received));
 
+console.log('\nadmin extras');
+await asOwner();
+await db.exec(`insert into public.ebay_sync_runs (started_at, listings, matched, removed) values (now() - interval '1 hour', 40, 30, 2);
+  insert into public.ebay_sync_runs (started_at, error) values (now(), 'browse: 500')`);
+await as('authenticated', ADMIN);
+{
+  const s = (await db.query(`select public.admin_ebay_sync_status() s`)).rows[0].s;
+  ok('admins see the eBay sync runs, newest first', s.runs.length === 2 && s.runs[0].error === 'browse: 500' && s.runs[1].matched === 30);
+  ok('with what the listings table holds', typeof s.listings === 'number' && typeof s.matched === 'number');
+}
+await as('authenticated', ALICE);
+await errs('collectors cannot see sync status', `select public.admin_ebay_sync_status()`, 'Admins only');
+await errs('nor read the runs', `select * from public.ebay_sync_runs`, 'permission');
+await db.exec(`update public.creators set name = 'X' where code = 'CP'`);
+ok('brand edits by collectors change nothing', (await db.query(`select count(*)::int n from public.creators where name = 'X'`)).rows[0].n === 0);
+await as('anon');
+await errs('visitors cannot see sync status', `select public.admin_ebay_sync_status()`, 'permission');
+await as('authenticated', ADMIN);
+{
+  const before = (await db.query(`select name from public.series order by id limit 1`)).rows[0].name;
+  await db.exec(`update public.series set notes = 'checked' where id = (select min(id) from public.series)`);
+  ok('admins edit series', (await db.query(`select notes from public.series order by id limit 1`)).rows[0].notes === 'checked' && !!before);
+  const m = (await db.query(`insert into public.misprints (shard_id, kind, label) values (${c1}, 'box', 'Test label') returning id`)).rows[0].id;
+  await db.exec(`update public.misprints set replaced = true where id = ${m}`);
+  await db.exec(`delete from public.misprints where id = ${m}`);
+  ok('admins add, edit and remove misprints', (await db.query(`select count(*)::int n from public.misprints where id = ${m}`)).rows[0].n === 0);
+}
+
 console.log('\nmoderation');
 const CAROL = '00000000-0000-0000-0000-0000000000c0';
 await asOwner();

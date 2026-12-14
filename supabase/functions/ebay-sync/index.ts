@@ -7,6 +7,8 @@
 //
 // Runs on a schedule (schedule.sql). POST {"dryRun": true} to see what it
 // would store without writing anything.
+// Each real run is logged in ebay_sync_runs for the admin page (runs older
+// than 60 days are cleared).
 //
 // Deploy: Supabase dashboard > Edge Functions > Deploy a new function > Via
 // editor, name it "ebay-sync", add both index.ts and match.ts, and turn off
@@ -240,8 +242,24 @@ Deno.serve(async (req) => {
       if (error) throw new Error(`clean up: ${error.message}`);
       removed = count ?? 0;
     }
+    await logRun(db, { started_at: started, listings: rows.length, matched, removed });
     return reply({ listings: rows.length, matched, removed });
   } catch (e) {
-    return reply({ error: e instanceof Error ? e.message : String(e) }, 500);
+    const error = e instanceof Error ? e.message : String(e);
+    if (!dryRun) await logRun(db, { started_at: started, error: error.slice(0, 2000) });
+    return reply({ error }, 500);
   }
 });
+
+/** Record a run for the admin page; a logging failure never fails the sync. */
+async function logRun(db: ReturnType<typeof createClient>, run: Record<string, unknown>) {
+  try {
+    await db.from("ebay_sync_runs").insert(run);
+    await db
+      .from("ebay_sync_runs")
+      .delete()
+      .lt("started_at", new Date(Date.now() - 60 * 86400_000).toISOString());
+  } catch {
+    // Before the ebay_sync_runs migration, or a hiccup: skip it.
+  }
+}

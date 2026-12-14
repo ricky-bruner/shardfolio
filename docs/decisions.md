@@ -43,6 +43,9 @@ A second one, `ebay-sync`, runs on a schedule (pg_cron, every three hours)
 and refreshes live eBay listings; see Market below. Its setup steps are at the
 top of its `index.ts` and `schedule.sql`.
 
+A third, `rebuild-site`, lets admins start a deploy from the admin page (see
+Catalog source of truth).
+
 ## Sign-in
 
 Email only, no passwords: Supabase emails a one-time link and code. Sessions
@@ -66,11 +69,21 @@ imported once; after that the catalog is edited on the admin page
   rarity and carries on from codes already in use (a second set in a series
   starts at C4). Saved in one step by `admin_add_set()`, so a clash adds
   nothing.
+- **Misprints:** added, edited and removed from a set's editor; each saves
+  on its own. Removing one also removes collectors' records of owning it.
+- **Brands & series:** names, kind, Displate brand slug and link; series
+  names, status, release date, store price and notes. Codes are read-only,
+  since they're part of every item code.
+- **eBay:** the review queue, plus the sync's last runs (`ebay_sync_runs`,
+  written by `ebay-sync`, read through `admin_ebay_sync_status()`).
 
 The page reads and writes the live database in the browser; row-level
 security is what stops anyone else writing. The built pages only carry the
-catalog as of the last deploy, so changes show once the deploy workflow runs
-(the page links to it).
+catalog as of the last deploy, so changes show once the deploy workflow runs.
+The page's "Rebuild the site" button starts it through the `rebuild-site`
+Edge Function, which checks the caller is an admin and holds a GitHub token
+that can only run this repository's workflows (a Supabase secret, never in
+the site).
 
 The import uses an allow-list: it reads only the catalog columns it names
 (item code, brand, series, design #, rarity, name, Displate links, image URL,

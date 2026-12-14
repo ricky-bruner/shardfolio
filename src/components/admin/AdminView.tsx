@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { DEPLOY_URL } from "@/lib/admin";
 import { PageBand } from "../PageBand";
 import { AddSet } from "./AddSet";
+import { BrandsSeries } from "./BrandsSeries";
 import { CatalogEditor } from "./CatalogEditor";
 import { CollectorsAdmin } from "./CollectorsAdmin";
 import { EbayReview } from "./EbayReview";
 import { PrivacyRequests } from "./PrivacyRequests";
+import { RebuildButton } from "./RebuildButton";
 import { ReportsAdmin } from "./ReportsAdmin";
 
-type Tab = "catalog" | "add" | "ebay" | "collectors" | "reports" | "privacy";
+type Tab = "catalog" | "add" | "brands" | "ebay" | "collectors" | "reports" | "privacy";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
@@ -48,6 +49,7 @@ export function AdminView() {
             [
               ["catalog", "Catalog"],
               ["add", "Add a set"],
+              ["brands", "Brands & series"],
               ["ebay", "eBay"],
               ["collectors", "Collectors"],
               ["reports", "Reports"],
@@ -75,16 +77,17 @@ export function AdminView() {
           </p>
         ) : (
           <p className="mt-2 max-w-2xl text-sm text-white/60">
-            Changes save to the database straight away, and show on the site after its next rebuild.{" "}
-            <a href={DEPLOY_URL} target="_blank" rel="noreferrer" className="font-medium text-[#c7b4ff] hover:underline">
-              Rebuild the site ↗
-            </a>
+            Changes save to the database straight away, and show on the site after its next rebuild.
           </p>
         )}
+        <div className="mt-4">
+          <RebuildButton />
+        </div>
       </PageBand>
       <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
         {tab === "catalog" && <CatalogEditor />}
         {tab === "add" && <AddSet onAdded={() => setTab("catalog")} />}
+        {tab === "brands" && <BrandsSeries />}
         {tab === "ebay" && <EbayReview />}
         {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}
         {tab === "privacy" && (

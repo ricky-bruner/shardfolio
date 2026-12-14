@@ -400,3 +400,12 @@ Suspending sets Supabase Auth's `banned_until` and deletes the account's
 sessions, records the account in `account_suspensions`, and makes the
 collection private; set ideas and sale reports from suspended accounts drop
 out of the public views. Admins can't be moderated from the page.
+
+**Achievements** are worked out in the browser from data the site already
+has (`src/lib/achievements.ts`, where every threshold lives in `TUNING`),
+so they're retroactive and changing one needs no migration. The owner's own
+browser records the date each is first earned in `collector_achievements`;
+ones already earned when achievements launched are marked `at_launch` and
+stay out of the Community feed. Awarded ones (Catalog Helper) are given only
+by an admin. Achievements once earned stay earned. Sale reports, follows and
+offer counts are deliberately not rewarded.

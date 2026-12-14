@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ShardArt } from "@/components/ShardTile";
 import { Avatar } from "@/components/UserMenu";
+import { ACHIEVEMENT_BY_CODE } from "@/lib/achievements";
 import { type ActivityItem, loadActivity } from "@/lib/activity";
 import { useFollowing } from "@/lib/follows";
 import type { CatalogShard } from "@/lib/catalog";
@@ -171,6 +172,19 @@ function Line({
     }
     case "joined":
       return <p>{who} joined Shardfolio</p>;
+    case "achievement": {
+      // Codes the site no longer knows (renamed or dropped) are skipped.
+      const names = item.codes.map((c) => ACHIEVEMENT_BY_CODE.get(c)?.name).filter((x): x is string => !!x);
+      if (!names.length) return <p>{who} earned an achievement</p>;
+      return (
+        <p>
+          {who} earned{" "}
+          <Link href={`${collectorHref(item.username)}#achievements`} className={strong}>
+            {listNames(names)}
+          </Link>
+        </p>
+      );
+    }
     case "idea":
       return (
         <p>
@@ -181,4 +195,11 @@ function Line({
         </p>
       );
   }
+}
+
+/** "A", "A and B", "A, B and C", or "A, B and 3 more". */
+function listNames(names: string[]) {
+  if (names.length === 1) return names[0];
+  if (names.length <= 3) return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }

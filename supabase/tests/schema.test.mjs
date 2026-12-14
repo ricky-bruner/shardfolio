@@ -819,6 +819,32 @@ ok('nobody else reads them, admins included',
 await as('anon');
 await errs('visitors cannot read listing defaults', `select * from public.listing_defaults`, 'permission');
 
+console.log('\nachievements');
+await as('authenticated', ALICE);
+await db.exec(`insert into public.collector_achievements (user_id, code) values ('${ALICE}', 'shards_1')`);
+await db.exec(`insert into public.collector_achievements (user_id, code, at_launch) values ('${ALICE}', 'founding', true)`);
+await errs('collectors cannot award themselves', `insert into public.collector_achievements (user_id, code) values ('${ALICE}', 'catalog_helper')`, 'row-level security');
+await errs('nor record for someone else', `insert into public.collector_achievements (user_id, code) values ('${ADMIN}', 'shards_1')`, 'row-level security');
+await errs('nor backdate one', `insert into public.collector_achievements (user_id, code, earned_at) values ('${ALICE}', 'sets_1', '2020-01-01')`, 'permission');
+await errs('nor change one', `update public.collector_achievements set code = 'x1' where user_id = '${ALICE}'`, 'permission');
+await errs('codes are tidy', `insert into public.collector_achievements (user_id, code) values ('${ALICE}', 'Bad Code!')`, 'check');
+ok('set completions are readable by their owner', Array.isArray((await db.query(`select * from public.my_set_completions()`)).rows));
+await errs('only admins award', `select public.admin_award('${ALICE}', 'catalog_helper', 'x')`, 'only admins');
+await as('authenticated', ADMIN);
+await errs('earned achievements cannot be awarded', `select public.admin_award('${ALICE}', 'shards_1', 'x')`, 'earned, not awarded');
+await db.exec(`select public.admin_award('${ALICE}', 'catalog_helper', 'Fixed a set name')`);
+await as('anon');
+const achs = (await db.query(`select code, awarded_by is not null aw from public.collector_achievements where user_id = '${ALICE}' order by code`)).rows;
+ok("a public collector's achievements are visible", achs.map(a => a.code).join() === 'catalog_helper,founding,shards_1' && achs[0].aw);
+const feedAch = (await db.query(`select title from public.community_activity where kind = 'achievement' and username = 'alice' order by title`)).rows.map(r => r.title).join();
+ok('the feed shows new achievements but not ones earned at launch', feedAch === 'catalog_helper,shards_1', feedAch);
+await as('authenticated', ADMIN);
+await errs('revoking needs a reason', `select public.admin_revoke_award('${ALICE}', 'catalog_helper', '')`, 'reason');
+await db.exec(`select public.admin_revoke_award('${ALICE}', 'catalog_helper', 'Given by mistake')`);
+await errs('only awards can be revoked', `select public.admin_revoke_award('${ALICE}', 'shards_1', 'x')`, 'have that award');
+ok('awards are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action in ('award', 'revoke_award') and username = 'alice'`)).rows[0].n === 2);
+ok('the export lists achievements', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.achievements.length === 2);
+
 console.log('\nfollows');
 await as('authenticated', ADMIN);
 await db.exec(`select public.follow_collector('alice', true)`);

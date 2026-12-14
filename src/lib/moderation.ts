@@ -20,7 +20,7 @@ export type CollectorRow = {
 
 export type LogEntry = {
   id: number;
-  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports";
+  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award";
   reason: string | null;
   details: Record<string, unknown>;
   created_at: string;
@@ -169,6 +169,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "set_ideas", file: "set_ideas.csv", what: "Set ideas you made, with their slots." },
   { key: "ideas_liked", file: "ideas_liked.csv", what: "Set ideas you liked." },
   { key: "ideas_reported", file: "ideas_reported.csv", what: "Set ideas you reported, with your reasons." },
+  { key: "achievements", file: "achievements.csv", what: "Achievements you've earned, and when." },
   { key: "following", file: "following.csv", what: "Collectors you follow, and when you followed them." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
@@ -294,6 +295,8 @@ export const ACTION_LABEL: Record<LogEntry["action"], string> = {
   remove: "Removed",
   export: "Data exported",
   dismiss_reports: "Reports dismissed",
+  award: "Achievement awarded",
+  revoke_award: "Award taken back",
 };
 
 export function shortDate(iso: string | null): string {
@@ -301,4 +304,29 @@ export function shortDate(iso: string | null): string {
   // A bare date (yyyy-mm-dd) is a calendar day, not midnight UTC.
   const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`) : new Date(iso);
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
+// --- Awarded achievements ---------------------------------------------------------
+
+export type Award = { code: string; earned_at: string; note: string | null };
+
+/** The awarded achievements a collector has. */
+export async function loadAwards(userId: string): Promise<Award[]> {
+  const { data, error } = await supabase
+    .from("collector_achievements")
+    .select("code, earned_at, note")
+    .eq("user_id", userId)
+    .not("awarded_by", "is", null);
+  if (error) throw new Error(error.message);
+  return data as Award[];
+}
+
+export async function awardAchievement(id: string, code: string, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_award", { target: id, c: code, why });
+  return fail(error);
+}
+
+export async function revokeAward(id: string, code: string, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_revoke_award", { target: id, c: code, why });
+  return fail(error);
 }

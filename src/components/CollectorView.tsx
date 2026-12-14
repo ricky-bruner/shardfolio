@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { useSearchParams } from "next/navigation";
+import { AchievementsPanel } from "./AchievementsPanel";
 import { FollowButton } from "./FollowButton";
+import { useAchievements } from "@/lib/useAchievements";
 import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
 import { contactHref, SUBJECTS } from "@/lib/site";
@@ -30,7 +32,7 @@ import { ShardArt } from "./ShardTile";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "offering" | "trades" | "misprints" | "ideas";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "offering" | "trades" | "misprints" | "ideas" | "achievements";
 
 const NONE: Holding = EMPTY_HOLDING;
 
@@ -46,6 +48,18 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const [found, setFound] = useState<{ username: string; collector: Collector | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("owned");
+  // A link can open a tab directly, e.g. /collector/?u=name#achievements.
+  useEffect(() => {
+    const fromHash = () => {
+      const h = window.location.hash.slice(1);
+      if (["owned", "sets", "favorites", "wishlist", "offering", "trades", "misprints", "ideas", "achievements"].includes(h)) {
+        setTab(h as Tab);
+      }
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   const [listView, setListView] = useState<ListView>("all");
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 2 ** 31));
   // Their whole-set offers (shard offers come with their holdings).
@@ -94,6 +108,25 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
         : null,
     [holdings, mine.signedIn, mine.loaded, mine.get, mine.holdings],
   );
+
+  const collectorProfile = collector?.profile;
+  const achievementProfile = useMemo(
+    () =>
+      collectorProfile
+        ? { createdAt: collectorProfile.created_at, bio: collectorProfile.bio, isPublic: collectorProfile.is_public }
+        : null,
+    [collectorProfile],
+  );
+  const achievements = useAchievements({
+    userId: collectorProfile?.id ?? null,
+    username: collectorProfile?.username ?? null,
+    own: false,
+    shards: allShards,
+    sets,
+    holdings: holdings ?? null,
+    misprints: collector?.misprints.size ?? 0,
+    profile: achievementProfile,
+  });
 
   if (!username || collector === null) {
     return (
@@ -265,6 +298,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               ...(!isMe ? [{ value: "trades" as const, label: trades ? `Trades (${tradeCount})` : "Trades" }] : []),
               { value: "misprints", label: `Misprints (${misprints.length})` },
               { value: "ideas", label: "Set ideas" },
+              { value: "achievements", label: `Achievements (${achievements.count})` },
             ]}
           />
           <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
@@ -297,6 +331,13 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </TabButton>
             <TabButton active={tab === "ideas"} onClick={() => setTab("ideas")}>
               Set ideas
+            </TabButton>
+            <TabButton
+              active={tab === "achievements"}
+              onClick={() => setTab("achievements")}
+              count={achievements.loading ? undefined : achievements.count}
+            >
+              Achievements
             </TabButton>
           </div>
         </div>
@@ -381,6 +422,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             ) : (
               <p className="py-16 text-center text-muted">No misprints.</p>
             ))}
+          {tab === "achievements" && <AchievementsPanel view={achievements} own={isMe} />}
           {tab === "ideas" && <CollectorIdeas username={profile.username} shards={allShards} />}
         </div>
       </section>

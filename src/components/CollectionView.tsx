@@ -1,5 +1,7 @@
 "use client";
 
+import { AchievementsPanel } from "./AchievementsPanel";
+import { useAchievements } from "@/lib/useAchievements";
 import Link from "next/link";
 import { BulkOffersButton } from "./market/BulkOffers";
 import { WriteListingButton } from "./market/ListingHelper";
@@ -23,11 +25,11 @@ import { Showcase, SHOWCASE_STYLES } from "./Showcase";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "card";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "achievements" | "card";
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
-  const { loaded, get, holdings, misprintQty, error } = useCollection();
+  const { loaded, get, holdings, misprintQty, ownedMisprints, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
   // "Offer your duplicates" opened straight from a link (/collection/#offer).
   const [offerNow, setOfferNow] = useState(false);
@@ -40,7 +42,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
         setOfferNow(true);
         // Once is enough: a reload or Back shouldn't pop it open again.
         history.replaceState(null, "", "#duplicates");
-      } else if (["owned", "sets", "favorites", "wishlist", "duplicates", "misprints", "card"].includes(h)) {
+      } else if (["owned", "sets", "favorites", "wishlist", "duplicates", "misprints", "achievements", "card"].includes(h)) {
         setTab(h as Tab);
       }
     };
@@ -60,6 +62,23 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const values = useShardValues();
+  const achievementProfile = useMemo(
+    () =>
+      profile
+        ? { createdAt: profile.created_at, bio: profile.bio, cardStyle: profile.card_style, isPublic: profile.is_public }
+        : null,
+    [profile],
+  );
+  const achievements = useAchievements({
+    userId: user?.id ?? null,
+    username: profile?.username ?? null,
+    own: true,
+    shards: allShards,
+    sets,
+    holdings: loaded ? holdings : null,
+    misprints: ownedMisprints.size,
+    profile: achievementProfile,
+  });
   const worth = useMemo(
     () => (values ? collectionWorth(holdings, values) : null),
     [holdings, values],
@@ -256,6 +275,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               { value: "wishlist", label: `Wishlist (${wishlist.length})` },
               { value: "duplicates", label: `Duplicates (${duplicates.length})` },
               { value: "misprints", label: `Misprints (${misprints.length})` },
+              ...(profile ? [{ value: "achievements" as const, label: `Achievements (${achievements.count})` }] : []),
               ...(profile ? [{ value: "card" as const, label: "Your card" }] : []),
             ]}
           />
@@ -278,6 +298,15 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
               Misprints
             </TabButton>
+            {profile && (
+              <TabButton
+                active={tab === "achievements"}
+                onClick={() => setTab("achievements")}
+                count={achievements.loading ? undefined : achievements.count}
+              >
+                Achievements
+              </TabButton>
+            )}
             {profile && (
               <TabButton active={tab === "card"} onClick={() => setTab("card")}>
                 Your card
@@ -339,6 +368,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               empty="No duplicates yet. Use + on an owned shard to record extra copies."
             />
           )}
+          {tab === "achievements" && <AchievementsPanel view={achievements} own />}
           {tab === "card" && <CollectorCardEditor allShards={allShards} get={get} stats={stats} />}
           {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} get={get} />}
           {tab === "misprints" &&

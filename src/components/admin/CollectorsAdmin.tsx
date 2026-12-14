@@ -6,6 +6,10 @@ import { formatMoney } from "@/lib/ebay";
 import {
   ACTION_LABEL,
   addNote,
+  awardAchievement,
+  loadAwards,
+  revokeAward,
+  type Award,
   deleteCollector,
   exportCollector,
   loadCollector,
@@ -16,6 +20,7 @@ import {
   type LogEntry,
   type RemoveKind,
 } from "@/lib/moderation";
+import { ACHIEVEMENTS } from "@/lib/achievements";
 import { collectorPath } from "@/lib/share";
 import { CollectorSearch } from "./CollectorSearch";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
@@ -369,6 +374,8 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
         )}
       </Section>
 
+      <AwardsSection id={id} name={name} setPending={setPending} refreshKey={d.log.length} />
+
       <Section title="Moderation log">
         {d.log.length ? (
           <ol className="space-y-3 text-sm">
@@ -458,5 +465,80 @@ function LogItem({ entry }: { entry: LogEntry }) {
         </details>
       )}
     </li>
+  );
+}
+
+/** Achievements only an admin gives (Catalog Helper): give or take back. */
+function AwardsSection({
+  id,
+  name,
+  setPending,
+  refreshKey,
+}: {
+  id: string;
+  name: string;
+  setPending: (a: PendingAction) => void;
+  /** Changes after any action, so the list reloads. */
+  refreshKey: number;
+}) {
+  const [awards, setAwards] = useState<Award[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    loadAwards(id)
+      .then(setAwards)
+      .catch((e) => setError(e.message));
+  }, [id, refreshKey]);
+
+  const defs = ACHIEVEMENTS.filter((a) => a.awarded);
+  return (
+    <Section title="Awarded achievements">
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <ul className="divide-y divide-line text-sm">
+        {defs.map((def) => {
+          const has = awards?.find((a) => a.code === def.code);
+          return (
+            <li key={def.code} className="flex items-center justify-between gap-3 py-2">
+              <span className="min-w-0">
+                <span className="font-semibold">{def.name}</span>
+                <span className="text-muted"> · {def.description}</span>
+                {has && (
+                  <span className="block text-xs text-muted">
+                    Given {shortDate(has.earned_at)}
+                    {has.note && `: ${has.note}`}
+                  </span>
+                )}
+              </span>
+              {awards && (
+                <button
+                  type="button"
+                  className={SMALL_BTN}
+                  onClick={() =>
+                    setPending(
+                      has
+                        ? {
+                            title: `Take back ${def.name}`,
+                            blurb: `Removes ${def.name} from ${name}.`,
+                            confirmLabel: "Take back",
+                            danger: true,
+                            run: (why) => revokeAward(id, def.code, why),
+                          }
+                        : {
+                            title: `Award ${def.name}`,
+                            blurb: `Gives ${name} the ${def.name} achievement. The reason shows on their achievement, so keep it friendly (for example, which fix they sent in).`,
+                            confirmLabel: "Award",
+                            placeholder: "Shown with the achievement. Under 300 characters.",
+                            run: (why) => awardAchievement(id, def.code, why.slice(0, 300)),
+                          },
+                    )
+                  }
+                >
+                  {has ? "Take back" : "Award"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
   );
 }

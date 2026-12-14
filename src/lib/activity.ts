@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 
 /** One row of the community_activity view. */
 type ActivityRow = {
-  kind: "added" | "completed" | "joined" | "idea";
+  kind: "added" | "completed" | "joined" | "idea" | "achievement";
   username: string;
   display_name: string | null;
   shard_id: number | null;
@@ -20,6 +20,7 @@ export type ActivityItem = Who & { at: string } & (
     | { kind: "completed"; setId: number }
     | { kind: "joined" }
     | { kind: "idea"; ideaId: number; title: string }
+    | { kind: "achievement"; codes: string[] }
   );
 
 /** Shards one collector adds within this long of each other become one item. */
@@ -40,6 +41,8 @@ export function groupActivity(rows: ActivityRow[]): ActivityItem[] {
   const items: ActivityItem[] = [];
   // Each collector's most recent "added" group still open for more shards.
   const open = new Map<string, { item: Extract<ActivityItem, { kind: "added" }>; oldest: number }>();
+  // Achievements earned close together (a big batch of shards added) group too.
+  const openAch = new Map<string, { item: Extract<ActivityItem, { kind: "achievement" }>; oldest: number }>();
   for (const r of rows) {
     const who: Who = { username: r.username, name: r.display_name || `@${r.username}` };
     if (r.kind === "added" && r.shard_id != null) {
@@ -57,6 +60,17 @@ export function groupActivity(rows: ActivityRow[]): ActivityItem[] {
       items.push({ ...who, at: r.at, kind: "completed", setId: Number(r.set_id) });
     } else if (r.kind === "joined") {
       items.push({ ...who, at: r.at, kind: "joined" });
+    } else if (r.kind === "achievement" && r.title) {
+      const t = new Date(r.at).getTime();
+      const group = openAch.get(r.username);
+      if (group && group.oldest - t <= GROUP_WINDOW_MS) {
+        if (!group.item.codes.includes(r.title)) group.item.codes.push(r.title);
+        group.oldest = t;
+        continue;
+      }
+      const item = { ...who, at: r.at, kind: "achievement" as const, codes: [r.title] };
+      openAch.set(r.username, { item, oldest: t });
+      items.push(item);
     } else if (r.kind === "idea" && r.idea_id != null) {
       items.push({ ...who, at: r.at, kind: "idea", ideaId: Number(r.idea_id), title: r.title ?? "Untitled" });
     }

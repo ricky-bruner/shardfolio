@@ -56,6 +56,10 @@ export default function PrivacyPage() {
                   <strong>Who you follow:</strong> the collectors you choose to follow.
                 </li>
                 <li>
+                  <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection
+                  when it&rsquo;s public.
+                </li>
+                <li>
                   <strong>Your listing wording</strong> if you save it in the eBay listing helper.
                 </li>
                 <li>

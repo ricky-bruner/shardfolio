@@ -154,7 +154,7 @@ export function PageEditor({ earned }: { earned: Set<string> }) {
 
         <section>
           <h2 className="font-display text-xl font-bold tracking-tight">Accent colour</h2>
-          <p className="mt-1 text-sm text-muted">For links, tabs and progress bars on your page.</p>
+          <p className="mt-1 text-sm text-muted">For links, tabs and progress bars on your page, and here in My Collection.</p>
           <div className="mt-3 flex flex-wrap gap-3">
             {PAGE_ACCENTS.map((a) => {
               const active = (now.page_accent ?? "violet") === a.value;
@@ -218,7 +218,7 @@ export function PageEditor({ earned }: { earned: Set<string> }) {
 
         <section>
           <h2 className="font-display text-xl font-bold tracking-tight">Header background</h2>
-          <p className="mt-1 text-sm text-muted">Behind your name at the top of your page, darkened so your name stays readable.</p>
+          <p className="mt-1 text-sm text-muted">Behind your name at the top of your page and of My Collection, darkened so your name stays readable.</p>
           <div className="mt-4">
             <button
               type="button"

@@ -431,5 +431,6 @@ backgrounds (under a dark wash so white text reads on light ones), an accent
 colour from a fixed list in `src/lib/pageStyle.ts` (each 4.5:1 or better on
 white and paper), a title that must be an achievement they've earned (a
 revoked award stops being one), and which tab visitors land on and which
-they don't see. Hiding a tab is cosmetic: the data stays as public as the
+they don't see. The header and accent show on their own My Collection too;
+title and tabs are for the public page only. Hiding a tab is cosmetic: the data stays as public as the
 collection, and Owned and Trades (the visitor's own matches) always show.

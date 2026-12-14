@@ -19,6 +19,7 @@ import { Chip } from "./CatalogBrowser";
 import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { CollectorCardEditor } from "./CollectorCardEditor";
 import { PageEditor } from "./PageEditor";
+import { accentVars, pageBackgroundCss } from "@/lib/pageStyle";
 import { FavoritesTab } from "./FavoritesTab";
 import { MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
@@ -165,15 +166,20 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
 
   return (
-    <>
-      <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+    // Your page look (header and accent) shows here too; which tabs
+    // visitors see only applies to your public page.
+    <div style={accentVars(profile?.page_accent)}>
+      <PageBand
+        background={pageBackgroundCss(profile?.page_background)}
+        className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]"
+      >
         <div className="min-w-0">
           <div className="flex items-center gap-x-4 gap-y-4 sm:flex-wrap sm:gap-x-6">
             <span className="avatar-phone rounded-full p-0.5 ring-2 ring-white/20 sm:p-1">
               <Avatar name={name} size={84} />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--band-accent)]">
                 My Collection
               </p>
               <h1 className="font-display mt-1 truncate text-3xl font-extrabold tracking-tight sm:text-5xl">
@@ -182,7 +188,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-white/60">
                 {profile?.display_name && profile.username && <span>@{profile.username}</span>}
                 {!profile?.username && (
-                  <Link href="/welcome/" className="font-medium text-[#c7b4ff] hover:underline">
+                  <Link href="/welcome/" className="font-medium text-[var(--band-accent)] hover:underline">
                     Choose a username →
                   </Link>
                 )}
@@ -196,7 +202,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
                   </Link>
                 )}
                 {profile?.is_public && profile.username && (
-                  <Link href={collectorHref(profile.username)} className="font-medium text-[#c7b4ff] hover:underline">
+                  <Link href={collectorHref(profile.username)} className="font-medium text-[var(--band-accent)] hover:underline">
                     See your public page →
                   </Link>
                 )}
@@ -404,7 +410,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 

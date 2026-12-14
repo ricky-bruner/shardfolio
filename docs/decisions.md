@@ -257,7 +257,8 @@ collector adds within 12 hours of each other show as one item. A set counts
 as completed the first time it's complete (same rule as everywhere else);
 completions from before the log started aren't known.
 
-Held for later: following, messaging, profile comments.
+Following has shipped (see below). Messaging was decided against: interest
+pings hand over a Discord username instead. Held for later: profile comments.
 
 ## Market
 

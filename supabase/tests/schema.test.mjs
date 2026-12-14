@@ -838,9 +838,26 @@ const achs = (await db.query(`select code, awarded_by is not null aw from public
 ok("a public collector's achievements are visible", achs.map(a => a.code).join() === 'catalog_helper,founding,shards_1' && achs[0].aw);
 const feedAch = (await db.query(`select title from public.community_activity where kind = 'achievement' and username = 'alice' order by title`)).rows.map(r => r.title).join();
 ok('the feed shows new achievements but not ones earned at launch', feedAch === 'catalog_helper,shards_1', feedAch);
+console.log('\npage customization');
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set page_background = 'nebula', page_accent = 'teal', page_default_tab = 'sets',
+  page_hidden_tabs = '{wishlist,misprints}', page_title = 'catalog_helper' where id = '${ALICE}'`);
+ok('collectors set their page look', (await db.query(`select page_accent, page_title from public.profiles where id = '${ALICE}'`)).rows[0].page_title === 'catalog_helper');
+await errs('a title must be an achievement they have', `update public.profiles set page_title = 'brand_wh_4' where id = '${ALICE}'`, 'earned');
+await errs('accents come from the list', `update public.profiles set page_accent = 'neon' where id = '${ALICE}'`, 'check');
+await errs('only some tabs can be hidden', `update public.profiles set page_hidden_tabs = '{owned}' where id = '${ALICE}'`, 'check');
+await errs('trades cannot be hidden', `update public.profiles set page_hidden_tabs = '{trades}' where id = '${ALICE}'`, 'check');
+await errs('visitors cannot land on a hidden tab', `update public.profiles set page_default_tab = 'wishlist' where id = '${ALICE}'`, 'check');
+await errs('backgrounds are tidy names', `update public.profiles set page_background = 'url(x)' where id = '${ALICE}'`, 'check');
+await db.exec(`update public.profiles set page_accent = 'amber' where id = '${ADMIN}'`);
+ok('nobody changes someone else\'s page', (await asOwner(), (await db.query(`select page_accent from public.profiles where id = '${ADMIN}'`)).rows[0].page_accent === null));
 await as('authenticated', ADMIN);
 await errs('revoking needs a reason', `select public.admin_revoke_award('${ALICE}', 'catalog_helper', '')`, 'reason');
 await db.exec(`select public.admin_revoke_award('${ALICE}', 'catalog_helper', 'Given by mistake')`);
+ok('a revoked award stops being their title', (await db.query(`select page_title from public.profiles where id = '${ALICE}'`)).rows[0].page_title === null);
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set page_title = 'founding' where id = '${ALICE}'`);
+await as('authenticated', ADMIN);
 await errs('only awards can be revoked', `select public.admin_revoke_award('${ALICE}', 'shards_1', 'x')`, 'have that award');
 ok('awards are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action in ('award', 'revoke_award') and username = 'alice'`)).rows[0].n === 2);
 ok('the export lists achievements', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.achievements.length === 2);

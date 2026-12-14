@@ -6,6 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { AchievementsPanel } from "./AchievementsPanel";
 import { FollowButton } from "./FollowButton";
 import { useAchievements } from "@/lib/useAchievements";
+import { ACHIEVEMENT_BY_CODE } from "@/lib/achievements";
+import { accentVars, pageBackgroundCss } from "@/lib/pageStyle";
 import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
 import { contactHref, SUBJECTS } from "@/lib/site";
@@ -47,7 +49,8 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const mine = useCollection();
   const [found, setFound] = useState<{ username: string; collector: Collector | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("owned");
+  // The tab picked here (or by a link); until then, the one they chose.
+  const [picked, setTab] = useState<Tab | null>(null);
   // A link can open a tab directly, e.g. /collector/?u=name#achievements.
   useEffect(() => {
     const fromHash = () => {
@@ -157,6 +160,11 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
 
   const { profile } = collector;
   const isMe = user?.id === profile.id;
+  const hidden = new Set<string>(profile.page_hidden_tabs ?? []);
+  const shows = (t: Tab) => !hidden.has(t);
+  const landing: Tab = profile.page_default_tab && shows(profile.page_default_tab) ? profile.page_default_tab : "owned";
+  const tab: Tab = picked && shows(picked) ? picked : landing;
+  const title = profile.page_title ? ACHIEVEMENT_BY_CODE.get(profile.page_title)?.name : undefined;
   const name = profile.display_name || `@${profile.username}`;
   const favoritesFirst = (list: CatalogShard[]) =>
     [...list].sort((a, b) => byFavoriteRank(get(a.shard_id), get(b.shard_id)));
@@ -176,15 +184,18 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const tradeCount = trades ? trades.forYou.length + trades.fromYou.length : 0;
 
   return (
-    <>
-      <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]">
+    <div style={accentVars(profile.page_accent)}>
+      <PageBand
+        background={pageBackgroundCss(profile.page_background)}
+        className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]"
+      >
         <div className="min-w-0">
           {isMe && (
             <p className="mb-6 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-white/10 px-3.5 py-2 text-sm text-white/80">
               {profile.is_public
                 ? "This is how other collectors see your collection."
                 : "Your collection is private: only you can see this page."}
-              <Link href="/collection/" className="font-semibold text-[#c7b4ff] hover:underline">
+              <Link href="/collection/" className="font-semibold text-[var(--band-accent)] hover:underline">
                 Go to My Collection
               </Link>
             </p>
@@ -194,7 +205,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               <Avatar name={profile.display_name || profile.username} size={84} />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Collector</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--band-accent)]">{title ?? "Collector"}</p>
               <h1 className="font-display mt-1 truncate text-3xl font-extrabold tracking-tight sm:text-5xl">
                 {name}
               </h1>
@@ -290,55 +301,69 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             value={tab}
             onChange={setTab}
             options={[
-              { value: "owned", label: `Owned (${owned.length})` },
-              { value: "sets", label: "Sets" },
-              { value: "favorites", label: `Favorites (${favorites.length})` },
-              { value: "wishlist", label: `Wishlist (${wishlist.length})` },
-              { value: "offering", label: `Offering (${offering.length + theirSets.length})` },
+              { value: "owned" as Tab, label: `Owned (${owned.length})` },
+              { value: "sets" as const, label: "Sets" },
+              { value: "favorites" as const, label: `Favorites (${favorites.length})` },
+              { value: "wishlist" as const, label: `Wishlist (${wishlist.length})` },
+              { value: "offering" as const, label: `Offering (${offering.length + theirSets.length})` },
               ...(!isMe ? [{ value: "trades" as const, label: trades ? `Trades (${tradeCount})` : "Trades" }] : []),
-              { value: "misprints", label: `Misprints (${misprints.length})` },
-              { value: "ideas", label: "Set ideas" },
-              { value: "achievements", label: `Achievements (${achievements.count})` },
-            ]}
+              { value: "misprints" as const, label: `Misprints (${misprints.length})` },
+              { value: "ideas" as const, label: "Set ideas" },
+              { value: "achievements" as const, label: `Achievements (${achievements.count})` },
+            ].filter((o) => shows(o.value as Tab))}
           />
           <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
             </TabButton>
-            <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
-              Sets
-            </TabButton>
-            <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
-              Favorites
-            </TabButton>
-            <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
-              Wishlist
-            </TabButton>
-            <TabButton
-              active={tab === "offering"}
-              onClick={() => setTab("offering")}
-              count={offering.length + theirSets.length}
-            >
-              Offering
-            </TabButton>
+            {shows("sets") && (
+              <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
+                Sets
+              </TabButton>
+            )}
+            {shows("favorites") && (
+              <TabButton active={tab === "favorites"} onClick={() => setTab("favorites")} count={favorites.length}>
+                Favorites
+              </TabButton>
+            )}
+            {shows("wishlist") && (
+              <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
+                Wishlist
+              </TabButton>
+            )}
+            {shows("offering") && (
+              <TabButton
+                active={tab === "offering"}
+                onClick={() => setTab("offering")}
+                count={offering.length + theirSets.length}
+              >
+                Offering
+              </TabButton>
+            )}
             {!isMe && (
               <TabButton active={tab === "trades"} onClick={() => setTab("trades")} count={trades ? tradeCount : undefined}>
                 Trades
               </TabButton>
             )}
-            <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
-              Misprints
-            </TabButton>
-            <TabButton active={tab === "ideas"} onClick={() => setTab("ideas")}>
-              Set ideas
-            </TabButton>
-            <TabButton
-              active={tab === "achievements"}
-              onClick={() => setTab("achievements")}
-              count={achievements.loading ? undefined : achievements.count}
-            >
-              Achievements
-            </TabButton>
+            {shows("misprints") && (
+              <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
+                Misprints
+              </TabButton>
+            )}
+            {shows("ideas") && (
+              <TabButton active={tab === "ideas"} onClick={() => setTab("ideas")}>
+                Set ideas
+              </TabButton>
+            )}
+            {shows("achievements") && (
+              <TabButton
+                active={tab === "achievements"}
+                onClick={() => setTab("achievements")}
+                count={achievements.loading ? undefined : achievements.count}
+              >
+                Achievements
+              </TabButton>
+            )}
           </div>
         </div>
 
@@ -426,7 +451,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
           {tab === "ideas" && <CollectorIdeas username={profile.username} shards={allShards} />}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import type { PageSettings } from "./pageStyle";
 import type { Session, User } from "@supabase/supabase-js";
 import {
   createContext,
@@ -29,7 +30,7 @@ export type Profile = {
   created_at: string;
   /** Country code shown with the collector's offers (e.g. "US"). */
   ships_from?: string | null;
-};
+} & Partial<PageSettings>;
 
 type AuthState = {
   /** False until the stored session has been checked on first load. */

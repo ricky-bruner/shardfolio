@@ -159,7 +159,7 @@ export async function deleteCollector(id: string, why: string): Promise<string |
  *  (one record) become field/value CSVs; lists become one row per item. */
 const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "account", file: "account.csv", what: "Your sign-in email and when the account was made and last used." },
-  { key: "profile", file: "profile.csv", what: "Your username, display name, bio, privacy setting and card style." },
+  { key: "profile", file: "profile.csv", what: "Your username, display name, bio, privacy setting, and how your card and page look." },
   { key: "collection", file: "collection.csv", what: "Every shard in your collection: copies owned, wishlist, favorites and offers." },
   { key: "notes", file: "notes.csv", what: "Private notes you wrote on shards." },
   { key: "misprints", file: "misprints.csv", what: "Misprints you own." },

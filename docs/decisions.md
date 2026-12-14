@@ -424,3 +424,12 @@ ones already earned when achievements launched are marked `at_launch` and
 stay out of the Community feed. Awarded ones (Catalog Helper) are given only
 by an admin. Achievements once earned stay earned. Sale reports, follows and
 offer counts are deliberately not rewarded.
+
+**Collector page customization** (`profiles.page_*`, edited on My
+Collection's "Your page" tab): a header background from the card
+backgrounds (under a dark wash so white text reads on light ones), an accent
+colour from a fixed list in `src/lib/pageStyle.ts` (each 4.5:1 or better on
+white and paper), a title that must be an achievement they've earned (a
+revoked award stops being one), and which tab visitors land on and which
+they don't see. Hiding a tab is cosmetic: the data stays as public as the
+collection, and Owned and Trades (the visitor's own matches) always show.

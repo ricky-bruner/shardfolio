@@ -18,6 +18,7 @@ import { supabase } from "@/lib/supabase";
 import { Chip } from "./CatalogBrowser";
 import { CHIPS_FROM_SM, PhoneSelect } from "./Filters";
 import { CollectorCardEditor } from "./CollectorCardEditor";
+import { PageEditor } from "./PageEditor";
 import { FavoritesTab } from "./FavoritesTab";
 import { MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
@@ -26,7 +27,7 @@ import { Showcase, SHOWCASE_STYLES } from "./Showcase";
 import { ShardArt, ShardTile } from "./ShardTile";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "achievements" | "card";
+type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "achievements" | "card" | "page";
 
 export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   const { ready, user, profile, refreshProfile } = useAuth();
@@ -43,7 +44,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
         setOfferNow(true);
         // Once is enough: a reload or Back shouldn't pop it open again.
         history.replaceState(null, "", "#duplicates");
-      } else if (["owned", "sets", "favorites", "wishlist", "duplicates", "misprints", "achievements", "card"].includes(h)) {
+      } else if (["owned", "sets", "favorites", "wishlist", "duplicates", "misprints", "achievements", "card", "page"].includes(h)) {
         setTab(h as Tab);
       }
     };
@@ -280,6 +281,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               { value: "misprints", label: `Misprints (${misprints.length})` },
               ...(profile ? [{ value: "achievements" as const, label: `Achievements (${achievements.count})` }] : []),
               ...(profile ? [{ value: "card" as const, label: "Your card" }] : []),
+              ...(profile ? [{ value: "page" as const, label: "Your page" }] : []),
             ]}
           />
           <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
@@ -313,6 +315,11 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             {profile && (
               <TabButton active={tab === "card"} onClick={() => setTab("card")}>
                 Your card
+              </TabButton>
+            )}
+            {profile && (
+              <TabButton active={tab === "page"} onClick={() => setTab("page")}>
+                Your page
               </TabButton>
             )}
           </div>
@@ -376,6 +383,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
           )}
           {tab === "achievements" && <AchievementsPanel view={achievements} own />}
           {tab === "card" && <CollectorCardEditor allShards={allShards} get={get} stats={stats} />}
+          {tab === "page" && <PageEditor earned={new Set(achievements.earned.keys())} />}
           {tab === "sets" && <SetList sets={releasedSets} hasAny={holdings.size > 0} get={get} />}
           {tab === "misprints" &&
             (misprints.length ? (

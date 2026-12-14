@@ -19,12 +19,15 @@ export function LegalPage({
   intro,
   sections,
   other,
+  changes,
 }: {
   title: string;
   intro: React.ReactNode;
   sections: { id: string; title: string; body: React.ReactNode }[];
   /** The other policy, linked at the end. */
   other: { href: string; label: string };
+  /** What changed in the latest update, shown under the date. */
+  changes?: React.ReactNode;
 }) {
   return (
     <main>
@@ -34,6 +37,11 @@ export function LegalPage({
           {title}
         </h1>
         <p className="mt-3 text-sm text-white/50">Last updated {POLICIES_UPDATED}</p>
+        {changes && (
+          <p className="mt-2 max-w-2xl rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-white/75">
+            <strong className="font-semibold text-white">What changed:</strong> {changes}
+          </p>
+        )}
         <div className="mt-4 max-w-2xl text-white/70">{intro}</div>
       </PageBand>
 

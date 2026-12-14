@@ -21,13 +21,22 @@ export default function TermsPage() {
         </p>
       }
       other={{ href: "/privacy/", label: "Privacy Policy" }}
+      changes={
+        <>
+          Added a Pings and reports section, parental permission to trade or sell under 18, what a suspension does
+          and how to appeal it, and a note that offers can be out of date.
+        </>
+      }
       sections={[
         {
           id: "using",
           title: "Using Shardfolio",
           body: (
             <ul>
-              <li>You must be at least 13 to make an account.</li>
+              <li>
+                You must be at least 13 to make an account. If you&rsquo;re under 18, you need a parent or
+                guardian&rsquo;s permission before you trade or sell with other collectors.
+              </li>
               <li>
                 Keep access to your email account secure: anyone who can open your sign-in emails can sign in as you.
               </li>
@@ -45,7 +54,8 @@ export default function TermsPage() {
           body: (
             <>
               <p>
-                You own what you add: your bio, offers, sale reports, set ideas and the rest. You give Shardfolio
+                You own what you add: your bio, page settings, offers, sale reports, set ideas, pings, reports and the
+                rest. You give Shardfolio
                 permission to store it and show it on the site, as your settings allow, for as long as it&rsquo;s
                 here.
               </p>
@@ -54,7 +64,11 @@ export default function TermsPage() {
                 <li>is illegal, hateful, harassing or sexually explicit;</li>
                 <li>infringes someone else&rsquo;s copyright, trademark or privacy;</li>
                 <li>is spam, a scam, or meant to mislead, including fake offers or false sale reports;</li>
-                <li>shares someone else&rsquo;s personal information.</li>
+                <li>shares someone else&rsquo;s personal information;</li>
+                <li>
+                  is a false or malicious report about another collector, or a sale you didn&rsquo;t see happen
+                  (sales loggers included).
+                </li>
               </ul>
               <p>
                 Shardfolio can remove anything, and suspend or delete accounts, that break these rules or put other
@@ -81,6 +95,40 @@ export default function TermsPage() {
                 </Link>
                 , and use payment methods and marketplaces that protect you.
               </p>
+              <p>
+                Offers can be out of date: a collector may have traded or sold a shard before they see your ping. An
+                offer, and any shards you list as what you&rsquo;d put in, is a starting point for a conversation,
+                not a binding deal until you both agree to one.
+              </p>
+            </>
+          ),
+        },
+        {
+          id: "pings",
+          title: "Pings and reports",
+          body: (
+            <>
+              <ul>
+                <li>
+                  &ldquo;I&rsquo;m interested&rdquo; sends a ping that shares your username and Discord username with
+                  the collector, and any shards you list for a trade. Ping only about offers you&rsquo;re really
+                  interested in.
+                </li>
+                <li>
+                  Don&rsquo;t use pings to spam or harass anyone, or to collect Discord usernames. Collectors can turn
+                  pings off or block you, and pinging is limited each day.
+                </li>
+                <li>
+                  If a deal goes wrong or someone behaves badly, report them from the ping or their page. Reports go to
+                  Shardfolio&rsquo;s admins only and are never published.
+                </li>
+                <li>
+                  Shardfolio can&rsquo;t check what happened in a deal made off the site. It doesn&rsquo;t settle
+                  disputes or get money back, and doesn&rsquo;t have to act on any report. It may suspend an account,
+                  and tell the collectors who exchanged pings with it that it was suspended. A suspension or warning
+                  isn&rsquo;t a public finding that anyone did wrong.
+                </li>
+              </ul>
             </>
           ),
         },
@@ -102,6 +150,9 @@ export default function TermsPage() {
                 describes your item accurately and follows eBay&rsquo;s rules.
               </li>
               <li>The catalog is kept by hand and may have mistakes. Corrections are welcome.</li>
+              <li>
+                Achievements and page titles are for fun. They have no value, and can be corrected or taken back.
+              </li>
             </ul>
           ),
         },
@@ -151,13 +202,22 @@ export default function TermsPage() {
           id: "ending",
           title: "Ending your account",
           body: (
-            <p>
+            <>
+              <p>
               You can delete your account at any time from your{" "}
               <Link href="/account/" className={a}>
                 account page
               </Link>
-              . Shardfolio can suspend or close accounts that break these terms, and can end the site altogether.
+              . Shardfolio can suspend or close accounts that break these terms or put other collectors at risk, and
+              can end the site altogether.
             </p>
+            <p>
+              A suspended account is signed out and can&rsquo;t sign in, its collection and offers go private, its
+              set ideas, sale reports and pings stop showing, and the collectors it exchanged pings with may be told
+              it was suspended. If you think a suspension or removal was a mistake, contact{" "}
+              <ContactEmail /> and it will be looked at again.
+            </p>
+            </>
           ),
         },
         {

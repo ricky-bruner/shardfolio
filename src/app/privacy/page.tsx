@@ -22,6 +22,13 @@ export default function PrivacyPage() {
         </p>
       }
       other={{ href: "/terms/", label: "Terms of Service" }}
+      changes={
+        <>
+          Added pings (including the shards you list for a trade, which the other collector sees), reports about
+          collectors, warnings after a suspension and page settings, and spelled out what happens to each when you
+          delete your account.
+        </>
+      }
       sections={[
         {
           id: "collect",
@@ -58,7 +65,8 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Pings:</strong> when you press &ldquo;I&rsquo;m interested&rdquo; on an offer, who it went
-                  to, what it was about, and your Discord username as it was then; how the collector answered; and
+                  to, what it was about, whether you want to buy or trade, any of your shards you list as what
+                  you&rsquo;d put in, and your Discord username as it was then; how the collector answered; and
                   anyone you block from pinging you.
                 </li>
                 <li>
@@ -68,6 +76,10 @@ export default function PrivacyPage() {
                 <li>
                   <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection
                   when it&rsquo;s public.
+                </li>
+                <li>
+                  <strong>Page settings:</strong> how your collector page looks (header background, accent colour,
+                  the title you pick and which tab opens first).
                 </li>
                 <li>
                   <strong>Your listing wording</strong> if you save it in the eBay listing helper.
@@ -99,8 +111,8 @@ export default function PrivacyPage() {
               <ul>
                 <li>
                   <strong>Public:</strong> anyone can see your page: your username, display name and bio, the
-                  shards you own, favorites, duplicates, wishlist and misprints, and what you&rsquo;ve offered.
-                  You&rsquo;re listed in Community.
+                  shards you own, favorites, duplicates, wishlist and misprints, what you&rsquo;ve offered, your
+                  achievements and your page settings. You&rsquo;re listed in Community.
                 </li>
                 <li>
                   <strong>Private:</strong> nobody else sees your collection or your offers.
@@ -113,8 +125,10 @@ export default function PrivacyPage() {
                   <strong>Signed-in collectors only:</strong> your contact handles.
                 </li>
                 <li>
-                  <strong>Pings:</strong> only you and the collector you pinged see a ping. They see your Discord
-                  username in it, even if your collection is private; you see only whether they answered.
+                  <strong>Pings:</strong> only you and the collector you pinged see a ping. They see your username,
+                  your Discord username and, for a trade, the shards you listed as what you&rsquo;d put in, even if
+                  your collection is private. So only list shards you&rsquo;re happy for them to know you have. You
+                  see only whether they answered.
                 </li>
                 <li>
                   <strong>Reports</strong> are seen only by Shardfolio&rsquo;s admins. We never publish them or tell
@@ -135,8 +149,16 @@ export default function PrivacyPage() {
           body: (
             <ul>
               <li>To run the site: your collection, set progress, offers, values and Community.</li>
+              <li>
+                To show you notices on the site: the bell counts new pings, answers to your pings and warnings meant
+                for you.
+              </li>
               <li>To sign you in. The only emails Shardfolio sends are sign-in links; there&rsquo;s no newsletter or marketing.</li>
-              <li>To keep the site working and safe, for example removing spam or false sale reports.</li>
+              <li>
+                To keep the site working and safe, for example removing spam or false sale reports, and reviewing
+                reports about collectors. When an account is suspended, that can include telling the collectors it
+                exchanged pings with, so they don&rsquo;t send anything on an open deal.
+              </li>
             </ul>
           ),
         },
@@ -192,9 +214,14 @@ export default function PrivacyPage() {
                 <Link href="/account/" className={a}>
                   account page
                 </Link>
-                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows, pings
-                and saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
-                out. If an account is suspended or removed for breaking the Terms, a short record (the username, what
+                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows,
+                pings (sent and received), page settings, achievements and saved wording. Copies can linger in our
+                providers&rsquo; backups for a short while before they cycle out.
+              </p>
+              <p>
+                Pings stay until you or the other collector deletes their account. Reports you made about other
+                collectors are kept after you delete your account, without your name, so admins still have the record.
+                If an account is suspended or removed for breaking the Terms, a short record (the username, what
                 happened and why) is kept so repeat problems can be spotted.
               </p>
               <p>
@@ -224,6 +251,11 @@ export default function PrivacyPage() {
             <p>
               Shardfolio isn&rsquo;t meant for children under 13, and doesn&rsquo;t knowingly collect their data. If
               you think a child under 13 has an account, contact <ContactEmail subject={SUBJECTS.privacy} /> and it will be deleted.
+              Collectors under 18 need a parent or guardian&rsquo;s permission to trade or sell (see the{" "}
+              <Link href="/terms/#using" className={a}>
+                Terms
+              </Link>
+              ).
             </p>
           ),
         },

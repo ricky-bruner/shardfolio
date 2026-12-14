@@ -1,0 +1,184 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import { supabase } from "./supabase";
+
+/**
+ * Interest pings: telling a collector you'd like something they offer.
+ * Shardfolio carries no messages. The ping gives them your Discord username
+ * (as it was when you sent it) so they can reach out there if they choose;
+ * you see only whether they've answered.
+ */
+
+export type Want = "trade" | "buy";
+export type PingStatus = "open" | "contacted" | "declined";
+
+/** What a ping is about: one shard, or a set offer (optionally one rarity). */
+export type PingTarget = { shardId: number } | { setId: number; rarityCode: string | null };
+
+export type ReceivedPing = {
+  id: number;
+  username: string;
+  display_name: string | null;
+  discord: string;
+  shard_id: number | null;
+  set_id: number | null;
+  rarity_code: string | null;
+  want: Want;
+  status: PingStatus;
+  seen: boolean;
+  created_at: string;
+  answered_at: string | null;
+};
+
+export type SentPing = Omit<ReceivedPing, "discord" | "seen">;
+
+export const DAILY_PINGS = 20;
+
+export const pingKey = (username: string, t: PingTarget) =>
+  "shardId" in t ? `${username}:s${t.shardId}` : `${username}:set${t.setId}:${t.rarityCode ?? ""}`;
+
+const keyOf = (p: { username: string; shard_id: number | null; set_id: number | null; rarity_code: string | null }) =>
+  p.shard_id != null
+    ? pingKey(p.username, { shardId: Number(p.shard_id) })
+    : pingKey(p.username, { setId: Number(p.set_id), rarityCode: p.rarity_code });
+
+// ---- One store for the signed-in collector: what they've pinged, their
+// Discord username and how many new pings they have.
+
+type State = {
+  userId: string | null;
+  /** Ping keys sent in the last 30 days (they can't ping those again). */
+  sent: Set<string> | null;
+  /** Their Discord username; null if they have none, undefined until loaded. */
+  discord: string | null | undefined;
+  unread: number;
+};
+
+let state: State = { userId: null, sent: null, discord: undefined, unread: 0 };
+let loadingFor: string | null = null;
+const listeners = new Set<() => void>();
+const emit = (next: Partial<State>) => {
+  state = { ...state, ...next };
+  listeners.forEach((l) => l());
+};
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const SIGNED_OUT: State = { userId: null, sent: null, discord: undefined, unread: 0 };
+
+async function load(userId: string) {
+  loadingFor = userId;
+  const [sentRes, contactRes, unreadRes] = await Promise.all([
+    supabase.rpc("my_interest_sent"),
+    supabase.from("profile_contacts").select("discord").eq("user_id", userId).maybeSingle(),
+    supabase.rpc("my_interest_unread"),
+  ]);
+  if (loadingFor !== userId) return;
+  const monthAgo = Date.now() - 30 * 86400_000;
+  emit({
+    userId,
+    sent: new Set(
+      ((sentRes.data ?? []) as SentPing[]).filter((p) => Date.parse(p.created_at) > monthAgo).map(keyOf),
+    ),
+    discord: contactRes.error ? null : (contactRes.data?.discord ?? null),
+    unread: typeof unreadRes.data === "number" ? unreadRes.data : 0,
+  });
+}
+
+/** Ensure the store is loaded for this collector (call from an effect or handler). */
+export function ensureInterest(userId: string | null | undefined, force = false) {
+  if (!userId) {
+    loadingFor = null;
+    if (state.userId) emit(SIGNED_OUT);
+    return;
+  }
+  if (!force && (loadingFor === userId || state.userId === userId)) return;
+  void load(userId);
+}
+
+/** The interest store for the signed-in collector. */
+export function useInterest(userId: string | null | undefined): State {
+  useEffect(() => {
+    ensureInterest(userId);
+  }, [userId]);
+  const s = useSyncExternalStore(subscribe, () => state, () => SIGNED_OUT);
+  return s.userId === (userId ?? null) ? s : SIGNED_OUT;
+}
+
+/** Let the store know their Discord username changed (account page). */
+export function interestDiscordChanged(discord: string | null) {
+  if (state.userId) emit({ discord });
+}
+
+// ---- Actions
+
+const message = (err: { message?: string } | null) => {
+  const m = err?.message ?? "";
+  if (/Discord/.test(m)) return "Add your Discord username on your account page first.";
+  if (/already/.test(m)) return "You've already let them know about this one.";
+  if (/taking pings/.test(m)) return "This collector isn't taking pings right now.";
+  if (/aren't offering|offering that for/.test(m)) return "They aren't offering that like this any more.";
+  if (/most pings/.test(m)) return `That's the most pings you can send today (${DAILY_PINGS}). Try again tomorrow.`;
+  if (/suspended/.test(m)) return "Your account is suspended, so you can't send pings.";
+  if (/available/.test(m)) return "That collector isn't available.";
+  if (/function .* does not exist|Could not find the function/i.test(m)) return "Pings need a database update first.";
+  return "Couldn't send that. Try again.";
+};
+
+export async function sendPing(username: string, target: PingTarget, want: Want): Promise<string | null> {
+  const { error } = await supabase.rpc("send_interest", {
+    to_username: username,
+    p_shard: "shardId" in target ? target.shardId : null,
+    p_set: "setId" in target ? target.setId : null,
+    p_rarity: "setId" in target ? target.rarityCode : null,
+    p_want: want,
+  });
+  if (error) return message(error);
+  emit({ sent: new Set([...(state.sent ?? []), pingKey(username, target)]) });
+  return null;
+}
+
+export async function loadReceived(): Promise<ReceivedPing[] | null> {
+  const { data, error } = await supabase.rpc("my_interest_received");
+  return error ? null : ((data ?? []) as ReceivedPing[]);
+}
+
+export async function loadSent(): Promise<SentPing[] | null> {
+  const { data, error } = await supabase.rpc("my_interest_sent");
+  return error ? null : ((data ?? []) as SentPing[]);
+}
+
+export async function markSeen() {
+  await supabase.rpc("mark_interest_seen");
+  emit({ unread: 0 });
+}
+
+export async function answerPing(id: number, answer: PingStatus): Promise<boolean> {
+  const { error } = await supabase.rpc("answer_interest", { ping: id, answer });
+  return !error;
+}
+
+export async function withdrawPing(p: SentPing): Promise<boolean> {
+  const { error } = await supabase.rpc("withdraw_interest", { ping: p.id });
+  if (error) return false;
+  const sent = new Set(state.sent ?? []);
+  sent.delete(keyOf(p));
+  emit({ sent });
+  return true;
+}
+
+export async function blockPings(username: string, blocked: boolean): Promise<boolean> {
+  const { error } = await supabase.rpc("block_interest", { from_username: username, blocked });
+  return !error;
+}
+
+export async function loadBlocks(): Promise<{ username: string; blocked_at: string }[] | null> {
+  const { data, error } = await supabase.rpc("my_interest_blocks");
+  return error ? null : (data ?? []);
+}
+
+/** Whether a "trade" or "buy" ping fits an offer. */
+export const wantsFor = (offer: "trade" | "sale" | "either"): Want[] =>
+  offer === "trade" ? ["trade"] : offer === "sale" ? ["buy"] : ["buy", "trade"];

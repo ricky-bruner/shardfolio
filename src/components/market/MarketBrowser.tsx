@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InterestButton } from "../interest/InterestButton";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
@@ -389,6 +390,14 @@ export function SetOfferTile({ offer: o, group: g }: { offer: PublicSetOffer; gr
         {o.is_mine && " (you)"}
         {o.ships_from && ` · ${countryName(o.ships_from)}`}
       </p>
+      <InterestButton
+        username={o.username}
+        name={g.label}
+        target={{ setId: o.set_id, rarityCode: o.rarity_code }}
+        offer={o.offer}
+        isMine={o.is_mine}
+        className="mt-2 inline-block"
+      />
     </article>
   );
 }
@@ -436,6 +445,13 @@ function OfferTile({
           {l.is_mine && " (you)"}
           {l.ships_from && ` · ${countryName(l.ships_from)}`}
         </p>
+        <InterestButton
+          username={l.username}
+          name={`${shard.display_name} (${shard.item_code})`}
+          target={{ shardId: shard.shard_id }}
+          offer={l.offer}
+          isMine={l.is_mine}
+        />
         {wanted && <p className="text-xs font-medium text-emerald-700">On your wishlist</p>}
       </figcaption>
     </figure>

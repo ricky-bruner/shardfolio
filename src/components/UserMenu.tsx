@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { useIsSalesLogger } from "@/lib/salesLog";
+import { useInterest } from "@/lib/interest";
 
 export function UserMenu() {
   const { ready, user, profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
   const logger = useIsSalesLogger(user?.id);
+  const { unread } = useInterest(user?.id);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +43,23 @@ export function UserMenu() {
   const name = profile?.username ?? user.email ?? "Account";
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative flex items-center gap-1">
+      <Link
+        href="/interest/"
+        aria-label={unread ? `Interest: ${unread} new` : "Interest"}
+        title="Interest in your offers"
+        className="relative grid h-8 w-8 place-items-center rounded-full text-ink/70 hover:bg-surface hover:text-ink"
+      >
+        <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" strokeLinejoin="round" />
+          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" strokeLinecap="round" />
+        </svg>
+        {unread > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </Link>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -55,7 +73,7 @@ export function UserMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-48 overflow-hidden rounded-xl border border-line bg-surface py-1 text-sm shadow-lg"
+          className="absolute top-full right-0 mt-2 w-48 overflow-hidden rounded-xl border border-line bg-surface py-1 text-sm shadow-lg"
         >
           <Link
             role="menuitem"
@@ -72,6 +90,14 @@ export function UserMenu() {
             className="block px-4 py-2 hover:bg-paper"
           >
             Account settings
+          </Link>
+          <Link
+            role="menuitem"
+            href="/interest/"
+            onClick={() => setOpen(false)}
+            className="block px-4 py-2 hover:bg-paper"
+          >
+            Interest{unread > 0 && <span className="text-muted"> ({unread} new)</span>}
           </Link>
           {logger && (
             <Link

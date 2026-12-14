@@ -57,6 +57,11 @@ export default function PrivacyPage() {
                   <strong>Who you follow:</strong> the collectors you choose to follow.
                 </li>
                 <li>
+                  <strong>Pings:</strong> when you press &ldquo;I&rsquo;m interested&rdquo; on an offer, who it went
+                  to, what it was about, and your Discord username as it was then; how the collector answered; and
+                  anyone you block from pinging you.
+                </li>
+                <li>
                   <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection
                   when it&rsquo;s public.
                 </li>
@@ -102,6 +107,10 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Signed-in collectors only:</strong> your contact handles.
+                </li>
+                <li>
+                  <strong>Pings:</strong> only you and the collector you pinged see a ping. They see your Discord
+                  username in it, even if your collection is private; you see only whether they answered.
                 </li>
                 <li>
                   <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas you publish are
@@ -174,7 +183,7 @@ export default function PrivacyPage() {
                 <Link href="/account/" className={a}>
                   account page
                 </Link>
-                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows
+                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows, pings
                 and saved wording. Copies can linger in our providers&rsquo; backups for a short while before they cycle
                 out. If an account is suspended or removed for breaking the Terms, a short record (the username, what
                 happened and why) is kept so repeat problems can be spotted.

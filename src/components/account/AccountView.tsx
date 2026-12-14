@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { blockPings, interestDiscordChanged, loadBlocks } from "@/lib/interest";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { siteUrl, useAuth, type Profile } from "@/lib/auth";
@@ -74,6 +75,7 @@ export function AccountView({ shards }: { shards: ExportShard[] }) {
         {/* Remount when the saved profile changes so the form starts from it. */}
         {profile && <ProfileCard key={profile.username ?? ""} profile={profile} />}
         {profile && <ContactCard profile={profile} />}
+        {profile && <PingsCard profile={profile} />}
         {profile && <VisibilityCard profile={profile} />}
         <EmailCard />
         <ExportCard shards={shards} />
@@ -382,6 +384,7 @@ function ContactCard({ profile }: { profile: Profile }) {
               setExists(hasContacts(cleaned));
               setForm(Object.fromEntries(Object.entries(cleaned).map(([k, v]) => [k, v ?? ""])));
               setOk("Contact details saved.");
+              interestDiscordChanged(cleaned.discord);
             }
           }}
         >
@@ -435,6 +438,91 @@ function ContactCard({ profile }: { profile: Profile }) {
           </div>
         </form>
       )}
+    </Card>
+  );
+}
+
+// --- Pings -----------------------------------------------------------------------
+
+function PingsCard({ profile }: { profile: Profile }) {
+  const { refreshProfile } = useAuth();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [blocks, setBlocks] = useState<{ username: string; blocked_at: string }[] | null | undefined>(undefined);
+  const on = profile.accepts_interest !== false;
+
+  useEffect(() => {
+    let cancelled = false;
+    loadBlocks().then((b) => !cancelled && setBlocks(b));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function toggle() {
+    setSaving(true);
+    setError(null);
+    const { error: err } = await supabase.from("profiles").update({ accepts_interest: !on }).eq("id", profile.id);
+    if (err) setError("Couldn't change that. Please try again.");
+    else await refreshProfile();
+    setSaving(false);
+  }
+
+  return (
+    <Card
+      title="Pings"
+      description={
+        <>
+          Collectors can press &ldquo;I&rsquo;m interested&rdquo; on your offers. You&rsquo;ll see it on your{" "}
+          <Link href="/interest/" className="font-medium text-accent hover:underline">
+            Interest page
+          </Link>{" "}
+          with their Discord username, and choose whether to reach out. To ping others, add your Discord
+          username above.
+        </>
+      }
+    >
+      <label className="flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={saving}
+          onChange={toggle}
+          className="mt-1 h-4 w-4 accent-[#5b3cf5]"
+        />
+        <span>
+          <span className="block font-semibold">Let collectors ping me about my offers</span>
+          <span className="mt-0.5 block text-sm text-muted">
+            Turning this off stops new pings. Ones you&rsquo;ve already had stay on your Interest page.
+          </span>
+        </span>
+      </label>
+      {blocks && blocks.length > 0 && (
+        <div className="mt-5">
+          <p className="text-sm font-medium">Blocked from pinging you</p>
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-line">
+            {blocks.map((b) => (
+              <li key={b.username} className="flex items-center justify-between px-4 py-2 text-sm">
+                <span>@{b.username}</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (await blockPings(b.username, false)) {
+                      setBlocks((list) => list?.filter((x) => x.username !== b.username));
+                    }
+                  }}
+                  className="text-xs font-semibold text-accent hover:underline"
+                >
+                  Unblock
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <div className="mt-3">
+        <Status error={error} />
+      </div>
     </Card>
   );
 }

@@ -30,6 +30,8 @@ export type Profile = {
   created_at: string;
   /** Country code shown with the collector's offers (e.g. "US"). */
   ships_from?: string | null;
+  /** Whether other collectors can ping them about their offers. */
+  accepts_interest?: boolean;
 } & Partial<PageSettings>;
 
 type AuthState = {

@@ -71,7 +71,7 @@ export const CONTACT_FIELDS: Field[] = [
     key: "discord",
     label: "Discord",
     placeholder: "username",
-    hint: "Your Discord username (not your display name).",
+    hint: "Your Discord username (not your display name). Needed to ping collectors about their offers.",
     pattern: /^[a-z0-9_.]{2,32}$/,
     clean: (raw) => raw.trim().replace(/^@/, "").toLowerCase(),
     show: (v) => v,

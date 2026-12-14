@@ -920,6 +920,72 @@ ok('the export lists who you follow', (await db.query(`select public.admin_expor
 await db.exec(`select public.follow_collector('alice', false)`);
 ok('collectors unfollow', (await db.query(`select count(*)::int n from public.my_following()`)).rows[0].n === 0);
 
+console.log('\ninterest pings');
+const DAVE = '00000000-0000-0000-0000-0000000000d0';
+await asOwner();
+await db.exec(`insert into auth.users (id) values ('${DAVE}'); update public.profiles set username = 'dave' where id = '${DAVE}'`);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, offer, qty_for_trade) values ('${ALICE}', ${c1}, 2, 'trade', 1)
+  on conflict (user_id, shard_id) do update set qty_owned = 2, offer = 'trade', qty_for_trade = 1, asking_price = null, listing_url = null`);
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned)
+  select '${ALICE}', s.shard_id, 1 from public.set_offer_shards(${nfSet}, null) s
+  on conflict (user_id, shard_id) do update set qty_owned = greatest(public.user_shards.qty_owned, 1);
+  insert into public.set_offers (user_id, set_id, offer, price) values ('${ALICE}', ${nfSet}, 'sale', 150) on conflict do nothing`);
+const aliceSetOffer = (await db.query(`select count(*)::int n from public.set_offers_public where username = 'alice' and set_id = ${nfSet}`)).rows[0].n;
+await as('authenticated', DAVE);
+await errs('pinging needs a Discord username', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'Discord');
+await db.exec(`insert into public.profile_contacts (discord) values ('bob.collects')`);
+await errs('only for what they offer', `select public.send_interest('alice', ${u1}, null, null, 'trade')`, 'offering');
+await errs('and how they offer it', `select public.send_interest('alice', ${c1}, null, null, 'buy')`, 'trade only');
+const ping = (await db.query(`select public.send_interest('ALICE', ${c1}, null, null, 'trade') id`)).rows[0].id;
+ok('collectors ping an offer', !!ping);
+await errs('once per offer', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'already');
+ok('(alice offers a full set)', aliceSetOffer === 1);
+{
+  await db.exec(`select public.send_interest('alice', null, ${nfSet}, null, 'buy')`);
+  ok('set offers can be pinged', (await db.query(`select count(*)::int n from public.my_interest_sent() where set_id = ${nfSet}`)).rows[0].n === 1);
+}
+await errs('pings cannot be read directly', `select * from public.interest_pings`, 'permission');
+await errs('nor written directly', `insert into public.interest_pings (sender_id, recipient_id, shard_id, want, discord) values ('${DAVE}', '${ALICE}', ${c1}, 'trade', 'x.y')`, 'permission');
+const sent = (await db.query(`select * from public.my_interest_sent()`)).rows;
+ok('senders see their pings but not the discord handle field', sent.length >= 1 && !('discord' in sent[0]) && sent[0].status === 'open');
+await as('authenticated', ADMIN);
+await errs('private collectors cannot be pinged', `select public.send_interest('dave', ${c1}, null, null, 'trade')`, 'available|Discord');
+ok('other collectors see none of it', (await db.query(`select count(*)::int n from public.my_interest_received()`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+ok('the offerer has an unread ping', (await db.query(`select public.my_interest_unread() n`)).rows[0].n >= 1);
+const got = (await db.query(`select * from public.my_interest_received() where shard_id = ${c1}`)).rows[0];
+ok('with the Discord username it was sent with', got?.discord === 'bob.collects' && got.username === 'dave' && got.want === 'trade');
+await db.exec(`select public.mark_interest_seen()`);
+ok('seen pings stop counting as new', (await db.query(`select public.my_interest_unread() n`)).rows[0].n === 0);
+await errs('only the offerer answers', `select public.answer_interest(${ping} + 1000, 'contacted')`, 'No such');
+await db.exec(`select public.answer_interest(${ping}, 'contacted')`);
+await as('authenticated', DAVE);
+await errs('senders cannot answer their own', `select public.answer_interest(${ping}, 'declined')`, 'No such');
+ok('the sender sees it was answered', (await db.query(`select status from public.my_interest_sent() where id = ${ping}`)).rows[0].status === 'contacted');
+await as('authenticated', ALICE);
+await db.exec(`select public.block_interest('dave', true)`);
+ok('blocking hides their pings', (await db.query(`select count(*)::int n from public.my_interest_received()`)).rows[0].n === 0);
+await asOwner();
+await db.exec(`delete from public.interest_pings where sender_id = '${DAVE}'`);
+await as('authenticated', DAVE);
+await errs('and stops new ones', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'taking pings');
+await as('authenticated', ALICE);
+await db.exec(`select public.block_interest('dave', false)`);
+await db.exec(`update public.profiles set accepts_interest = false where id = '${ALICE}'`);
+await as('authenticated', DAVE);
+await errs('collectors can turn pings off', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'taking pings');
+await as('authenticated', ALICE);
+await db.exec(`update public.profiles set accepts_interest = true where id = '${ALICE}'`);
+await as('authenticated', DAVE);
+const p2 = (await db.query(`select public.send_interest('alice', ${c1}, null, null, 'trade') id`)).rows[0].id;
+await db.exec(`select public.withdraw_interest(${p2})`);
+ok('senders can take a ping back', (await db.query(`select count(*)::int n from public.my_interest_sent()`)).rows[0].n === 0);
+await as('anon');
+await errs('visitors cannot ping', `select public.send_interest('alice', ${c1}, null, null, 'trade')`, 'permission');
+await as('authenticated', ADMIN);
+await db.exec(`select public.send_interest('alice', ${c1}, null, null, 'trade')`).catch(() => {});
+ok('the export lists pings', Array.isArray((await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.interest_received));
+
 console.log('\nmoderation');
 const CAROL = '00000000-0000-0000-0000-0000000000c0';
 await asOwner();

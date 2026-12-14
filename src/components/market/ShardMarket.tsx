@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { InterestButton } from "../interest/InterestButton";
 import { ShareButton } from "../ShareButton";
 import { shardPath } from "@/lib/share";
 import { contactHref, SUBJECTS } from "@/lib/site";
@@ -252,7 +253,7 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
         </div>
 
         <OnEbay shard={shard} />
-        <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} />
+        <WhoHasThis offers={offers} bundles={bundles} setName={shard.set_name} shard={shard} />
         <YourCopies shard={shard} onSaved={reloadOffers} />
         <ListingHelper shard={shard} />
 
@@ -451,10 +452,12 @@ function WhoHasThis({
   offers,
   bundles,
   setName,
+  shard,
 }: {
   offers: ShardOffer[] | null;
   bundles: PublicSetOffer[];
   setName: string;
+  shard: CatalogShard;
 }) {
   return (
     <section className="mt-6">
@@ -483,12 +486,21 @@ function WhoHasThis({
                   <ListingLink url={o.listing_url} />
                 </p>
               </div>
-              {o.asking_price != null && (
-                <span className="shrink-0 font-semibold tabular-nums">
-                  {formatUsd(o.asking_price)}
-                  {o.quantity > 1 && <span className="font-normal text-muted"> each</span>}
-                </span>
-              )}
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                {o.asking_price != null && (
+                  <span className="font-semibold tabular-nums">
+                    {formatUsd(o.asking_price)}
+                    {o.quantity > 1 && <span className="font-normal text-muted"> each</span>}
+                  </span>
+                )}
+                <InterestButton
+                  username={o.username}
+                  name={`${shard.display_name} (${shard.item_code})`}
+                  target={{ shardId: shard.shard_id }}
+                  offer={o.offer}
+                  isMine={o.is_mine}
+                />
+              </div>
             </li>
           ))}
         </ul>
@@ -512,19 +524,28 @@ function WhoHasThis({
                     {o.ships_from && ` · ships from ${countryName(o.ships_from)}`}
                   </p>
                 </div>
-                {o.price != null && (
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {formatUsd(o.price)}
-                    <span className="font-normal text-muted"> the set</span>
-                  </span>
-                )}
+                <div className="flex shrink-0 flex-col items-end gap-0.5">
+                  {o.price != null && (
+                    <span className="font-semibold tabular-nums">
+                      {formatUsd(o.price)}
+                      <span className="font-normal text-muted"> the set</span>
+                    </span>
+                  )}
+                  <InterestButton
+                    username={o.username}
+                    name={`${setName} ${o.rarity_code ? `(${o.rarity_code === "C" ? "Common" : o.rarity_code === "R" ? "Rare" : "Ultra-Rare"} set)` : "(whole set)"}`}
+                    target={{ setId: o.set_id, rarityCode: o.rarity_code }}
+                    offer={o.offer}
+                    isMine={o.is_mine}
+                  />
+                </div>
               </li>
             ))}
           </ul>
         </div>
       )}
       <p className="mt-1.5 text-[11px] text-muted">
-        Contact details are on their collector page (sign in to see them). Shardfolio doesn&rsquo;t handle deals.
+        Signed-in collectors can press &ldquo;I&rsquo;m interested&rdquo; to send the collector their Discord username, so they can reach out. Shardfolio doesn&rsquo;t handle deals.
       </p>
     </section>
   );

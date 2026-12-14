@@ -434,3 +434,15 @@ revoked award stops being one), and which tab visitors land on and which
 they don't see. The header and accent show on their own My Collection too;
 title and tabs are for the public page only. Hiding a tab is cosmetic: the data stays as public as the
 collection, and Owned and Trades (the visitor's own matches) always show.
+
+**Interest pings, not messages** (`interest_pings`, the Interest page):
+Shardfolio doesn't carry conversations, which would mean moderating them.
+"I'm interested" on an offer tells the offering collector, on-site only (a
+bell with a count, no email yet), and hands them the sender's Discord
+username, copied when the ping is sent. The offerer decides whether to
+reach out; the sender only sees whether it was answered. Sending needs a
+Discord username in contacts; one ping per offer every 30 days and 20 a
+day; collectors can turn pings off or block one collector. Everything goes
+through security-definer functions; the table has no direct grants. Safety
+tips (exact usernames, buyer-protected payments, no links or codes) show
+with every ping.

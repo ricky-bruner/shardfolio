@@ -172,6 +172,9 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "ideas_reported", file: "ideas_reported.csv", what: "Set ideas you reported, with your reasons." },
   { key: "achievements", file: "achievements.csv", what: "Achievements you've earned, and when." },
   { key: "following", file: "following.csv", what: "Collectors you follow, and when you followed them." },
+  { key: "interest_sent", file: "interest_sent.csv", what: "Pings you sent about other collectors' offers, with the Discord username they carried." },
+  { key: "interest_received", file: "interest_received.csv", what: "Pings other collectors sent about your offers, and how you answered." },
+  { key: "interest_blocked", file: "interest_blocked.csv", what: "Collectors you blocked from pinging you." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
 ];

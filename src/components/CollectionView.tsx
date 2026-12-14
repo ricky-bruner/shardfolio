@@ -5,12 +5,13 @@ import { useAchievements } from "@/lib/useAchievements";
 import Link from "next/link";
 import { BulkOffersButton } from "./market/BulkOffers";
 import { WriteListingButton } from "./market/ListingHelper";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
 import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
 import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { collectorHref } from "@/lib/collector";
+import { ago, loadEbayRanges } from "@/lib/ebay";
 import { collectionWorth, formatUsd, useShardValues } from "@/lib/market";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
@@ -53,6 +54,8 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
   // Wishlist and Duplicates: one grid, or split up by set. Shared, so the
   // choice carries over between the two tabs.
   const [listView, setListView] = useState<ListView>("all");
+  // eBay asking prices under owned shards: off until asked for.
+  const [ownedEbay, setOwnedEbay] = useState(false);
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
   // Totals, progress and the Sets tab only count what's actually out;
@@ -322,9 +325,18 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
         )}
 
         <div className="mt-5 sm:mt-8">
+          {tab === "owned" && owned.length > 0 && (
+            <div className="mb-4 flex justify-end">
+              <Chip active={ownedEbay} onClick={() => setOwnedEbay(!ownedEbay)} ariaPressed>
+                eBay prices
+              </Chip>
+            </div>
+          )}
+          {tab === "owned" && ownedEbay && <EbayNote shards={owned} />}
           {tab === "owned" && (
             <ShardGrid
               shards={owned}
+              tile={ownedEbay ? EbayTile : undefined}
               empty={
                 <>
                   You haven&apos;t marked any shards yet. Open the{" "}
@@ -360,13 +372,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             </div>
           )}
           {tab === "duplicates" && (
-            <ViewableShards
-              shards={duplicates}
-              sets={sets}
-              view={listView}
-              onView={setListView}
-              empty="No duplicates yet. Use + on an owned shard to record extra copies."
-            />
+            <DuplicatesGrid shards={duplicates} sets={sets} view={listView} onView={setListView} />
           )}
           {tab === "achievements" && <AchievementsPanel view={achievements} own />}
           {tab === "card" && <CollectorCardEditor allShards={allShards} get={get} stats={stats} />}
@@ -396,6 +402,113 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
 
 /** Draws one shard in a grid: the full tile, with own controls, by default. */
 export type TileRenderer = (shard: CatalogShard) => React.ReactNode;
+
+// --- eBay asking prices under tiles (Duplicates always, Owned on request) ------
+//
+// What each shard is listed for on eBay right now: buy-now listings of that
+// shard alone, item price before shipping. Shown as eBay's asking prices,
+// apart from Shardfolio's sales-based value, and loaded once per visit.
+
+type EbayRanges = Awaited<ReturnType<typeof loadEbayRanges>>;
+let ebayCache: { key: string; data: EbayRanges } | null = null;
+let ebayLoading: { key: string; p: Promise<EbayRanges> } | null = null;
+const ebayListeners = new Set<() => void>();
+
+const subscribeEbay = (l: () => void) => {
+  ebayListeners.add(l);
+  return () => {
+    ebayListeners.delete(l);
+  };
+};
+const useEbayCache = () =>
+  useSyncExternalStore(
+    subscribeEbay,
+    () => ebayCache,
+    () => null,
+  );
+const covers = (key: string, ids: string[]) => {
+  const have = new Set(key.split(","));
+  return ids.every((id) => have.has(id));
+};
+
+function ensureEbay(key: string) {
+  // A wider list already loaded (Owned) covers a narrower one (Duplicates).
+  if (!key || (ebayCache && covers(ebayCache.key, key.split(","))) || ebayLoading?.key === key) return;
+  const p = loadEbayRanges(key.split(",").map(Number));
+  ebayLoading = { key, p };
+  p.then((data) => {
+    ebayCache = { key, data };
+    ebayListeners.forEach((f) => f());
+  }).catch(() => {
+    ebayLoading = null;
+  });
+}
+
+function useEbayRanges(shards: CatalogShard[]): EbayRanges | null {
+  const ids = shards.map((s) => String(s.shard_id));
+  const key = [...ids].sort((x, y) => Number(x) - Number(y)).join(",");
+  const cache = useEbayCache();
+  useEffect(() => ensureEbay(key), [key]);
+  return cache && covers(cache.key, ids) ? cache.data : null;
+}
+
+/** The line above the grid saying what the prices under each shard are. */
+function EbayNote({ shards }: { shards: CatalogShard[] }) {
+  const data = useEbayRanges(shards);
+  if (!data) return <p className="mb-4 text-xs text-muted">Loading eBay prices…</p>;
+  if (!data.checked || data.ranges.size === 0)
+    return <p className="mb-4 text-xs text-muted">None of these are listed on eBay to buy now at the moment.</p>;
+  return (
+    <p className="mb-4 text-xs text-muted">
+      Under each shard: what it&rsquo;s listed for on eBay now, buy-now listings of that shard alone, before shipping.
+      Asking prices, not sales. Checked {ago(data.checked)}.
+    </p>
+  );
+}
+
+function EbayPriceLine({ shardId }: { shardId: number }) {
+  const r = useEbayCache()?.data.ranges.get(shardId);
+  if (!r) return null;
+  return (
+    <p className="mt-1 text-xs text-muted tabular-nums" title={`${r.count} buy-now ${r.count === 1 ? "listing" : "listings"} on eBay`}>
+      eBay {r.low === r.high ? formatUsd(r.low) : `${formatUsd(r.low)}–${formatUsd(r.high)}`}
+    </p>
+  );
+}
+
+const EbayTile: TileRenderer = (s) => (
+  <>
+    <ShardTile key={s.shard_id} shard={s} />
+    <EbayPriceLine shardId={s.shard_id} />
+  </>
+);
+
+/** Your duplicates, each with its eBay asking prices. */
+function DuplicatesGrid({
+  shards,
+  sets,
+  view,
+  onView,
+}: {
+  shards: CatalogShard[];
+  sets: CatalogSet[];
+  view: ListView;
+  onView: (v: ListView) => void;
+}) {
+  return (
+    <>
+      {shards.length > 0 && <EbayNote shards={shards} />}
+      <ViewableShards
+        shards={shards}
+        sets={sets}
+        view={view}
+        onView={onView}
+        empty="No duplicates yet. Use + on an owned shard to record extra copies."
+        tile={EbayTile}
+      />
+    </>
+  );
+}
 
 const defaultTile: TileRenderer = (s) => <ShardTile key={s.shard_id} shard={s} />;
 

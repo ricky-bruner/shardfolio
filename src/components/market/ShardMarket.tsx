@@ -29,7 +29,7 @@ import {
   type ShardSale,
   type Venue,
 } from "@/lib/market";
-import { ago, formatMoney, loadEbayListings, type EbayListing, type ShardEbayListing } from "@/lib/ebay";
+import { ago, ebayRange, formatMoney, loadEbayListings, type EbayListing, type ShardEbayListing } from "@/lib/ebay";
 import { loadPublicSetOffers, type PublicSetOffer } from "@/lib/setOffers";
 import { ShardArt } from "../ShardTile";
 import { ListingHelper } from "./ListingHelper";
@@ -363,12 +363,26 @@ function OnEbay({ shard }: { shard: CatalogShard }) {
 
   const shown = all ? list : list.slice(0, EBAY_SHOWN);
   const checked = list.reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
+  const range = ebayRange(list);
   return (
     <section className="mt-6">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold">On eBay now</h3>
         <p className="text-xs text-muted">Checked {ago(checked)}</p>
       </div>
+      <p className="mt-0.5 text-sm text-muted">
+        {list.length} {list.length === 1 ? "listing" : "listings"}
+        {range && (
+          <>
+            {" · "}
+            <span className="font-semibold text-ink tabular-nums">
+              {range.low === range.high ? formatUsd(range.low) : `${formatUsd(range.low)}–${formatUsd(range.high)}`}
+            </span>{" "}
+            to buy now, plus shipping
+            {range.count < list.length && ` (${range.count === 1 ? "1 single listing" : `${range.count} single listings`})`}
+          </>
+        )}
+      </p>
       <ul className="mt-2 divide-y divide-line rounded-xl border border-line bg-surface">
         {shown.map((l) => (
           <li key={l.item_id}>

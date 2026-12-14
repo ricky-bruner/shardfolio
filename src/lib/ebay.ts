@@ -63,6 +63,23 @@ export function totalUsd(l: Pick<EbayListing, "price_usd" | "shipping_usd">) {
   return l.price_usd === null ? Infinity : l.price_usd + (l.shipping_usd ?? 0);
 }
 
+/**
+ * Cheapest and dearest of the listings shown, item price in US dollars
+ * without shipping (sellers' combined-shipping deals and free-shipping
+ * offers vary too much to fold in):
+ * buy-now listings of this one shard only (auction bids aren't prices yet;
+ * lots and whole sets price several shards). Only describes the listings on
+ * screen; eBay's API licence rules out using its data to suggest a price, so
+ * this is never averaged, stored or mixed into a shard's value.
+ */
+export function ebayRange(list: Pick<ShardEbayListing, "auction" | "lot_shard_ids" | "set_id" | "price_usd">[]) {
+  const totals = list
+    .filter((l) => !l.auction && !l.lot_shard_ids && l.set_id == null && l.price_usd !== null)
+    .map((l) => l.price_usd!);
+  if (!totals.length) return null;
+  return { low: Math.min(...totals), high: Math.max(...totals), count: totals.length };
+}
+
 /** An amount in the listing's own currency ("£20", "€18.50"). */
 export function formatMoney(n: number, currency: string) {
   const cents = !Number.isInteger(n) && n < 1000 ? 2 : 0;
@@ -126,4 +143,36 @@ export function ago(iso: string) {
   const hours = Math.round(mins / 60);
   if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
   return `${Math.round(hours / 24)} days ago`;
+}
+
+/**
+ * The buy-now price range on eBay for each of these shards (see ebayRange),
+ * and when the sync last saw them. Only single-shard listings count.
+ */
+export async function loadEbayRanges(shardIds: number[]): Promise<{
+  ranges: Map<number, { low: number; high: number; count: number }>;
+  checked: string | null;
+}> {
+  const ranges = new Map<number, { low: number; high: number; count: number }>();
+  let checked: string | null = null;
+  for (let i = 0; i < shardIds.length; i += 150) {
+    const { data, error } = await supabase
+      .from("ebay_listings")
+      .select("shard_id, price_usd, auction, lot_shard_ids, set_id, last_seen_at")
+      .in("shard_id", shardIds.slice(i, i + 150))
+      .eq("auction", false);
+    if (error) throw error;
+    const byShard = new Map<number, Parameters<typeof ebayRange>[0]>();
+    for (const r of data ?? []) {
+      const l = { ...r, price_usd: num(r.price_usd) };
+      const id = Number(r.shard_id);
+      byShard.set(id, [...(byShard.get(id) ?? []), l]);
+      if (!checked || r.last_seen_at > checked) checked = r.last_seen_at;
+    }
+    for (const [id, list] of byShard) {
+      const r = ebayRange(list);
+      if (r) ranges.set(id, r);
+    }
+  }
+  return { ranges, checked };
 }

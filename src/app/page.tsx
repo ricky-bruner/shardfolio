@@ -2,13 +2,15 @@ import Link from "next/link";
 import { CatalogBrowser } from "@/components/CatalogBrowser";
 import { Tip } from "@/components/guides/Tip";
 import { CatalogTabs } from "@/components/BandTabs";
+import { HomeNews } from "@/components/news/HomeNews";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
 import { getCatalog, groupIntoSets, unreleased } from "@/lib/catalog";
+import { getPublishedNews } from "@/lib/news";
 
 export default async function CatalogPage() {
   // Runs at build time: the catalog is baked into the static page.
-  const shards = await getCatalog();
+  const [shards, news] = await Promise.all([getCatalog(), getPublishedNews()]);
   const sets = groupIntoSets(shards);
   // Headline numbers and the showcase count only what's actually out.
   const released = shards.filter((s) => !unreleased(s));
@@ -63,6 +65,8 @@ export default async function CatalogPage() {
           className="mx-auto hidden h-80 w-full max-w-md sm:block md:h-96"
         />
       </PageBand>
+
+      <HomeNews posts={news} />
 
       <div id="catalog" className="mx-auto max-w-7xl scroll-mt-14 px-4 pb-12 sm:px-6">
         <Tip id="tip-tile-controls" title="Mark what you own right here" className="mt-4">

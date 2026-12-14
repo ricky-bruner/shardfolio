@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { DEPLOY_URL, loadDeploys, startDeploy, type DeployRun } from "@/lib/admin";
+import { REBUILD_STARTED } from "./NewsAdmin";
 
 const ago = (iso: string) => {
   const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
@@ -51,6 +52,21 @@ export function RebuildButton() {
       live = false;
     };
   }, []);
+
+  // A rebuild started elsewhere on the page (publishing a News post).
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const started = () => {
+      clearTimeout(t);
+      // GitHub takes a moment to list the new run.
+      t = setTimeout(refresh, 4000);
+    };
+    window.addEventListener(REBUILD_STARTED, started);
+    return () => {
+      window.removeEventListener(REBUILD_STARTED, started);
+      clearTimeout(t);
+    };
+  }, [refresh]);
 
   // While a rebuild runs, check on it every 15 seconds.
   const latest = runs?.[0];

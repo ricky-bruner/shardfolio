@@ -9,6 +9,7 @@ const COLUMNS: [string, [string, string][]][] = [
       ["Oddities", "/oddities/"],
       ["Community", "/community/"],
       ["Set ideas", "/ideas/"],
+      ["News", "/community/news/"],
     ],
   ],
   [

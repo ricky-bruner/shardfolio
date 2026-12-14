@@ -1220,6 +1220,35 @@ const kept = (await db.query(`select count(*)::int n, bool_and(user_id is null) 
 ok('the log keeps the username after deletion', kept.n === 10 && kept.gone === true, JSON.stringify(kept));
 
 await asOwner();
+console.log('\nnews');
+await as('authenticated', ADMIN);
+await db.exec(`insert into public.news_posts (slug, title, summary, body, published_at) values
+  ('welcome', 'Welcome to Shardfolio', 'Hello', '# Hi', now() - interval '1 hour'),
+  ('draft-post', 'A draft', '', '', null),
+  ('later', 'Scheduled', '', '', now() + interval '1 day')`);
+ok('admins can write and see every post', (await db.query(`select count(*)::int n from public.news_posts`)).rows[0].n === 3);
+await db.exec(`update public.news_posts set title = 'Welcome!' where slug = 'welcome'`);
+ok('admins can edit posts', (await db.query(`select title from public.news_posts where slug = 'welcome'`)).rows[0].title === 'Welcome!');
+await errs('slugs must be lowercase words and dashes', `insert into public.news_posts (slug, title) values ('Bad Slug', 'x')`, 'check');
+await errs('titles cannot be blank', `insert into public.news_posts (slug, title) values ('blank', '  ')`, 'check');
+await errs('slugs are unique', `insert into public.news_posts (slug, title) values ('welcome', 'again')`, 'unique|duplicate');
+await as('anon');
+const anonNews = (await db.query(`select slug from public.news_posts`)).rows.map(r => r.slug);
+ok('visitors see only published posts', anonNews.length === 1 && anonNews[0] === 'welcome', JSON.stringify(anonNews));
+await errs('visitors cannot post', `insert into public.news_posts (slug, title) values ('spam', 'x')`, 'permission|row-level');
+await as('authenticated', BOB);
+ok('collectors see only published posts', (await db.query(`select count(*)::int n from public.news_posts`)).rows[0].n === 1);
+await errs('collectors cannot post', `insert into public.news_posts (slug, title) values ('spam', 'x')`, 'row-level');
+await db.exec(`update public.news_posts set title = 'Hacked'`);
+await db.exec(`delete from public.news_posts`);
+await asOwner();
+ok('collectors cannot edit or delete posts',
+  (await db.query(`select count(*)::int n from public.news_posts where title = 'Welcome!'`)).rows[0].n === 1);
+await as('authenticated', ADMIN);
+await db.exec(`delete from public.news_posts where slug in ('draft-post', 'later')`);
+ok('admins can delete posts', (await db.query(`select count(*)::int n from public.news_posts`)).rows[0].n === 1);
+
+await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

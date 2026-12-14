@@ -170,7 +170,7 @@ type About = (p: { shard_id: number | null; set_id: number | null; rarity_code: 
 
 function Art({ art }: { art: CatalogShard[] }) {
   return (
-    <div className="flex w-16 shrink-0 items-end">
+    <div className="flex w-16 shrink-0 items-start self-start">
       {art.map((s, i) => (
         <div key={s.shard_id} className="w-12 shrink-0" style={{ marginLeft: i ? "-2rem" : 0, zIndex: i }}>
           <ShardArt shard={s} width={96} />

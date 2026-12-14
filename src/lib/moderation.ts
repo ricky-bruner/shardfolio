@@ -20,7 +20,7 @@ export type CollectorRow = {
 
 export type LogEntry = {
   id: number;
-  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award";
+  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award" | "add_logger" | "remove_logger";
   reason: string | null;
   details: Record<string, unknown>;
   created_at: string;
@@ -166,6 +166,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "set_offers", file: "set_offers.csv", what: "Whole sets you offered for trade or sale." },
   { key: "contacts", file: "contacts.csv", what: "Contact handles and the contact note you added." },
   { key: "sale_reports", file: "sale_reports.csv", what: "Sales you reported." },
+  { key: "sales_logger", file: "sales_logger.csv", what: "Since when you've been a sales logger, if you are one." },
   { key: "set_ideas", file: "set_ideas.csv", what: "Set ideas you made, with their slots." },
   { key: "ideas_liked", file: "ideas_liked.csv", what: "Set ideas you liked." },
   { key: "ideas_reported", file: "ideas_reported.csv", what: "Set ideas you reported, with your reasons." },
@@ -297,6 +298,8 @@ export const ACTION_LABEL: Record<LogEntry["action"], string> = {
   dismiss_reports: "Reports dismissed",
   award: "Achievement awarded",
   revoke_award: "Award taken back",
+  add_logger: "Made a sales logger",
+  remove_logger: "No longer a sales logger",
 };
 
 export function shortDate(iso: string | null): string {

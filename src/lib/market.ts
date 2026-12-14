@@ -209,7 +209,9 @@ export function tidyListingUrl(raw: string): string | null {
     const m = u.pathname.match(/^\/us\/item\/(m\d{6,15})\/?$/i);
     return m ? `https://www.mercari.com/us/item/${m[1].toLowerCase()}/` : null;
   }
-  if (host === "ebay.com") {
+  // Any eBay site: item numbers are the same everywhere, so every link to
+  // one listing tidies to the same ebay.com address.
+  if (/^ebay\.(com|co\.uk|de|fr|it|es|ca|com\.au|ie|at|ch|nl|be)$/.test(host)) {
     const m = u.pathname.match(/^\/itm\/(?:[^/]+\/)?(\d{9,15})\/?$/);
     return m ? `https://www.ebay.com/itm/${m[1]}` : null;
   }

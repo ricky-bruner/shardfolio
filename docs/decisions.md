@@ -290,6 +290,21 @@ spot is an option for later, once there's enough to fill it. eBay's sold-price A
 (Marketplace Insights) needs eBay's approval, so sold prices still come from
 reports.
 
+**eBay sold prices stay hand-logged.** eBay's API licence (checked December
+2026) forbids using eBay content "to suggest or model prices" for items on
+eBay, needs written permission for average selling prices or completion
+rates, and requires deleting content once it's no longer public. So the sync
+never keeps ended listings or works anything out from them, and no sale is
+recorded from the API. Instead, **sales loggers** (`sales_loggers`, chosen by
+an admin in Collectors, both logged) read eBay's sold listings themselves and
+log sales on `/log-sales/`: paste the link (any eBay site tidies to one
+ebay.com address, so a listing is logged once), pick the shard, price each in
+its own currency (converted at that day's ECB rate), date and how it sold
+(`shard_sales.sale_format`: auction, Buy It Now or accepted offer). Loggers
+can log 300 sales a day, collectors 30, admins without limit. A person
+recording what they saw is the same as a collector's report; it's how the
+Displate community's plate sales spreadsheet was built.
+
 **Live eBay listings:** the `ebay-sync` edge function searches eBay's Browse
 API every three hours with an app token (keys in Supabase secrets only), stores
 what it finds in `ebay_listings` and drops listings that have ended (only

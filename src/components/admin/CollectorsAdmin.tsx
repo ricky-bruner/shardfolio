@@ -21,6 +21,7 @@ import {
   type RemoveKind,
 } from "@/lib/moderation";
 import { ACHIEVEMENTS } from "@/lib/achievements";
+import { loadLoggers, setSalesLogger } from "@/lib/salesLog";
 import { collectorPath } from "@/lib/share";
 import { CollectorSearch } from "./CollectorSearch";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
@@ -376,6 +377,8 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
 
       <AwardsSection id={id} name={name} setPending={setPending} refreshKey={d.log.length} />
 
+      <LoggerSection id={id} name={name} setPending={setPending} refreshKey={d.log.length} />
+
       <Section title="Moderation log">
         {d.log.length ? (
           <ol className="space-y-3 text-sm">
@@ -539,6 +542,83 @@ function AwardsSection({
           );
         })}
       </ul>
+    </Section>
+  );
+}
+
+/** Sales loggers log eBay sales by hand on /log-sales/, with a higher daily cap. */
+function LoggerSection({
+  id,
+  name,
+  setPending,
+  refreshKey,
+}: {
+  id: string;
+  name: string;
+  setPending: (a: PendingAction) => void;
+  refreshKey: number;
+}) {
+  const [loggers, setLoggers] = useState<Awaited<ReturnType<typeof loadLoggers>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    loadLoggers()
+      .then(setLoggers)
+      .catch((e) => setError(e.message));
+  }, [id, refreshKey]);
+
+  const me = loggers?.find((l) => l.user_id === id);
+  const others = loggers?.filter((l) => l.user_id !== id) ?? [];
+  return (
+    <Section title="Sales logger">
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex items-center justify-between gap-3 text-sm">
+        <p className="min-w-0">
+          {me ? (
+            <>
+              <span className="font-semibold">{name} logs sales</span>
+              <span className="text-muted"> · since {shortDate(me.added_at)}</span>
+            </>
+          ) : (
+            <span className="text-muted">
+              Sales loggers record eBay sales on the Log sales page, up to 300 a day. Every sale goes straight into values,
+              so choose collectors you trust.
+            </span>
+          )}
+        </p>
+        {loggers && (
+          <button
+            type="button"
+            className={SMALL_BTN}
+            onClick={() =>
+              setPending(
+                me
+                  ? {
+                      title: `Stop ${name} logging sales`,
+                      blurb: `${name} goes back to reporting up to 30 sales a day. Sales they've logged stay on record.`,
+                      confirmLabel: "Remove",
+                      danger: true,
+                      run: (why) => setSalesLogger(id, false, why),
+                    }
+                  : {
+                      title: `Make ${name} a sales logger`,
+                      blurb: `${name} gets a "Log sales" page for recording eBay sales, up to 300 a day.`,
+                      confirmLabel: "Make a logger",
+                      reasonOptional: true,
+                      placeholder: "Optional note for the log",
+                      run: (why) => setSalesLogger(id, true, why),
+                    },
+              )
+            }
+          >
+            {me ? "Remove" : "Make a logger"}
+          </button>
+        )}
+      </div>
+      {others.length > 0 && (
+        <p className="mt-3 text-xs text-muted">
+          Other loggers: {others.map((l) => (l.username ? `@${l.username}` : "(no username)")).join(", ")}
+        </p>
+      )}
     </Section>
   );
 }

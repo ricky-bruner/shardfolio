@@ -845,6 +845,37 @@ await errs('only awards can be revoked', `select public.admin_revoke_award('${AL
 ok('awards are logged', (await db.query(`select count(*)::int n from public.moderation_actions where action in ('award', 'revoke_award') and username = 'alice'`)).rows[0].n === 2);
 ok('the export lists achievements', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.achievements.length === 2);
 
+console.log('\nsales loggers');
+await as('authenticated', ALICE);
+ok('collectors are not sales loggers', (await db.query(`select public.is_sales_logger() b`)).rows[0].b === false);
+await errs('collectors cannot make themselves loggers', `insert into public.sales_loggers (user_id) values ('${ALICE}')`, 'permission');
+await errs('nor through the admin function', `select public.admin_set_sales_logger('${ALICE}', true, null)`, 'admin');
+await as('authenticated', ADMIN);
+ok('admins count as loggers', (await db.query(`select public.is_sales_logger() b`)).rows[0].b === true);
+await db.exec(`select public.admin_set_sales_logger('${ALICE}', true, null)`);
+await errs('adding a logger twice says so', `select public.admin_set_sales_logger('${ALICE}', true, null)`, 'already');
+ok('the export says they log sales', (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d.sales_logger !== null);
+await as('authenticated', ALICE);
+ok('a logger is a logger', (await db.query(`select public.is_sales_logger() b`)).rows[0].b === true);
+ok('and can see that they are', (await db.query(`select count(*)::int n from public.sales_loggers`)).rows[0].n === 1);
+const before31 = (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${ALICE}' and created_at > now() - interval '1 day'`)).rows[0].n;
+for (let i = 0; i < 31 - before31; i++) {
+  await db.exec(`insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, sale_format)
+    values ('${ALICE}', ${u1}, ${100 + i}, '2026-09-01', 'ebay', 'auction')`);
+}
+ok('loggers can log more than 30 sales a day', (await db.query(`select count(*)::int n from public.shard_sales where reporter_id = '${ALICE}' and created_at > now() - interval '1 day'`)).rows[0].n === 31);
+await errs('sale format must be known', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue, sale_format) values ('${ALICE}', ${u1}, 9, '2026-09-02', 'ebay', 'swap')`, 'check');
+ok('the public list says how a sale went', (await db.query(`select count(*)::int n from public.shard_sales_public where sale_format = 'auction'`)).rows[0].n >= 1);
+await as('authenticated', ADMIN);
+await errs('removing a logger needs a reason', `select public.admin_set_sales_logger('${ALICE}', false, '')`, 'reason');
+await db.exec(`select public.admin_set_sales_logger('${ALICE}', false, 'Stepping back')`);
+ok('removed loggers are collectors again', (await db.query(`select count(*)::int n from public.sales_loggers`)).rows[0].n === 0);
+ok('adding and removing loggers is logged', (await db.query(`select count(*)::int n from public.moderation_actions where action in ('add_logger', 'remove_logger') and username = 'alice'`)).rows[0].n === 2);
+await as('authenticated', ALICE);
+await errs('back at the collector cap', `insert into public.shard_sales (reporter_id, shard_id, price, sold_on, venue) values ('${ALICE}', ${u1}, 9, '2026-09-03', 'ebay')`, 'most sales');
+await asOwner();
+await db.exec(`delete from public.shard_sales where reporter_id = '${ALICE}' and sold_on = '2026-09-01'`);
+
 console.log('\nfollows');
 await as('authenticated', ADMIN);
 await db.exec(`select public.follow_collector('alice', true)`);

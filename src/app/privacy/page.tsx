@@ -47,7 +47,8 @@ export default function PrivacyPage() {
                   and a short contact note.
                 </li>
                 <li>
-                  <strong>Sales you report:</strong> the shard, price, date, where it sold and an optional link.
+                  <strong>Sales you report:</strong> the shard, price, date, where it sold, how it sold (auction, Buy It Now or
+                  offer) and an optional link. If an admin makes you a sales logger, that too, and since when.
                 </li>
                 <li>
                   <strong>Set ideas</strong> you make, the ideas you like, and ideas you report.

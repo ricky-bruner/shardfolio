@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { useIsSalesLogger } from "@/lib/salesLog";
 
 export function UserMenu() {
   const { ready, user, profile, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const logger = useIsSalesLogger(user?.id);
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -71,6 +73,16 @@ export function UserMenu() {
           >
             Account settings
           </Link>
+          {logger && (
+            <Link
+              role="menuitem"
+              href="/log-sales/"
+              onClick={() => setOpen(false)}
+              className="block px-4 py-2 hover:bg-paper"
+            >
+              Log sales
+            </Link>
+          )}
           {profile?.role === "admin" && (
             <Link
               role="menuitem"

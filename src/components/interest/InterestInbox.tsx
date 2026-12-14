@@ -18,9 +18,9 @@ import {
 } from "@/lib/interest";
 import { TabButton } from "../CollectionView";
 import { PageBand } from "../PageBand";
+import { MarketArtButton } from "../market/ShardMarket";
 import { ShardArt } from "../ShardTile";
 import { SafetyTips } from "./SafetyTips";
-import { Thumb } from "./TradePicker";
 
 type Tab = "received" | "sent";
 const RARITY: Record<string, string> = { C: "Common", R: "Rare", U: "Ultra-Rare" };
@@ -168,14 +168,46 @@ type About = (p: { shard_id: number | null; set_id: number | null; rarity_code: 
   art: CatalogShard[];
 };
 
+/** The shard (or a set's first few) the ping is about; click for the big view. */
 function Art({ art }: { art: CatalogShard[] }) {
   return (
-    <div className="flex w-16 shrink-0 items-start self-start">
+    <div className="flex w-28 shrink-0 items-start self-start">
       {art.map((s, i) => (
-        <div key={s.shard_id} className="w-12 shrink-0" style={{ marginLeft: i ? "-2rem" : 0, zIndex: i }}>
-          <ShardArt shard={s} width={96} />
+        <div key={s.shard_id} className="w-20 shrink-0" style={{ marginLeft: i ? "-3.5rem" : 0, zIndex: i }}>
+          <MarketArtButton shard={s}>
+            <ShardArt shard={s} width={160} />
+          </MarketArtButton>
         </div>
       ))}
+    </div>
+  );
+}
+
+const TONE: Record<PingStatus, string> = {
+  open: "border-amber-200 bg-amber-50 text-amber-950",
+  contacted: "border-emerald-200 bg-emerald-50 text-emerald-950",
+  declined: "border-line bg-paper text-muted",
+};
+const DOT: Record<PingStatus, string> = { open: "bg-amber-500", contacted: "bg-emerald-500", declined: "bg-ink/25" };
+
+/** Where a ping stands, as a tinted note so it reads at a glance. */
+function StatusNote({
+  status,
+  action,
+  className = "",
+  children,
+}: {
+  status: PingStatus;
+  /** A small link at the right (Undo, Take back). */
+  action?: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-sm font-medium ${TONE[status]} ${className}`}>
+      <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${DOT[status]}`} />
+      <span className="min-w-0 flex-1">{children}</span>
+      {action}
     </div>
   );
 }
@@ -193,18 +225,20 @@ function Offering({
   const list = (ids ?? []).flatMap((id) => byId.get(Number(id)) ?? []);
   if (!list.length) return null;
   return (
-    <div className="mt-3">
-      <p className="text-xs text-muted">{who} put in</p>
-      <ul className="mt-1.5 flex flex-wrap gap-x-5 gap-y-2">
+    <div className="mt-4">
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted">{who} put in</p>
+      <ul className="mt-2 flex flex-wrap gap-3">
         {list.map((s) => (
-          <li key={s.shard_id} className="flex items-center gap-2 text-sm">
-            <Thumb s={s} />
-            <span>
-              <span className="block">{s.display_name}</span>
-              <span className="block text-xs text-muted">
-                {s.rarity} · {s.set_name}
+          <li key={s.shard_id} className="w-24">
+            <MarketArtButton shard={s}>
+              <span className="block transition hover:-translate-y-0.5">
+                <ShardArt shard={s} width={192} />
               </span>
-            </span>
+              <span className="mt-1.5 block truncate text-xs font-medium" title={s.display_name}>
+                {s.display_name}
+              </span>
+              <span className="block truncate text-[11px] text-muted">{s.rarity}</span>
+            </MarketArtButton>
           </li>
         ))}
       </ul>
@@ -304,16 +338,21 @@ function Received({
                     </button>
                   </>
                 ) : (
-                  <span className="text-muted">
-                    {p.status === "contacted" ? "You messaged them." : "You passed on this one."}{" "}
-                    <button
-                      type="button"
-                      onClick={() => onStatus(p, "open")}
-                      className="font-medium text-ink hover:underline"
-                    >
-                      Undo
-                    </button>
-                  </span>
+                  <StatusNote
+                    status={p.status}
+                    className="w-full"
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => onStatus(p, "open")}
+                        className="shrink-0 text-xs font-medium opacity-70 hover:underline hover:opacity-100"
+                      >
+                        Undo
+                      </button>
+                    }
+                  >
+                    {p.status === "contacted" ? "You messaged them on Discord." : "You passed on this one."}
+                  </StatusNote>
                 )}
                 {!p.username ? null : confirmBlock === p.id ? (
                   <span className="text-xs">
@@ -389,18 +428,23 @@ function Sent({
               </p>
               <p className="mt-0.5 text-xs text-muted">Sent {when(p.created_at)}</p>
               <Offering ids={p.offering} byId={byId} who="You'd" />
-              <p className={`mt-2 text-sm ${p.status === "contacted" ? "font-medium" : "text-muted"}`}>
+              <StatusNote
+                status={p.status}
+                className="mt-4"
+                action={
+                  p.status === "open" && (
+                    <button
+                      type="button"
+                      onClick={() => onWithdraw(p)}
+                      className="shrink-0 text-xs font-medium opacity-70 hover:underline hover:opacity-100"
+                    >
+                      Take back this ping
+                    </button>
+                  )
+                }
+              >
                 {SENT_STATUS[p.status]}
-              </p>
-              {p.status === "open" && (
-                <button
-                  type="button"
-                  onClick={() => onWithdraw(p)}
-                  className="mt-2 text-xs font-medium text-muted hover:text-ink"
-                >
-                  Take back this ping
-                </button>
-              )}
+              </StatusNote>
             </div>
           </li>
         );

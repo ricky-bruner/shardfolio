@@ -1,6 +1,6 @@
 import { unreleased, type CatalogSet, type CatalogShard } from "./catalog";
 import type { Holding } from "./collection";
-import { setProgress } from "./progress";
+import { rarityTiers, setProgress } from "./progress";
 import { tradeLists, tradeMatch } from "./trades";
 
 // Achievements: worked out from what the site already knows, so everyone
@@ -36,7 +36,7 @@ export const TUNING = {
     [3, "Gold Reserve"],
     [4, "Fort Knox"],
   ],
-  /** Ultra-Rares from standard sets (Limited Drops don't count). */
+  /** Ultra-Rares from Secret Drops (Limited Drops don't count). */
   goldRushTiers: [
     [3, "Gold Rush"],
     [5, "Struck Gold"],
@@ -46,6 +46,43 @@ export const TUNING = {
   misprintTiers: [
     [1, "Happy Accident"],
     [3, "Collector of Accidents"],
+  ],
+  /** Different Secret Drop sets to own a shard from, for Best Buyer and On Target. */
+  retailSets: 3,
+  /** Event Exclusive shards, for Savvy Traveler. */
+  eventShards: 2,
+  /** Collectors who join within this many days after the first Artist Drop still get First Light. */
+  firstLightGraceDays: 30,
+  /**
+   * One achievement per brand milestone: complete this many of the brand's
+   * sets. A new brand needs adding here by hand. The code comes from the
+   * brand code and the count, so rename freely but don't change the counts
+   * after launch.
+   */
+  brandSets: [
+    { code: "AR", brand: "Arcane", tiers: [[1, "Undercity Kid"]] },
+    { code: "COD", brand: "Call of Duty", tiers: [[1, "Boots on the Ground"]] },
+    { code: "CP", brand: "Cyberpunk 2077", tiers: [[2, "Preem"], [3, "Real Choom!"]] },
+    { code: "DC", brand: "DC Comics", tiers: [[1, "Justice Served"]] },
+    { code: "DES", brand: "Destiny", tiers: [[1, "Eyes Up, Guardian"]] },
+    { code: "DB", brand: "Diablo", tiers: [[2, "Stay Awhile and Listen"]] },
+    { code: "DOOM", brand: "Doom", tiers: [[2, "Rip and Tear"]] },
+    { code: "DUNE", brand: "Dune", tiers: [[1, "The Spice Must Flow"]] },
+    { code: "DND", brand: "Dungeons and Dragons", tiers: [[2, "Natural 20"]] },
+    { code: "FO", brand: "Fallout", tiers: [[2, "War Never Changes"]] },
+    { code: "HALO", brand: "Halo", tiers: [[1, "Wake Me When You Need Me"]] },
+    { code: "HD", brand: "Helldivers", tiers: [[1, "Spreading Democracy"]] },
+    { code: "LOL", brand: "League of Legends", tiers: [[1, "First Blood"]] },
+    { code: "LOTR", brand: "Middle-Earth", tiers: [[1, "One Set to Rule Them All"]] },
+    { code: "MK", brand: "Mortal Kombat", tiers: [[1, "Flawless Victory"]] },
+    { code: "SON", brand: "Sonic the Hedgehog", tiers: [[1, "Gotta Collect Fast"]] },
+    { code: "SW", brand: "Star Wars", tiers: [[3, "Hello There"]] },
+    { code: "SC", brand: "StarCraft", tiers: [[2, "Additional Pylons"]] },
+    { code: "TES", brand: "The Elder Scrolls", tiers: [[2, "Arrow to the Knee"]] },
+    { code: "WIT", brand: "The Witcher", tiers: [[1, "Wind's Howling"]] },
+    { code: "TF", brand: "Transformers", tiers: [[1, "Roll Out"]] },
+    { code: "WH", brand: "Warhammer", tiers: [[2, "Battle-Brother"], [4, "For the Emperor!"]] },
+    { code: "WOW", brand: "World of Warcraft", tiers: [[1, "Ready Check"]] },
   ],
   /** Different collectors liking one idea, for Crowd Pleaser. */
   ideaLikes: 10,
@@ -62,7 +99,20 @@ export const TUNING = {
 /** Earned before this date counts as "earned at launch" (no feed item). */
 export const ACHIEVEMENTS_LAUNCH = "2026-12-14";
 
-export type AchievementGroup = "Collecting" | "Sets" | "Rarity and variety" | "Oddities" | "Community" | "Special";
+export type AchievementGroup =
+  | "Collecting"
+  | "Sets"
+  | "Brands"
+  | "Rarity and variety"
+  | "Drops"
+  | "Oddities"
+  | "Community"
+  | "Special";
+
+/** The series name Displate gives its first wave of Secret Drops. */
+const FIRST_SERIES = "Series 001";
+
+const brandCode = (code: string, k: number) => `brand_${code.toLowerCase()}_${k}`;
 
 export type AchievementDef = {
   code: string;
@@ -133,7 +183,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   ...TUNING.goldRushTiers.map(([k, name]) => ({
     code: `gold_rush_${k}`,
     name,
-    description: `Own ${n(k)} Ultra-Rares from standard sets (Limited Drops don't count).`,
+    description: `Own ${n(k)} Ultra-Rares from Secret Drops (Limited Drops don't count).`,
     group: "Rarity and variety" as const,
   })),
   {
@@ -147,6 +197,52 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     name: "Full Spectrum",
     description: "Own a shard from every kind of drop.",
     group: "Rarity and variety",
+  },
+
+  ...TUNING.brandSets.flatMap(({ code, brand, tiers }) =>
+    tiers.map(([k, name]) => ({
+      code: brandCode(code, k),
+      name,
+      description: k === 1 ? `Complete the ${brand} set.` : `Complete ${n(k)} ${brand} sets.`,
+      group: "Brands" as const,
+    })),
+  ),
+
+  {
+    code: "best_buyer",
+    name: "Best Buyer",
+    description: `Own shards from ${n(TUNING.retailSets)} different ${FIRST_SERIES} Secret Drops.`,
+    group: "Drops",
+  },
+  {
+    code: "on_target",
+    name: "On Target",
+    description: `Own shards from ${n(TUNING.retailSets)} different Secret Drops outside ${FIRST_SERIES}.`,
+    group: "Drops",
+  },
+  {
+    code: "fast_internet",
+    name: "Fast Internet Connection",
+    description: "Own every Ultra-Rare in a Limited Drop.",
+    group: "Drops",
+  },
+  {
+    code: "where_ultra_rare",
+    name: "Where is the Ultra-Rare?",
+    description: "Own every Rare in a Limited Drop that has no Ultra-Rares.",
+    group: "Drops",
+  },
+  {
+    code: "savvy_traveler",
+    name: "Savvy Traveler",
+    description: `Own ${n(TUNING.eventShards)} or more Event Exclusive shards.`,
+    group: "Drops",
+  },
+  {
+    code: "first_light",
+    name: "First Light",
+    description: "Be collecting on Shardfolio when the first Artist Drop is released. Everyone here then gets it.",
+    group: "Drops",
   },
 
   ...TUNING.misprintTiers.map(([k, name]) => ({
@@ -286,6 +382,40 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
     earned: dropKinds.size > 0 && [...dropKinds].every((k) => myKinds.has(k)),
     have: myKinds.size,
     need: dropKinds.size,
+  });
+
+  // Brands
+  for (const { code, tiers } of TUNING.brandSets) {
+    const done = byBrand.get(code)?.done ?? 0;
+    for (const [k] of tiers) out.set(brandCode(code, k), { earned: done >= k, have: done, need: k });
+  }
+
+  // Drops
+  const shardSets = (pick: (s: CatalogSet) => boolean) =>
+    releasedSets.filter((s) => s.dropTypeCode === "SD" && pick(s) && s.shards.some((sh) => !unreleased(sh) && owned(sh))).length;
+  const firstSeries = shardSets((s) => s.seriesName === FIRST_SERIES);
+  const laterSeries = shardSets((s) => s.seriesName !== FIRST_SERIES);
+  out.set("best_buyer", { earned: firstSeries >= TUNING.retailSets, have: firstSeries, need: TUNING.retailSets });
+  out.set("on_target", { earned: laterSeries >= TUNING.retailSets, have: laterSeries, need: TUNING.retailSets });
+  const limited = releasedSets.filter((s) => s.dropTypeCode === "LD");
+  const tierDone = (s: CatalogSet, r: "R" | "U") => {
+    const t = rarityTiers(s.shards.filter((sh) => !unreleased(sh)), get).find((x) => x.code === r);
+    return !!t && t.total > 0 && t.owned === t.total;
+  };
+  out.set("fast_internet", { earned: limited.some((s) => tierDone(s, "U")) });
+  out.set("where_ultra_rare", {
+    earned: limited.some((s) => !s.shards.some((sh) => sh.rarity_code === "U") && tierDone(s, "R")),
+  });
+  const eventShards = mine.filter((s) => s.drop_type_code === "EE").length;
+  out.set("savvy_traveler", { earned: eventShards >= TUNING.eventShards, have: eventShards, need: TUNING.eventShards });
+  // First Light: unlocks for everyone with a shard once an Artist Drop is out.
+  const artist = released.filter((s) => s.drop_type_code === "AD");
+  const artistDates = artist.map((s) => s.release_date).filter((d): d is string => !!d).sort();
+  const cutoff = artistDates[0]
+    ? new Date(`${artistDates[0]}T00:00:00Z`).getTime() + TUNING.firstLightGraceDays * 86_400_000
+    : Infinity;
+  out.set("first_light", {
+    earned: artist.length > 0 && unique > 0 && new Date(input.profile.createdAt).getTime() <= cutoff,
   });
 
   // Oddities

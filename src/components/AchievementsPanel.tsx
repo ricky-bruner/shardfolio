@@ -3,7 +3,16 @@
 import { ACHIEVEMENTS, type AchievementDef, type AchievementGroup } from "@/lib/achievements";
 import type { AchievementView } from "@/lib/useAchievements";
 
-const GROUPS: AchievementGroup[] = ["Collecting", "Sets", "Rarity and variety", "Oddities", "Community", "Special"];
+const GROUPS: AchievementGroup[] = [
+  "Collecting",
+  "Sets",
+  "Brands",
+  "Rarity and variety",
+  "Drops",
+  "Oddities",
+  "Community",
+  "Special",
+];
 
 const day = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });

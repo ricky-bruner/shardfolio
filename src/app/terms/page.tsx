@@ -23,8 +23,7 @@ export default function TermsPage() {
       other={{ href: "/privacy/", label: "Privacy Policy" }}
       changes={
         <>
-          Added a Pings and reports section, parental permission to trade or sell under 18, what a suspension does
-          and how to appeal it, and a note that offers can be out of date.
+          Added backing plate ideas, Displate artist links and what happens when Displate removes a design.
         </>
       }
       sections={[
@@ -54,8 +53,8 @@ export default function TermsPage() {
           body: (
             <>
               <p>
-                You own what you add: your bio, page settings, offers, sale reports, set ideas, pings, reports and the
-                rest. You give Shardfolio
+                You own what you add: your bio, page settings, offers, sale reports, set ideas, backing plate ideas,
+                pings, reports and the rest. You give Shardfolio
                 permission to store it and show it on the site, as your settings allow, for as long as it&rsquo;s
                 here.
               </p>
@@ -65,6 +64,7 @@ export default function TermsPage() {
                 <li>infringes someone else&rsquo;s copyright, trademark or privacy;</li>
                 <li>is spam, a scam, or meant to mislead, including fake offers or false sale reports;</li>
                 <li>shares someone else&rsquo;s personal information;</li>
+                <li>links a Displate artist page that isn&rsquo;t yours;</li>
                 <li>
                   is a false or malicious report about another collector, or a sale you didn&rsquo;t see happen
                   (sales loggers included).
@@ -160,12 +160,20 @@ export default function TermsPage() {
           id: "others",
           title: "Displate, eBay and other sites",
           body: (
+            <>
             <p>
               Shardfolio isn&rsquo;t affiliated with, endorsed by or sponsored by Displate, eBay, Mercari or any other
               site it links to. Their names and trademarks belong to their owners, and their own terms apply when you
               use them. Shard artwork belongs to Displate and the respective rights holders; it&rsquo;s shown straight
               from Displate&rsquo;s site, not copied here.
             </p>
+            <p>
+              Backing plate ideas link to designs for sale on Displate, and their art is shown from Displate&rsquo;s
+              site too. Shardfolio earns nothing from these links. If a design leaves Displate, its plates are hidden
+              here automatically and whoever suggested them gets a notice. A linked Displate artist page is shown only
+              after Shardfolio has checked it, and can be withdrawn if it turns out not to be yours.
+            </p>
+            </>
           ),
         },
         {
@@ -213,7 +221,7 @@ export default function TermsPage() {
             </p>
             <p>
               A suspended account is signed out and can&rsquo;t sign in, its collection and offers go private, its
-              set ideas, sale reports and pings stop showing, and the collectors it exchanged pings with may be told
+              set ideas, backing plate ideas, artist page link, sale reports and pings stop showing, and the collectors it exchanged pings with may be told
               it was suspended. If you think a suspension or removal was a mistake, contact{" "}
               <ContactEmail /> and it will be looked at again.
             </p>

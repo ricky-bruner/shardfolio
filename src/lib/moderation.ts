@@ -178,6 +178,11 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "collector_reports_made", file: "collector_reports_made.csv", what: "Reports you made about other collectors, and whether they were closed." },
   { key: "interest_warnings", file: "interest_warnings.csv", what: "Warnings you got about suspended collectors you'd been in touch with." },
   { key: "guides_seen", file: "guides_seen.csv", what: "Which tips and guides you've dismissed, so they don't show again." },
+  { key: "backing_plates", file: "backing_plates.csv", what: "Backing plate ideas you suggested, with their sets and shard layout." },
+  { key: "plates_liked", file: "plates_liked.csv", what: "Backing plate ideas you liked." },
+  { key: "plates_reported", file: "plates_reported.csv", what: "Backing plate ideas you reported, with your reasons." },
+  { key: "artist_link", file: "artist_link.csv", what: "The Displate artist page you linked, and whether it was approved." },
+  { key: "notices", file: "notices.csv", what: "Notices shown to you in the bell (removed plates, artist page reviews)." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
 ];

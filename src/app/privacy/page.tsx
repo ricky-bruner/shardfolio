@@ -24,9 +24,8 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Added pings (including the shards you list for a trade, which the other collector sees), reports about
-          collectors, warnings after a suspension and page settings, and spelled out what happens to each when you
-          delete your account.
+          Added backing plate ideas, Displate artist links, notices in the bell, and the daily check of
+          Displate links, and what happens to each when you delete your account.
         </>
       }
       sections={[
@@ -59,6 +58,19 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Set ideas</strong> you make, the ideas you like, and ideas you report.
+                </li>
+                <li>
+                  <strong>Backing plate ideas</strong> you suggest: the Displate design, its size, finish and
+                  orientation, the sets it&rsquo;s for, style tags, your note and how you laid shards on it; plus the
+                  plates you like and plates you report.
+                </li>
+                <li>
+                  <strong>Your Displate artist page,</strong> if you link one, and whether it&rsquo;s been approved (with
+                  our note if it wasn&rsquo;t).
+                </li>
+                <li>
+                  <strong>Notices</strong> we show you in the bell, such as a plate of yours being removed by
+                  Displate, and when you saw them.
                 </li>
                 <li>
                   <strong>Who you follow:</strong> the collectors you choose to follow.
@@ -136,8 +148,14 @@ export default function PrivacyPage() {
                   the last 90 days may be told they were suspended, by username, with no reason given.
                 </li>
                 <li>
-                  <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas you publish are
-                  public, with your username.
+                  <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas and backing plate
+                  ideas you publish are public, with your username. Who liked a plate is private; only the count
+                  shows.
+                </li>
+                <li>
+                  <strong>Your Displate artist page,</strong> once approved, is public: it shows on your collector
+                  page, and backing plates of your designs name you, even if your collection is private. Until
+                  it&rsquo;s approved only you and Shardfolio&rsquo;s admins see it.
                 </li>
               </ul>
             </>
@@ -150,8 +168,8 @@ export default function PrivacyPage() {
             <ul>
               <li>To run the site: your collection, set progress, offers, values and Community.</li>
               <li>
-                To show you notices on the site: the bell counts new pings, answers to your pings and warnings meant
-                for you.
+                To show you notices on the site: the bell counts new pings, answers to your pings, warnings meant
+                for you, and notices about your backing plates and artist page.
               </li>
               <li>To sign you in. The only emails Shardfolio sends are sign-in links; there&rsquo;s no newsletter or marketing.</li>
               <li>
@@ -187,6 +205,12 @@ export default function PrivacyPage() {
                 other sites follow those sites&rsquo; own privacy policies.
               </p>
               <p>
+                When you add a Displate design link, Shardfolio&rsquo;s server reads that design&rsquo;s public page
+                (its name, artist and picture), and once a day it looks the design up again to hide plates whose
+                design Displate has removed. These requests send Displate only the design&rsquo;s address, nothing
+                about you.
+              </p>
+              <p>
                 These services may store data outside your country. We may also share information if the law
                 requires it.
               </p>
@@ -216,8 +240,9 @@ export default function PrivacyPage() {
                 <Link href="/account/" className={a}>
                   account page
                 </Link>
-                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, follows,
-                pings (sent and received), page settings, achievements and saved wording. Copies can linger in our
+                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, backing
+                plate ideas (and their likes), the plates you liked or reported, your artist page link, follows, pings
+                (sent and received), notices, page settings, achievements and saved wording. Copies can linger in our
                 providers&rsquo; backups for a short while before they cycle out.
               </p>
               <p>

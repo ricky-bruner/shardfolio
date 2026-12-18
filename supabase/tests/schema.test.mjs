@@ -1488,12 +1488,35 @@ await asOwner();
 await db.exec(`delete from public.artist_links; delete from public.notices;`);
 }
 
+console.log('\nexports include backing plates, artist links and notices');
+{
+await asOwner();
+await db.exec(`insert into public.artist_links (user_id, artist_nick) values ('${BEA}', 'someartist');
+  insert into public.notices (user_id, kind, subject) values ('${BEA}', 'artist_approved', 'someartist');`);
+await as('authenticated', ADMIN);
+const ex = (await db.query(`select public.admin_export_collector('${BEA}') x`)).rows[0].x;
+ok('the export lists their backing plates with sets and layout',
+  ex.backing_plates.length >= 1 && Array.isArray(ex.backing_plates[0].sets) && 'layout' in ex.backing_plates[0],
+  JSON.stringify(ex.backing_plates).slice(0, 200));
+ok('the plates they liked', ex.plates_liked.length >= 1 && ex.plates_liked[0].design === 'Night Skyline', JSON.stringify(ex.plates_liked));
+ok('their artist link and notices', ex.artist_link?.artist_nick === 'someartist' && ex.notices.length === 1
+  && !('user_id' in ex.notices[0]), JSON.stringify([ex.artist_link, ex.notices]));
+ok('and plate reports (none left after a hide)', Array.isArray(ex.plates_reported));
+await asOwner();
+await db.exec(`insert into public.artist_links (user_id, artist_nick) values ('${ALICE}', 'aliceart');
+  insert into public.notices (user_id, kind, subject) values ('${ALICE}', 'plate_removed', 'Night Skyline');`);
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,
                           (select count(*) from public.user_shards where user_id = '${ALICE}')::int u,
                           (select count(*) from public.user_shard_notes where user_id = '${ALICE}')::int n`)).rows[0];
 ok('alice profile, collection and notes gone', gone.p + gone.u + gone.n === 0);
+const goneToo = (await db.query(`select (select count(*) from public.backing_plates where author_id = '${ALICE}')::int b,
+                          (select count(*) from public.artist_links where user_id = '${ALICE}')::int l,
+                          (select count(*) from public.notices where user_id = '${ALICE}')::int n`)).rows[0];
+ok('and their backing plates, artist link and notices', goneToo.b + goneToo.l + goneToo.n === 0, JSON.stringify(goneToo));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

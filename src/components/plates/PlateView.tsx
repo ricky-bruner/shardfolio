@@ -156,6 +156,14 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
                 <>A Displate design</>
               )}
             </p>
+            {p.artist_username && (
+              <p className="mt-1 text-sm text-white/60">
+                {p.author_username === p.artist_username ? "Suggested by the artist, " : "The artist collects here too: "}
+                <Link href={collectorPath(p.artist_username)} className="font-medium text-[#c7b4ff] hover:underline">
+                  @{p.artist_username}
+                </Link>
+              </p>
+            )}
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href={displateDesignUrl(p.displate_id)}

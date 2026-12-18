@@ -65,7 +65,10 @@ export function PlateTile({
           {plate.size} · {FINISH_LABEL[plate.finish]} · {plate.orientation === "portrait" ? "Portrait" : "Landscape"}
         </p>
         <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="truncate">{plate.author_username ? `@${plate.author_username}` : "You"}</span>
+          <span className="truncate">
+            {plate.author_username ? `@${plate.author_username}` : "You"}
+            {plate.artist_username && plate.artist_username === plate.author_username && " · the artist"}
+          </span>
           <span className={`flex shrink-0 items-center gap-1 ${plate.liked_by_me ? "text-rose-600" : ""}`}>
             <HeartIcon filled={plate.liked_by_me} /> {plate.like_count}
           </span>

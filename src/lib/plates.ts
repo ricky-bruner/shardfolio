@@ -24,6 +24,8 @@ export type PlateCard = {
   like_count: number;
   liked_by_me: boolean;
   layout: Placement[];
+  /** The collector approved as the design's Displate artist (null before the migration). */
+  artist_username?: string | null;
 };
 
 export type PlateSize = "M" | "L" | "XL";
@@ -68,7 +70,7 @@ export const platePath = (id: number) => `/plates/view/?id=${id}`;
 export const plateEditPath = (id: number) => `/plates/add/?id=${id}`;
 /** The design on Displate, where it can be bought. */
 export const displateDesignUrl = (displateId: number) => `https://displate.com/displate/${displateId}`;
-export const displateArtistUrl = (nick: string) => `https://displate.com/artist/${encodeURIComponent(nick)}`;
+export { displateArtistUrl } from "./artists";
 
 /** Who made the design: the brand for licensed art, otherwise the artist. */
 export const plateCredit = (p: Pick<PlateCard, "brand_name" | "artist_name" | "artist_nick">) =>

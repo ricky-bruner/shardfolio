@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { PageBand } from "../PageBand";
 import { AddSet } from "./AddSet";
+import { ArtistLinksAdmin } from "./ArtistLinksAdmin";
 import { BrandsSeries } from "./BrandsSeries";
 import { CatalogEditor } from "./CatalogEditor";
 import { CollectorsAdmin } from "./CollectorsAdmin";
@@ -14,7 +15,7 @@ import { PrivacyRequests } from "./PrivacyRequests";
 import { RebuildButton } from "./RebuildButton";
 import { ReportsAdmin } from "./ReportsAdmin";
 
-type Tab = "catalog" | "add" | "brands" | "news" | "ebay" | "collectors" | "reports" | "privacy";
+type Tab = "catalog" | "add" | "brands" | "news" | "ebay" | "collectors" | "reports" | "artists" | "privacy";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
@@ -55,6 +56,7 @@ export function AdminView() {
               ["ebay", "eBay"],
               ["collectors", "Collectors"],
               ["reports", "Reports"],
+              ["artists", "Artists"],
               ["privacy", "Privacy"],
             ] as const
           ).map(([key, label]) => (
@@ -73,7 +75,7 @@ export function AdminView() {
           ))}
         </div>
         <h1 className="font-display mt-5 text-3xl font-bold sm:text-4xl">Admin</h1>
-        {tab === "collectors" || tab === "reports" || tab === "privacy" ? (
+        {tab === "collectors" || tab === "reports" || tab === "artists" || tab === "privacy" ? (
           <p className="mt-2 max-w-2xl text-sm text-white/60">
             Moderation takes effect straight away, and every action is logged with your reason.
           </p>
@@ -95,6 +97,14 @@ export function AdminView() {
         {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}
         {tab === "privacy" && (
           <PrivacyRequests
+            onOpenCollector={(id) => {
+              setCollector(id);
+              setTab("collectors");
+            }}
+          />
+        )}
+        {tab === "artists" && (
+          <ArtistLinksAdmin
             onOpenCollector={(id) => {
               setCollector(id);
               setTab("collectors");

@@ -1350,6 +1350,65 @@ ok('restored plates come back',
   (await db.query(`select count(*)::int n from public.backing_plate_cards where id = ${PLATE}`)).rows[0].n === 1);
 
 await asOwner();
+console.log('\nartist links');
+await as('authenticated', NONAME);
+await errs('linking an artist page needs a username', `insert into public.artist_links (artist_nick) values ('someartist')`, 'username');
+await as('authenticated', BEA);
+await db.exec(`insert into public.artist_links (artist_nick) values ('SomeArtist')`);
+ok('a new artist link waits for review',
+  (await db.query(`select status from public.artist_links where user_id = '${BEA}'`)).rows[0]?.status === 'pending');
+await errs('collectors cannot approve their own link', `update public.artist_links set status = 'approved' where user_id = '${BEA}'`, 'permission');
+await errs('nor link someone else', `insert into public.artist_links (user_id, artist_nick) values ('${ALICE}', 'x')`, 'permission');
+await errs('artist names look like Displate ones', `update public.artist_links set artist_nick = 'has space' where user_id = '${BEA}'`, 'check');
+await errs('review is for admins', `select * from public.admin_artist_links()`, 'admin');
+await as('authenticated', ALICE);
+await db.exec(`insert into public.artist_links (artist_nick) values ('someartist')`);
+ok("collectors don't see others' waiting links",
+  (await db.query(`select count(*)::int n from public.artist_links`)).rows[0].n === 1);
+await as('anon');
+ok('waiting links stay private', (await db.query(`select count(*)::int n from public.artist_links`)).rows[0].n === 0);
+ok('plates credit nobody before approval',
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where artist_username is not null`)).rows[0].n === 0);
+
+await as('authenticated', ADMIN);
+const links = (await db.query(`select * from public.admin_artist_links()`)).rows;
+ok('admins see waiting links with matching designs and plates',
+  links.length === 2 && links.every((l) => l.status === 'pending' && l.designs >= 1 && l.plates >= 2), JSON.stringify(links));
+await errs('turning a link down needs a note', `select public.admin_review_artist_link('${ALICE}', false, '')`, 'reason');
+await db.exec(`select public.admin_review_artist_link('${BEA}', true, null)`);
+await errs('only one collector per artist', `select public.admin_review_artist_link('${ALICE}', true, null)`, 'already approved');
+ok('the review list names who holds the artist',
+  (await db.query(`select taken_by from public.admin_artist_links() where username = 'alice'`)).rows[0].taken_by === 'bea');
+await db.exec(`select public.admin_review_artist_link('${ALICE}', false, 'This artist is already linked to another collector')`);
+ok('reviews are logged',
+  (await db.query(`select count(*)::int n from public.moderation_actions where details->>'kind' = 'artist_link'`)).rows[0].n === 2);
+
+await as('anon');
+ok('approved links are public', (await db.query(`select artist_nick from public.artist_links`)).rows.map((r) => r.artist_nick).join() === 'SomeArtist');
+const credited = (await db.query(`select distinct artist_username from public.backing_plate_cards where design_ref_id = ${D1}`)).rows;
+ok("plates of the artist's designs credit them", credited.length === 1 && credited[0].artist_username === 'bea', JSON.stringify(credited));
+
+await as('authenticated', ALICE);
+const turned = (await db.query(`select status, review_note from public.artist_links where user_id = '${ALICE}'`)).rows[0];
+ok('collectors see why their link was turned down', turned.status === 'rejected' && /already linked/.test(turned.review_note));
+await db.exec(`update public.artist_links set artist_nick = artist_nick where user_id = '${ALICE}'`);
+ok('saving it again asks for another look',
+  (await db.query(`select status, review_note from public.artist_links where user_id = '${ALICE}'`)).rows[0].status === 'pending');
+
+await as('authenticated', BEA);
+await db.exec(`update public.artist_links set artist_nick = 'other' where user_id = '${BEA}'`);
+ok('changing an approved link sends it back for review',
+  (await db.query(`select status from public.artist_links where user_id = '${BEA}'`)).rows[0].status === 'pending');
+await as('anon');
+ok('and its credit goes until then',
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where artist_username is not null`)).rows[0].n === 0);
+await as('authenticated', BEA);
+await db.exec(`delete from public.artist_links where user_id = '${BEA}'`);
+ok('collectors can remove their link', (await db.query(`select count(*)::int n from public.artist_links where user_id = '${BEA}'`)).rows[0].n === 0);
+
+await asOwner();
+await db.exec(`delete from public.artist_links`);
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

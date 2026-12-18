@@ -28,6 +28,7 @@ import { IdeaGrid } from "./ideas/IdeasBrowser";
 import { MisprintIcon, MisprintTile } from "./Misprints";
 import { BandStat, PageBand } from "./PageBand";
 import { CollectorContacts } from "./CollectorContacts";
+import { CollectorArtist } from "./CollectorArtist";
 import { Showcase } from "./Showcase";
 import { ListingLink, MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
@@ -232,6 +233,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </div>
           </div>
           {profile.bio && <p className="mt-5 max-w-xl whitespace-pre-line text-white/75">{profile.bio}</p>}
+          <CollectorArtist userId={profile.id} />
           <CollectorContacts userId={profile.id} name={name} isMe={isMe} />
           {!isMe && trades && tradeCount > 0 && (
             <button

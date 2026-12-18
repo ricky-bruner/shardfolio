@@ -7,6 +7,14 @@ import { useEffect, useState } from "react";
 import { siteUrl, useAuth, type Profile } from "@/lib/auth";
 import { useCollection } from "@/lib/collection";
 import { BIO_MAX, cleanUsername, DISPLAY_NAME_MAX, USERNAME_RE } from "@/lib/profile";
+import {
+  type ArtistLink,
+  displateArtistUrl,
+  loadMyArtistLink,
+  parseArtistNick,
+  removeArtistLink,
+  saveArtistLink,
+} from "@/lib/artists";
 import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
@@ -75,6 +83,7 @@ export function AccountView({ shards }: { shards: ExportShard[] }) {
         {/* Remount when the saved profile changes so the form starts from it. */}
         {profile && <ProfileCard key={profile.username ?? ""} profile={profile} />}
         {profile && <ContactCard profile={profile} />}
+        {profile && <ArtistCard profile={profile} />}
         {profile && <PingsCard profile={profile} />}
         {profile && <VisibilityCard profile={profile} />}
         <EmailCard />
@@ -440,6 +449,137 @@ function ContactCard({ profile }: { profile: Profile }) {
             <button type="submit" disabled={!changed || invalid.length > 0 || saving} className={primaryButton}>
               {saving ? "Saving…" : "Save contact details"}
             </button>
+            <Status ok={ok} error={error} />
+          </div>
+        </form>
+      )}
+    </Card>
+  );
+}
+
+// --- Displate artist ---------------------------------------------------------------
+
+function ArtistCard({ profile }: { profile: Profile }) {
+  const { user } = useAuth();
+  // undefined: loading; null: not available yet (before the migration).
+  const [link, setLink] = useState<ArtistLink | null | undefined>(undefined);
+  const [ready, setReady] = useState(false);
+  const [input, setInput] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [ok, setOk] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    loadMyArtistLink(user.id).then((l) => {
+      setReady(l !== undefined);
+      setLink(l ?? null);
+      setInput(l ? displateArtistUrl(l.artist_nick) : "");
+    });
+  }, [user]);
+
+  if (!user || (link !== undefined && !ready)) return null;
+
+  const nick = parseArtistNick(input);
+  const same = !!link && !!nick && nick === link.artist_nick;
+  // A turned-down link can be sent again unchanged.
+  const canSend = !!nick && (!same || link?.status === "rejected");
+
+  async function send() {
+    if (!user || !nick) return;
+    setSaving(true);
+    setOk(null);
+    setError(null);
+    const failed = await saveArtistLink(user.id, nick, !!link);
+    setSaving(false);
+    if (failed) return setError(failed);
+    setLink({ artist_nick: nick, status: "pending", review_note: null, reviewed_at: null });
+    setInput(displateArtistUrl(nick));
+    setOk("Sent for review. It shows once it's approved.");
+  }
+
+  async function remove() {
+    if (!user) return;
+    setSaving(true);
+    setOk(null);
+    setError(null);
+    const failed = await removeArtistLink(user.id);
+    setSaving(false);
+    if (failed) return setError(failed);
+    setLink(null);
+    setInput("");
+    setOk("Artist page removed.");
+  }
+
+  return (
+    <Card
+      title="Displate artist"
+      description={
+        <>
+          Sell your own designs on Displate? Link your artist page. Once we&rsquo;ve checked it&rsquo;s you, your
+          collector page links to your Displate shop, and backing plate ideas that use your designs credit you.
+        </>
+      }
+    >
+      {link === undefined ? (
+        <p className="text-sm text-muted">Loading…</p>
+      ) : !profile.username ? (
+        <p className="text-sm text-muted">Pick a username above first.</p>
+      ) : (
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSend) send();
+          }}
+        >
+          {link && (
+            <p className="text-sm">
+              {link.status === "approved" ? (
+                <span className="text-emerald-700">
+                  Approved: it shows on your collector page.
+                </span>
+              ) : link.status === "pending" ? (
+                <span className="text-muted">Waiting for review. We check that the artist page is yours.</span>
+              ) : (
+                <span className="text-red-700">
+                  Not approved{link.review_note ? `: ${link.review_note}` : "."} You can change it, or send it
+                  again.
+                </span>
+              )}
+            </p>
+          )}
+          <label className="block">
+            <span className="text-sm font-medium">Your Displate artist page</span>
+            <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
+              <input
+                value={input}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  setOk(null);
+                  setError(null);
+                }}
+                autoComplete="off"
+                spellCheck={false}
+                className="h-full flex-1 bg-transparent outline-none"
+                placeholder="https://displate.com/artist/yourname"
+              />
+            </div>
+            <span className={`mt-1 block text-xs ${input.trim() && !nick ? "text-red-700" : "text-muted"}`}>
+              {input.trim() && !nick
+                ? "Paste the link to your artist page, like displate.com/artist/yourname."
+                : "The page with all your designs. Changing it sends it for review again."}
+            </span>
+          </label>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="submit" disabled={!canSend || saving} className={primaryButton}>
+              {saving ? "Saving…" : link?.status === "rejected" && same ? "Send again" : "Send for review"}
+            </button>
+            {link && (
+              <button type="button" onClick={remove} disabled={saving} className={outlineButton}>
+                Remove
+              </button>
+            )}
             <Status ok={ok} error={error} />
           </div>
         </form>

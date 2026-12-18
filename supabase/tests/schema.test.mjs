@@ -16,6 +16,7 @@ const db = new PGlite();
 await db.exec(`
   create role anon nologin;
   create role authenticated nologin;
+  create role service_role nologin;
   create schema auth;
   create table auth.users (id uuid primary key, email text, created_at timestamptz default now(),
     last_sign_in_at timestamptz, banned_until timestamptz);
@@ -1408,6 +1409,84 @@ ok('collectors can remove their link', (await db.query(`select count(*)::int n f
 
 await asOwner();
 await db.exec(`delete from public.artist_links`);
+
+console.log('\nremoved Displate designs and notices');
+{
+await as('authenticated', ALICE);
+await errs('only the checker records checks', `select public.record_design_check(${D1}, 404)`, 'permission');
+await errs('nor lists designs to check', `select * from public.designs_to_check(10)`, 'permission');
+await as('service_role');
+const due = (await db.query(`select design_id from public.designs_to_check(10)`)).rows.map((r) => Number(r.design_id));
+ok('designs with plates are due a check', due.includes(D1) && !due.includes(D2), JSON.stringify(due));
+const check = async (status) => (await db.query(`select public.record_design_check(${D1}, ${status}) r`)).rows[0].r;
+ok('a live design checks out', (await check(200)) === 'ok');
+ok('and is not due again for a day', !(await db.query(`select design_id from public.designs_to_check(10)`)).rows.some((r) => Number(r.design_id) === D1));
+ok('Displate being down proves nothing', (await check(503)) === 'skipped');
+ok('nor does being blocked', (await check(403)) === 'skipped');
+ok('a 404 marks a design missing', (await check(404)) === 'missing');
+ok('a second 404 the same day is not enough', (await check(404)) === 'missing');
+await asOwner();
+ok('plates stay up while a design is only missing',
+  (await db.query(`select count(*)::int n from public.backing_plates where design_ref_id = ${D1} and removed_at is not null`)).rows[0].n === 0);
+await db.exec(`update public.design_refs set missing_since = now() - interval '21 hours' where id = ${D1}`);
+await as('service_role');
+ok('a 404 a day later removes it', (await check(404)) === 'removed');
+await asOwner();
+const gone = (await db.query(`select count(*)::int n, count(distinct author_id)::int a from public.backing_plates where design_ref_id = ${D1} and removed_at is not null`)).rows[0];
+const told = (await db.query(`select count(*)::int n, count(distinct user_id)::int a from public.notices where kind = 'plate_removed'`)).rows[0];
+ok("every plate of the design is taken down, and each suggester is told",
+  gone.n >= 2 && told.n === gone.n && told.a === gone.a, JSON.stringify({ gone, told }));
+await as('service_role');
+ok('removed designs are not checked again',
+  !(await db.query(`select design_id from public.designs_to_check(10)`)).rows.some((r) => Number(r.design_id) === D1));
+await db.exec(`select public.log_link_check_run(now() - interval '1 minute', 3, 1, 1, 1, null)`);
+
+await as('anon');
+ok('removed plates leave the gallery',
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where design_ref_id = ${D1}`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+const mine = (await db.query(`select removed_at from public.backing_plate_cards where id = ${PLATE}`)).rows[0];
+ok('their suggester still sees them, marked removed', mine && mine.removed_at !== null);
+const notes = (await db.query(`select kind, subject, seen from public.my_notices() where kind = 'plate_removed'`)).rows;
+ok('the bell has a notice naming the design', notes.length === 1 && notes[0].kind === 'plate_removed'
+  && notes[0].subject === 'Night Skyline' && !notes[0].seen, JSON.stringify(notes));
+const bell = async () => (await db.query(`select public.my_interest_unread() n`)).rows[0].n;
+ok('and counts it', (await bell()) >= 1);
+const bellBefore = await bell();
+const unseenNotices = (await db.query(`select count(*)::int n from public.my_notices() where not seen`)).rows[0].n;
+await db.exec(`select public.mark_notices_seen()`);
+ok('seeing notices clears them from the bell', (await bell()) === bellBefore - unseenNotices);
+await errs('notices are private', `select * from public.notices`, 'permission');
+await as('authenticated', BEA);
+await errs('a removed design cannot be suggested again', save(null, D1, [S1]), 'removed this design');
+await errs('the checks are for admins', `select public.admin_link_checks()`, 'admin');
+await errs('and so is restoring', `select public.admin_restore_plate(${PLATE}, 'x')`, 'admin');
+
+await as('authenticated', ADMIN);
+const status = (await db.query(`select public.admin_link_checks() s`)).rows[0].s;
+ok('admins see removed plates and recent runs', status.removed.length === gone.n && status.runs.length === 1
+  && status.runs[0].removed === 1, JSON.stringify(status).slice(0, 300));
+await db.exec(`select public.admin_restore_plate(${PLATE}, 'Still on Displate')`);
+await asOwner();
+ok('restoring brings back every plate of the design',
+  (await db.query(`select count(*)::int n from public.backing_plates where design_ref_id = ${D1} and removed_at is not null`)).rows[0].n === 0);
+ok('tells their suggesters',
+  (await db.query(`select count(*)::int n from public.notices where kind = 'plate_restored'`)).rows[0].n === gone.n);
+ok('and stops checking that design', (await db.query(`select link_checks_off, removed_at from public.design_refs where id = ${D1}`)).rows[0].link_checks_off === true);
+await as('service_role');
+ok('so a false alarm cannot repeat', (await check(404)) === 'skipped');
+
+await as('authenticated', BEA);
+await db.exec(`insert into public.artist_links (artist_nick) values ('someartist')`);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_review_artist_link('${BEA}', true, null)`);
+await as('authenticated', BEA);
+ok('artist link reviews come with a notice',
+  (await db.query(`select kind, subject from public.my_notices() where kind like 'artist_%'`)).rows[0]?.kind === 'artist_approved');
+
+await asOwner();
+await db.exec(`delete from public.artist_links; delete from public.notices;`);
+}
 
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);

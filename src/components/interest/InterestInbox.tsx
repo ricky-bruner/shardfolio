@@ -5,9 +5,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
+import { platePath } from "@/lib/plates";
 import {
   answerPing,
+  loadNotices,
   loadWarnings,
+  markNoticesSeen,
   markWarningsSeen,
   blockPings,
   loadReceived,
@@ -16,6 +19,7 @@ import {
   markSeen,
   withdrawPing,
   type InterestWarning,
+  type Notice,
   type PingStatus,
   type ReceivedPing,
   type SentPing,
@@ -44,6 +48,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
   const [received, setReceived] = useState<ReceivedPing[] | null | undefined>(undefined);
   const [sent, setSent] = useState<SentPing[] | null | undefined>(undefined);
   const [warnings, setWarnings] = useState<InterestWarning[]>([]);
+  const [notices, setNotices] = useState<Notice[]>([]);
   const [reporting, setReporting] = useState<{ username: string; pingId: number | null; about?: string } | null>(null);
 
   useEffect(() => {
@@ -56,8 +61,10 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
-    Promise.all([loadReceived(), loadSent(), loadWarnings()]).then(([r, s, w]) => {
+    Promise.all([loadReceived(), loadSent(), loadWarnings(), loadNotices()]).then(([r, s, w, n]) => {
       if (cancelled) return;
+      setNotices(n);
+      if (n.some((x) => !x.seen)) void markNoticesSeen();
       setReceived(r);
       setSent(s);
       setWarnings(w);
@@ -138,6 +145,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
         ) : (
           <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
             <div>
+              <Notices list={notices} />
               <Warnings
                 list={warnings}
                 about={about}
@@ -281,6 +289,83 @@ function Offering({
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Notices from Shardfolio: removed and restored plates, artist link reviews. */
+function Notices({ list }: { list: Notice[] }) {
+  if (!list.length) return null;
+  const quoted = (s: string | null) => (s ? `“${s}”` : "a design");
+  return (
+    <ul className="mb-6 space-y-3">
+      {list.map((n) => {
+        const plate = n.plate_id != null ? platePath(n.plate_id) : null;
+        const [title, body]: [string, React.ReactNode] =
+          n.kind === "plate_removed"
+            ? [
+                `Your backing plate idea ${quoted(n.subject)} was removed by Displate`,
+                <>
+                  The design is no longer on Displate, so your plate is hidden on Shardfolio. You can still see it
+                  {plate && (
+                    <>
+                      {" "}
+                      <Link href={plate} className="font-semibold text-accent hover:underline">
+                        on its page
+                      </Link>
+                    </>
+                  )}
+                  . If it&rsquo;s back on Displate, tell us and we&rsquo;ll restore it.
+                </>,
+              ]
+            : n.kind === "plate_restored"
+              ? [
+                  `Your backing plate idea ${quoted(n.subject)} is back`,
+                  <>
+                    We&rsquo;ve checked: the design is still on Displate, so your plate is showing again
+                    {plate && (
+                      <>
+                        {" "}
+                        (
+                        <Link href={plate} className="font-semibold text-accent hover:underline">
+                          see it
+                        </Link>
+                        )
+                      </>
+                    )}
+                    .
+                  </>,
+                ]
+              : n.kind === "artist_approved"
+                ? [
+                    `Your Displate artist page${n.subject ? ` (${n.subject})` : ""} is approved`,
+                    <>Your collector page now links to it, and backing plates of your designs credit you.</>,
+                  ]
+                : [
+                    `Your Displate artist page${n.subject ? ` (${n.subject})` : ""} wasn’t approved`,
+                    <>
+                      {n.note ? <>&ldquo;{n.note}&rdquo; </> : null}
+                      You can change it or send it again in your{" "}
+                      <Link href="/account/#displate-artist" className="font-semibold text-accent hover:underline">
+                        account settings
+                      </Link>
+                      .
+                    </>,
+                  ];
+        return (
+          <li
+            key={n.id}
+            className={`rounded-2xl border p-4 text-sm ${n.seen ? "border-line bg-surface" : "border-accent/40 bg-accent-soft/40"}`}
+          >
+            <p className="font-semibold">
+              {title}
+              {!n.seen && <span className="font-normal text-muted"> · new</span>}
+            </p>
+            <p className="mt-1 text-ink/80">{body}</p>
+            <p className="mt-2 text-xs text-muted">{when(n.created_at)}</p>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

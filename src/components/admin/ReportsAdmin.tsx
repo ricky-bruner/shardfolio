@@ -20,11 +20,12 @@ import {
 import { platePath, plateImage } from "@/lib/plates";
 import { CollectorReports } from "./CollectorReports";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
+import { RemovedPlates } from "./RemovedPlates";
 
 const SMALL_BTN =
   "h-7 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:border-ink disabled:opacity-50";
 
-/** What needs a moderator: reported collectors, set ideas and backing plates, and sale reports that look off. */
+/** What needs a moderator: reported collectors, set ideas and backing plates, sale reports that look off, and plates Displate removed. */
 export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string) => void }) {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [ideas, setIdeas] = useState<IdeaReport[] | null>(null);
@@ -356,6 +357,8 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
           </div>
         )}
       </section>
+
+      <RemovedPlates onOpenCollector={onOpenCollector} />
     </div>
   );
 }

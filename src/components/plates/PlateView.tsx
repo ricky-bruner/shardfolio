@@ -9,7 +9,7 @@ import { HeartIcon } from "@/components/ideas/IdeasBrowser";
 import { PageBand } from "@/components/PageBand";
 import { useAuth } from "@/lib/auth";
 import type { CatalogShard } from "@/lib/catalog";
-import { setPlateHidden } from "@/lib/moderation";
+import { restorePlate, setPlateHidden } from "@/lib/moderation";
 import {
   deletePlate,
   displateArtistUrl,
@@ -80,7 +80,7 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
 
   const p = plate;
   const plateSets = p.set_ids.map((sid) => sets.find((s) => s.id === sid)).filter((s): s is PlateSet => !!s);
-  const canLike = !!user && !p.is_mine && !p.hidden;
+  const canLike = !!user && !p.is_mine && !p.hidden && !p.removed_at;
   const tray = plateSets.map((s) => ({ label: `${s.creator} · ${s.name}`, shards: shards.filter((x) => x.set_id === s.id) }));
   // The saved layout can only show shards the site knows; trying adds the plate's sets' shards.
   const shardMap = new Map(shards.map((s) => [s.shard_id, s]));
@@ -237,6 +237,13 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-6">
 
+          {p.removed_at && (
+            <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              {p.is_mine
+                ? "Displate has removed this design, so this plate is hidden on Shardfolio and only you can see it. If it's back on Displate, tell us and we'll restore it."
+                : "Removed by Displate: the daily link check found the design gone, so the plate is hidden."}
+            </p>
+          )}
           {p.hidden && !p.is_mine && profile?.role === "admin" && (
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Hidden by a moderator.</p>
           )}
@@ -309,14 +316,23 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
                 action={pending}
                 onDone={(ok) => {
                   setPending(null);
-                  if (ok) setPlate({ ...p, hidden: !p.hidden });
+                  if (ok) void loadPlateCard(p.id).then((fresh) => fresh && setPlate(fresh));
                 }}
               />
               <button
                 type="button"
                 onClick={() =>
                   setPending(
-                    p.hidden
+                    p.removed_at
+                      ? {
+                          title: `Restore “${p.design_name}”`,
+                          blurb:
+                            "Only if the design is still on Displate. Every plate of this design comes back, its suggesters are told, and the design isn't checked again.",
+                          confirmLabel: "Restore plate",
+                          placeholder: "How you checked it's still on Displate",
+                          run: (why) => restorePlate(p.id, why),
+                        }
+                      : p.hidden
                       ? {
                           title: `Unhide “${p.design_name}”`,
                           blurb: "It goes back in the gallery and on set pages.",
@@ -334,7 +350,7 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
                 }
                 className="h-9 rounded-full border border-line bg-surface px-4 text-sm font-semibold hover:border-ink"
               >
-                {p.hidden ? "Unhide (admin)" : "Hide (admin)"}
+                {p.removed_at ? "Restore (admin)" : p.hidden ? "Unhide (admin)" : "Hide (admin)"}
               </button>
             </div>
           )}
@@ -359,7 +375,7 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
           )}
 
           <div className="text-sm text-muted">
-            {user && !p.is_mine && !p.hidden && !reported && !reporting && (
+            {user && !p.is_mine && !p.hidden && !p.removed_at && !reported && !reporting && (
               <button type="button" onClick={() => setReporting(true)} className="font-medium hover:text-ink">
                 Report this plate
               </button>

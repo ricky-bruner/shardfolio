@@ -26,6 +26,8 @@ export type PlateCard = {
   layout: Placement[];
   /** The collector approved as the design's Displate artist (null before the migration). */
   artist_username?: string | null;
+  /** When Displate removed the design and the plate was hidden (authors and admins only see it). */
+  removed_at?: string | null;
 };
 
 export type PlateSize = "M" | "L" | "XL";
@@ -166,7 +168,7 @@ export async function savePlate(id: number | null, d: PlateDraft): Promise<{ id:
   if (error) {
     // The database's own messages are written for people (username, limits,
     // a design already suggested for a set); others get a general one.
-    const known = /username|Too many|already a backing plate|at least one set|at most/i.test(error.message);
+    const known = /username|Too many|already a backing plate|at least one set|at most|removed this design/i.test(error.message);
     return { error: known ? error.message : "Couldn’t save the plate. Check it and try again." };
   }
   return { id: data as number };

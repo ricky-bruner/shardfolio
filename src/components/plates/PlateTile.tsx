@@ -50,9 +50,9 @@ export function PlateTile({
           className="max-h-full max-w-full rounded-sm object-contain shadow-[0_10px_30px_rgb(0_0_0/0.45)] transition-transform group-hover:scale-[1.02]"
         />
         )}
-        {showStatus && plate.hidden && (
+        {showStatus && (plate.removed_at || plate.hidden) && (
           <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-ink">
-            Hidden by a moderator
+            {plate.removed_at ? "Removed by Displate" : "Hidden by a moderator"}
           </span>
         )}
       </div>

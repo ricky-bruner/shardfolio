@@ -300,3 +300,28 @@ export async function markWarningsSeen() {
   const { error } = await supabase.rpc("mark_interest_warnings_seen");
   if (!error) await refreshUnread();
 }
+
+// ---- Notices from Shardfolio (removed and restored plates, artist link reviews)
+
+export type NoticeKind = "plate_removed" | "plate_restored" | "artist_approved" | "artist_rejected";
+export type Notice = {
+  id: number;
+  kind: NoticeKind;
+  plate_id: number | null;
+  /** The design's name, or the artist name. */
+  subject: string | null;
+  note: string | null;
+  seen: boolean;
+  created_at: string;
+};
+
+/** Your notices, newest first (none before the migration). */
+export async function loadNotices(): Promise<Notice[]> {
+  const { data, error } = await supabase.rpc("my_notices");
+  return error ? [] : ((data ?? []) as Notice[]);
+}
+
+export async function markNoticesSeen() {
+  const { error } = await supabase.rpc("mark_notices_seen");
+  if (!error) await refreshUnread();
+}

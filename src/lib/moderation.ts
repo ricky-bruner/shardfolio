@@ -431,3 +431,41 @@ export async function setPlateHidden(plateId: number, hide: boolean, why: string
   const { error } = await supabase.rpc("admin_hide_plate", { plate: plateId, hide, why });
   return fail(error);
 }
+
+// ---- Plates of designs Displate removed (the daily link check)
+
+export type RemovedPlate = {
+  plate_id: number;
+  removed_at: string;
+  design_name: string;
+  displate_id: number;
+  image_url: string;
+  author_id: string;
+  author_username: string | null;
+};
+export type LinkCheckRun = {
+  started_at: string;
+  finished_at: string;
+  checked: number | null;
+  missing: number | null;
+  removed: number | null;
+  skipped: number | null;
+  error: string | null;
+};
+export type LinkChecks = { removed: RemovedPlate[]; missing: number; runs: LinkCheckRun[] };
+
+/** Removed plates and recent check runs; null before the migration. */
+export async function loadLinkChecks(): Promise<LinkChecks | null> {
+  const { data, error } = await supabase.rpc("admin_link_checks");
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(error.message);
+  }
+  return data as LinkChecks;
+}
+
+/** Put back a plate the check took down (and every plate of its design); its design isn't checked again. */
+export async function restorePlate(plateId: number, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_restore_plate", { plate: plateId, why });
+  return fail(error);
+}

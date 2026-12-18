@@ -397,3 +397,37 @@ export async function warnContacts(id: string, why: string): Promise<string | nu
   const { error } = await supabase.rpc("admin_warn_contacts", { target: id, why });
   return fail(error);
 }
+
+// --- Backing plates ------------------------------------------------------------
+
+export type PlateReport = {
+  plate_id: number;
+  design_name: string;
+  image_url: string;
+  hidden: boolean;
+  author_id: string;
+  author_username: string | null;
+  reports: { reason: string; reporter: string | null; created_at: string }[];
+  last_reported_at: string;
+};
+
+/** Reported backing plates (none before the backing plates migration). */
+export async function loadPlateReports(): Promise<PlateReport[]> {
+  const { data, error } = await supabase.rpc("admin_plate_reports");
+  if (error) {
+    if (error.code === "PGRST202") return [];
+    throw new Error(error.message);
+  }
+  return data as PlateReport[];
+}
+
+export async function dismissPlateReports(plateId: number, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_dismiss_plate_reports", { plate: plateId, why });
+  return fail(error);
+}
+
+/** Take a plate down (clearing its reports), or put it back. */
+export async function setPlateHidden(plateId: number, hide: boolean, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_hide_plate", { plate: plateId, hide, why });
+  return fail(error);
+}

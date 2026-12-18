@@ -6,6 +6,7 @@ import { MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { FinishChips } from "./FinishChips";
 import { KnownMisprints, MisprintChip } from "./Misprints";
 import { OwnControls, OwnedMark } from "./OwnControls";
+import { SetPlates } from "./plates/SetPlates";
 import { BandStat, PageBand } from "./PageBand";
 import { SetProgressBadge } from "./SetProgressBadge";
 import { pickFeatured, ShardFan } from "./ShardFan";
@@ -107,6 +108,7 @@ export function SetPageView({ set }: { set: CatalogSet }) {
       <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
         {set.multiFinish ? <RarityRows set={set} /> : <ShardGrid shards={set.shards} />}
         <KnownMisprints shards={set.shards} />
+        {set.shards[0] && <SetPlates setId={set.shards[0].set_id} setSlug={set.slug} shards={set.shards} />}
       </div>
     </main>
   );

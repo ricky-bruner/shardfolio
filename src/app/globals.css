@@ -232,6 +232,38 @@ body {
   animation: sheen-pass 1.4s ease-in-out 2 alternate;
 }
 
+/* Commons: no holo, just a faint band of white light passing over once, so
+   the textured metal reads as a surface. Slower and softer than the holo
+   sheen, and it only goes one way. */
+.shard-frame[data-rarity="C"]::after,
+.plate-shard[data-rarity="C"]::after {
+  mix-blend-mode: soft-light;
+  background-image: linear-gradient(
+    115deg,
+    transparent 25%,
+    rgb(255 255 255 / 0.35) 42%,
+    rgb(255 255 255 / 0.5) 50%,
+    rgb(255 255 255 / 0.35) 58%,
+    transparent 75%
+  );
+}
+
+@keyframes light-pass {
+  from {
+    opacity: 1;
+    background-position: 100% 100%;
+  }
+  to {
+    opacity: 1;
+    background-position: 0% 0%;
+  }
+}
+
+.group:hover .shard-frame[data-rarity="C"]::after,
+.sheen-play .shard-frame[data-rarity="C"]::after {
+  animation: light-pass 1.8s ease-in-out 1;
+}
+
 /* Lists inside the Privacy and Terms pages. */
 .legal-body ul {
   list-style: disc;
@@ -445,7 +477,141 @@ body {
   transform: none !important;
 }
 
+/* Shards on a backing-plate mockup (PlateMockup): no frames, so they look
+   like the real cards on the wall, but Rares and Ultra-Rares keep the
+   catalog's sheen (and Ultra-Rares a soft glow). The sheen sweeps across
+   each holo shard in turn when the plate comes into view (.sheen-play, with
+   --sheen-delay for the turn) and again on hover. Separate keyframes for the
+   two so hovering replays it; never while a card is being dragged. */
+.plate-shard[data-rarity="U"] {
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.45),
+    0 0 14px -3px rgb(214 168 60 / 0.65);
+}
+
+.plate-shard[data-rarity="U"][data-finish="chrome"] {
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.45),
+    0 0 14px -3px rgb(190 205 222 / 0.65);
+}
+
+/* Too small to glow without smudging. */
+.plate-mini .plate-shard[data-rarity="U"] {
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.45);
+}
+
+.plate-shard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background-size: 300% 300%;
+  background-position: 100% 100%;
+}
+
+.plate-shard[data-rarity="R"]::after {
+  mix-blend-mode: color-dodge;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(127 211 255 / 0.55) 40%,
+    rgb(182 156 255 / 0.55) 45%,
+    rgb(255 154 213 / 0.55) 50%,
+    rgb(255 224 138 / 0.55) 55%,
+    rgb(138 255 198 / 0.55) 60%,
+    transparent 70%
+  );
+}
+
+.plate-shard[data-rarity="U"]::after {
+  mix-blend-mode: overlay;
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 243 196 / 0.7) 45%,
+    rgb(242 207 107 / 0.8) 50%,
+    rgb(255 243 196 / 0.7) 55%,
+    transparent 70%
+  );
+}
+
+.plate-shard[data-rarity="U"][data-finish="chrome"]::after {
+  background-image: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.7) 45%,
+    rgb(214 222 230 / 0.8) 50%,
+    rgb(255 255 255 / 0.7) 55%,
+    transparent 70%
+  );
+}
+
+@keyframes plate-sheen-in {
+  from {
+    opacity: 1;
+    background-position: 100% 100%;
+  }
+  to {
+    opacity: 1;
+    background-position: 0% 0%;
+  }
+}
+
+@keyframes plate-sheen-hover {
+  from {
+    opacity: 1;
+    background-position: 100% 100%;
+  }
+  to {
+    opacity: 1;
+    background-position: 0% 0%;
+  }
+}
+
+.sheen-play .plate-shard[data-rarity="R"]::after,
+.sheen-play .plate-shard[data-rarity="U"]::after {
+  animation: plate-sheen-in 1.4s ease-in-out var(--sheen-delay, 0s) 2 alternate;
+}
+
+.plate-shard[data-rarity="R"]:hover::after,
+.plate-shard[data-rarity="U"]:hover::after,
+.group:hover .plate-shard[data-rarity="R"]::after,
+.group:hover .plate-shard[data-rarity="U"]::after {
+  animation: plate-sheen-hover 1.4s ease-in-out 2 alternate;
+}
+
+@keyframes light-pass-in {
+  from {
+    opacity: 1;
+    background-position: 100% 100%;
+  }
+  to {
+    opacity: 1;
+    background-position: 0% 0%;
+  }
+}
+
+.sheen-play .plate-shard[data-rarity="C"]::after {
+  animation: light-pass-in 1.8s ease-in-out var(--sheen-delay, 0s) 1;
+}
+
+.plate-shard[data-rarity="C"]:hover::after,
+.group:hover .plate-shard[data-rarity="C"]::after {
+  animation: light-pass 1.8s ease-in-out 1;
+}
+
+.plate-dragging .plate-shard,
+.plate-dragging .plate-shard::after {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .plate-shard,
+  .plate-shard::after {
+    animation: none !important;
+  }
   .shard-frame,
   .group:hover .shard-frame {
     transition: none;

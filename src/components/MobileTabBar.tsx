@@ -12,7 +12,7 @@ const TABS = [
     href: "/community/",
     label: "Community",
     icon: CommunityIcon,
-    match: (p: string) => /^\/(community|ideas|collector)\//.test(p),
+    match: (p: string) => /^\/(community|ideas|plates|collector)\//.test(p),
   },
   { href: "/market/", label: "Market", icon: MarketIcon, match: (p: string) => p.startsWith("/market/") },
 ];

@@ -5,34 +5,41 @@ import { useCallback, useEffect, useState } from "react";
 import { formatMoney } from "@/lib/ebay";
 import {
   dismissIdeaReports,
+  dismissPlateReports,
   isOutlier,
   loadIdeaReports,
+  loadPlateReports,
   loadRecentSales,
   removeContent,
+  setPlateHidden,
   shortDate,
   type IdeaReport,
+  type PlateReport,
   type RecentSale,
 } from "@/lib/moderation";
+import { platePath, plateImage } from "@/lib/plates";
 import { CollectorReports } from "./CollectorReports";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
   "h-7 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:border-ink disabled:opacity-50";
 
-/** What needs a moderator: reported set ideas, and sale reports that look off. */
+/** What needs a moderator: reported collectors, set ideas and backing plates, and sale reports that look off. */
 export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string) => void }) {
   const [pending, setPending] = useState<PendingAction | null>(null);
   const [ideas, setIdeas] = useState<IdeaReport[] | null>(null);
   const [sales, setSales] = useState<RecentSale[] | null>(null);
+  const [plates, setPlates] = useState<PlateReport[] | null>(null);
   const [days, setDays] = useState(30);
   const [onlyOdd, setOnlyOdd] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(() => {
-    Promise.all([loadIdeaReports(), loadRecentSales(days)])
-      .then(([i, s]) => {
+    Promise.all([loadIdeaReports(), loadRecentSales(days), loadPlateReports()])
+      .then(([i, s, p]) => {
         setIdeas(i);
         setSales(s);
+        setPlates(p);
       })
       .catch((e) => setError(e.message));
   }, [days]);
@@ -40,7 +47,7 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
   useEffect(reload, [reload]);
 
   const collectors = <CollectorReports onOpenCollector={onOpenCollector} />;
-  if (error || !ideas || !sales) {
+  if (error || !ideas || !sales || !plates) {
     return (
       <div className="space-y-8">
         {collectors}
@@ -139,6 +146,98 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
                           confirmLabel: "Dismiss",
                           reasonOptional: true,
                           run: (why) => dismissIdeaReports(r.idea_id, why),
+                        })
+                      }
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="font-display text-2xl font-bold">Reported backing plates</h2>
+        <p className="mt-1 max-w-2xl text-sm text-muted">
+          Collectors report plates from the plate&rsquo;s page. Hide one that breaks the Terms or isn&rsquo;t a real
+          Displate, or dismiss the reports if it&rsquo;s fine.
+        </p>
+        {plates.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-line p-6 text-sm text-muted">No open reports.</p>
+        ) : (
+          <ul className="mt-4 space-y-3">
+            {plates.map((r) => (
+              <li key={r.plate_id} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={plateImage(r.image_url, 160)}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-20 w-20 shrink-0 rounded-lg bg-night object-contain"
+                />
+                <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p>
+                      <Link href={platePath(r.plate_id)} className="font-semibold hover:underline">
+                        {r.design_name}
+                      </Link>
+                      <span className="text-sm text-muted">
+                        {" "}
+                        suggested by{" "}
+                        <button
+                          type="button"
+                          onClick={() => onOpenCollector(r.author_id)}
+                          className="font-medium text-accent hover:underline"
+                        >
+                          {r.author_username ? `@${r.author_username}` : "a collector"}
+                        </button>
+                        {r.hidden && " · already hidden"}
+                      </span>
+                    </p>
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {r.reports.map((rep, n) => (
+                        <li key={n}>
+                          &ldquo;{rep.reason}&rdquo;
+                          <span className="text-muted">
+                            {" "}
+                            · {rep.reporter ? `@${rep.reporter}` : "a collector"} · {shortDate(rep.created_at)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="flex gap-2">
+                    {!r.hidden && (
+                      <button
+                        type="button"
+                        className={`${SMALL_BTN} border-red-300 text-red-700 hover:border-red-600`}
+                        onClick={() =>
+                          setPending({
+                            title: `Hide “${r.design_name}”`,
+                            blurb:
+                              "Only its author and admins will see it, and its reports are cleared. You can unhide it from the plate's page.",
+                            confirmLabel: "Hide plate",
+                            danger: true,
+                            run: (why) => setPlateHidden(r.plate_id, true, why),
+                          })
+                        }
+                      >
+                        Hide
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={SMALL_BTN}
+                      onClick={() =>
+                        setPending({
+                          title: "Dismiss these reports",
+                          blurb: "The plate stays up and its reports are cleared.",
+                          confirmLabel: "Dismiss",
+                          reasonOptional: true,
+                          run: (why) => dismissPlateReports(r.plate_id, why),
                         })
                       }
                     >

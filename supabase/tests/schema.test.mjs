@@ -1249,6 +1249,107 @@ await db.exec(`delete from public.news_posts where slug in ('draft-post', 'later
 ok('admins can delete posts', (await db.query(`select count(*)::int n from public.news_posts`)).rows[0].n === 1);
 
 await asOwner();
+console.log('\nbacking plates');
+const NONAME = '00000000-0000-0000-0000-0000000000e0';
+const BEA = '00000000-0000-0000-0000-0000000000be';
+await db.exec(`
+  insert into auth.users (id) values ('${NONAME}');
+  insert into auth.users (id) values ('${BEA}');
+  update public.profiles set username = 'bea' where id = '${BEA}';
+  insert into public.design_refs (displate_id, name, artist_name, artist_nick, image_url)
+    values (9001, 'Night Skyline', 'Some Artist', 'someartist', 'https://cdn.displate.com/artwork/270x380/a.jpg'),
+           (9002, 'Purple Haze', 'Other Artist', 'other', 'https://cdn.displate.com/artwork/270x380/b.jpg');
+  insert into public.sets (series_id, creator_id, name, slug)
+    select series_id, creator_id, 'Second Set', 'second-set' from public.sets where slug = 'cyberpunk-2077-neo-futures';
+`);
+const D1 = (await db.query(`select id from public.design_refs where displate_id = 9001`)).rows[0].id;
+const D2 = (await db.query(`select id from public.design_refs where displate_id = 9002`)).rows[0].id;
+const S1 = (await db.query(`select id from public.sets where slug = 'cyberpunk-2077-neo-futures'`)).rows[0].id;
+const S2 = (await db.query(`select id from public.sets where slug = 'second-set'`)).rows[0].id;
+const save = (plate, design, sets, extra = {}) => {
+  const o = { size: 'M', finish: 'matte', orientation: 'landscape', tags: '{dark}', note: 'Purple sky', ...extra };
+  return `select public.save_backing_plate(${plate ?? 'null'}, ${design}, '${o.size}', '${o.finish}',
+    '${o.orientation}', '${o.tags}', '${o.note}', array[${sets.join(',')}]::bigint[]) id`;
+};
+
+await as('authenticated', ALICE);
+const PLATE = (await db.query(save(null, D1, [S1, S2]))).rows[0].id;
+ok('a collector can add a plate for several sets',
+  (await db.query(`select cardinality(set_ids) n from public.backing_plate_cards where id = ${PLATE}`)).rows[0]?.n === 2);
+await errs('a plate needs a set', save(null, D2, []), 'at least one set');
+await errs('tags come from the list', save(null, D2, [S1], { tags: '{spooky}' }), 'check');
+await errs('at most three tags', save(null, D2, [S1], { tags: '{dark,bright,retro,minimal}' }), 'check');
+await errs('sizes are M, L or XL', save(null, D2, [S1], { size: 'XXL' }), 'check');
+await db.query(save(PLATE, D1, [S1], { size: 'XL', note: 'Edited' }));
+const edited = (await db.query(`select size, note, set_ids from public.backing_plate_cards where id = ${PLATE}`)).rows[0];
+ok('authors can edit a plate and its sets', edited.size === 'XL' && edited.note === 'Edited' && edited.set_ids.length === 1,
+  JSON.stringify(edited));
+const withLayout = (layout) => `select public.save_backing_plate(${PLATE}, ${D1}, 'XL', 'matte', 'landscape', '{dark}', 'Edited',
+  array[${S1}]::bigint[], '${JSON.stringify(layout)}'::jsonb)`;
+await db.query(withLayout([{ s: 1, x: 0.1, y: 0.2 }, { s: 2, x: 0.5, y: 0.5 }]));
+const laid = (await db.query(`select layout from public.backing_plate_cards where id = ${PLATE}`)).rows[0].layout;
+ok('a plate keeps its shard layout', laid.length === 2 && laid[1].x === 0.5, JSON.stringify(laid));
+await errs('layout positions stay on the plate', withLayout([{ s: 1, x: 1.5, y: 0 }]), 'check');
+await errs('layout entries are only shard and position', withLayout([{ s: 1, x: 0, y: 0, img: 'x' }]), 'check');
+await errs('layouts are lists', withLayout({ s: 1 }), 'check');
+await errs('layouts hold at most 40 shards', withLayout(Array.from({ length: 41 }, (_, i) => ({ s: i, x: 0, y: 0 }))), 'check');
+ok('saving without a layout keeps the plate valid', (await db.query(save(PLATE, D1, [S1], { size: 'XL', note: 'Edited' }))).rows[0].id === PLATE);
+await errs('authors cannot like their own plate', `insert into public.backing_plate_likes (user_id, plate_id) values ('${ALICE}', ${PLATE})`, 'row-level');
+
+await as('anon');
+const anonPlate = (await db.query(`select author_username, design_name, image_url, like_count from public.backing_plate_cards`)).rows;
+ok('visitors see plates with their design and author', anonPlate.length === 1 && anonPlate[0].author_username === 'alice'
+  && anonPlate[0].design_name === 'Night Skyline', JSON.stringify(anonPlate));
+await errs('visitors cannot add plates', save(null, D2, [S1]), 'permission');
+
+await as('authenticated', BEA);
+await errs('the same design cannot be suggested twice for a set', save(null, D1, [S1]), 'already a backing plate idea');
+ok('but it can for another set', (await db.query(save(null, D1, [S2]))).rows[0].id > 0);
+await errs('others cannot edit a plate', save(PLATE, D1, [S1], { note: 'Mine now' }), 'No such plate');
+await errs('collectors cannot unhide or hide plates directly', `update public.backing_plates set hidden = true where id = ${PLATE}`, 'permission');
+await db.exec(`delete from public.backing_plates where id = ${PLATE}`);
+await db.exec(`insert into public.backing_plate_likes (user_id, plate_id) values ('${BEA}', ${PLATE})`);
+const liked = (await db.query(`select like_count, liked_by_me from public.backing_plate_cards where id = ${PLATE}`)).rows[0];
+ok('others cannot delete a plate, but can like it', liked?.like_count === 1 && liked.liked_by_me === true, JSON.stringify(liked));
+await db.exec(`insert into public.backing_plate_reports (plate_id, reporter_id, reason) values (${PLATE}, '${BEA}', 'Not a Displate')`);
+await errs('admin tools are for admins', `select public.admin_hide_plate(${PLATE}, true, 'x')`, 'admin');
+
+await as('authenticated', ALICE);
+ok('likes stay private', (await db.query(`select count(*)::int n from public.backing_plate_likes`)).rows[0].n === 0);
+ok('reporters stay private', (await db.query(`select count(*)::int n from public.backing_plate_reports`)).rows[0].n === 0);
+
+await as('authenticated', NONAME);
+await errs('adding a plate needs a username', save(null, D2, [S1]), 'username');
+
+await as('authenticated', ADMIN);
+const preports = (await db.query(`select * from public.admin_plate_reports()`)).rows;
+ok('admins see plate reports', preports.length === 1 && preports[0].plate_id === PLATE && preports[0].reports[0].reporter === 'bea',
+  JSON.stringify(preports));
+await db.exec(`select public.admin_hide_plate(${PLATE}, true, 'Not a real Displate')`);
+ok('hiding clears reports and is logged',
+  (await db.query(`select count(*)::int n from public.backing_plate_reports`)).rows[0].n === 0
+  && (await db.query(`select count(*)::int n from public.moderation_actions where action = 'remove' and details->>'kind' = 'plate'`)).rows[0].n === 1);
+await as('anon');
+ok('hidden plates leave the gallery',
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where id = ${PLATE}`)).rows[0].n === 0);
+await as('authenticated', ALICE);
+ok('their author still sees a hidden plate',
+  (await db.query(`select hidden from public.backing_plate_cards where id = ${PLATE}`)).rows[0]?.hidden === true);
+await as('authenticated', BEA);
+ok('a hidden plate frees its design for that set', (await db.query(save(null, D1, [S1]))).rows[0].id > 0);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_set_suspended('${ALICE}', true, 'Testing plates')`);
+await db.exec(`select public.admin_hide_plate(${PLATE}, false, 'Restored')`);
+await as('anon');
+ok("a suspended collector's plates are hidden",
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where author_username = 'alice'`)).rows[0].n === 0);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_set_suspended('${ALICE}', false, 'Test over')`);
+await as('anon');
+ok('restored plates come back',
+  (await db.query(`select count(*)::int n from public.backing_plate_cards where id = ${PLATE}`)).rows[0].n === 1);
+
+await asOwner();
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

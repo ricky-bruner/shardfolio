@@ -98,7 +98,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   return (
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
-        <div>
+        <div className="min-w-0">
           <CommunityTabs active="collectors" />
           <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Collectors
@@ -118,17 +118,20 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
       <div className="mx-auto grid max-w-7xl gap-8 px-4 pt-5 pb-12 sm:pt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
-          <div className="flex items-center gap-2 sm:flex-wrap sm:justify-between sm:gap-3">
+          {/* Signed in there are three controls: search gets its own row. */}
+          <div className={`flex items-center gap-2 sm:flex-wrap sm:justify-between sm:gap-3 ${follows.signedIn ? "flex-wrap" : ""}`}>
             <input
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Find a collector"
               aria-label="Find a collector by name"
-              className="h-10 min-w-0 flex-1 rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft sm:w-full sm:max-w-xs sm:flex-none"
+              className={`h-10 min-w-0 rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft ${
+                follows.signedIn ? "w-full" : "flex-1 sm:w-full sm:max-w-xs sm:flex-none"
+              }`}
             />
             {follows.signedIn && (
-              <div role="group" aria-label="Whose collections" className="flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1">
+              <div role="group" aria-label="Whose collections" className="flex shrink-0 gap-1 rounded-full border border-line bg-surface p-1 sm:order-last">
                 <Chip active={!showFollowing} onClick={() => setOnlyFollowing(false)}>
                   Everyone
                 </Chip>
@@ -138,7 +141,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
               </div>
             )}
             <PhoneSelect
-              className="w-40 shrink-0"
+              className={follows.signedIn ? "min-w-0 flex-1" : "w-40 shrink-0"}
               label="Sort collectors"
               value={activeSort}
               onChange={setSort}
@@ -265,11 +268,11 @@ export function CollectorTile({
   const name = card.display_name || `@${card.username}`;
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border border-line bg-surface ${
+      className={`group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface ${
         preview ? "shadow-lg" : "transition-shadow hover:shadow-lg"
       }`}
     >
-      <div className="relative h-56 overflow-hidden" style={{ background: cardBackgroundCss(card.card_background) }}>
+      <div className="relative h-56 shrink-0 overflow-hidden" style={{ background: cardBackgroundCss(card.card_background) }}>
         {plates.length > 0 ? (
           <MiniShowcase
             shards={plates}
@@ -285,39 +288,45 @@ export function CollectorTile({
           </span>
         )}
       </div>
-      <div className="flex items-start gap-3 p-4">
-        <Avatar name={card.display_name || card.username} size={38} />
-        <div className="min-w-0 flex-1">
-          <h3 className={`truncate font-semibold ${preview ? "" : "group-hover:text-accent"}`} title={name}>
-            {name}
-          </h3>
-          <p className="truncate text-xs text-muted">
-            {card.display_name ? `@${card.username} · ` : ""}active {timeAgo(card.last_active_at)}
-          </p>
-          <p className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-            <span>
-              <strong className="tabular-nums">{card.unique_owned}</strong> shards
-            </span>
-            <span>
-              <strong className="tabular-nums">{card.sets_complete}</strong> sets complete
-            </span>
-            {card.idea_count > 0 && (
-              <span>
-                <strong className="tabular-nums">{card.idea_count}</strong> idea{card.idea_count === 1 ? "" : "s"}
-              </span>
-            )}
-          </p>
-          {match && (match.forYou.length > 0 || match.fromYou.length > 0) && (
-            <p
-              className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"
-              title="Their spares on your wishlist · your spares on their wishlist"
-            >
-              <TradeIcon className="size-3.5" />
-              {match.forYou.length} for you · {match.fromYou.length} for them
-            </p>
-          )}
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex items-center gap-3">
+          <Avatar name={card.display_name || card.username} size={38} />
+          <div className="min-w-0 flex-1">
+            <h3 className={`truncate font-semibold ${preview ? "" : "group-hover:text-accent"}`} title={name}>
+              {name}
+            </h3>
+            {card.display_name && <p className="truncate text-xs text-muted">@{card.username}</p>}
+          </div>
         </div>
-        {!isMe && !preview && <FollowButton username={card.username} className="relative z-[3] shrink-0" />}
+        <p className="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+          <span>
+            <strong className="tabular-nums">{card.unique_owned}</strong> shard{card.unique_owned === 1 ? "" : "s"}
+          </span>
+          <span>
+            <strong className="tabular-nums">{card.sets_complete}</strong> set{card.sets_complete === 1 ? "" : "s"} complete
+          </span>
+          {card.idea_count > 0 && (
+            <span>
+              <strong className="tabular-nums">{card.idea_count}</strong> idea{card.idea_count === 1 ? "" : "s"}
+            </span>
+          )}
+        </p>
+        {match && (match.forYou.length > 0 || match.fromYou.length > 0) && (
+          <p
+            className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-700"
+            title="Their spares on your wishlist · your spares on their wishlist"
+          >
+            <TradeIcon className="size-3.5 shrink-0" />
+            {match.forYou.length} for you · {match.fromYou.length} for them
+          </p>
+        )}
+        {/* Pinned to the bottom, so buttons line up across a row of cards. */}
+        <div className="mt-auto pt-3">
+          <div className="flex min-h-8 items-center justify-between gap-3">
+            <p className="min-w-0 truncate text-xs text-muted">Active {timeAgo(card.last_active_at)}</p>
+            {!isMe && !preview && <FollowButton username={card.username} className="relative z-[3] shrink-0" />}
+          </div>
+        </div>
       </div>
       {/* One link over the whole tile; the showcase's own plate links are inert. */}
       {!preview && (

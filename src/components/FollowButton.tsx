@@ -61,6 +61,7 @@ export function FollowButton({
           e.preventDefault();
           e.stopPropagation();
           setError(null);
+          setHover(false); // say what just changed; "Unfollow" waits for the next hover
           const err = await setFollowing(username, !on);
           if (err) setError(err);
         }}

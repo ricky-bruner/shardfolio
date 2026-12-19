@@ -46,7 +46,7 @@ export function AdminView() {
   return (
     <>
       <PageBand className="py-6 sm:py-10">
-        <div role="tablist" aria-label="Admin sections" className="inline-flex gap-1 rounded-full border border-white/15 bg-white/5 p-1">
+        <div role="tablist" aria-label="Admin sections" className="inline-flex max-w-full overflow-x-auto rounded-full border border-white/15 bg-white/5 p-1 [scrollbar-width:none] sm:gap-1">
           {(
             [
               ["catalog", "Catalog"],
@@ -66,7 +66,7 @@ export function AdminView() {
               role="tab"
               aria-selected={tab === key}
               onClick={() => setTab(key)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
+              className={`shrink-0 rounded-full px-2 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors min-[375px]:px-2.5 sm:px-4 sm:text-sm ${
                 tab === key ? "bg-white text-ink" : "text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >

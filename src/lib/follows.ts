@@ -59,7 +59,7 @@ export function useFollowing() {
     } else if (state.userId !== userId) {
       void load(userId);
     }
-  }, [ready, userId]);
+  }, [ready, userId, s.userId]); // s.userId: load again if the store was emptied
 
   const isFollowing = useCallback((username: string) => s.usernames.has(username), [s.usernames]);
   return {

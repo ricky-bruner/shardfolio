@@ -56,12 +56,15 @@ async function getXml(url: string) {
   return await res.text();
 }
 
-/** Edition numbers in the sitemaps: all of them, or just the latest months. */
+/**
+ * Edition numbers in the sitemaps: all of them, or the latest year's. A drop
+ * is filed under the month its art was uploaded, often months before it sells.
+ */
 async function findEditions(all: boolean): Promise<number[]> {
   const months = parseSitemapIndex(await getXml(SITEMAPS));
   if (months.length === 0) throw new Error("Displate's limited-edition sitemap is empty or has changed");
   const ids: number[] = [];
-  for (const url of all ? months : months.slice(-3)) {
+  for (const url of all ? months : months.slice(-12)) {
     ids.push(...parseSitemap(await getXml(url)));
     await sleep(250);
   }

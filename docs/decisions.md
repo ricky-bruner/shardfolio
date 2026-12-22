@@ -282,8 +282,9 @@ totals, progress and trade matching.
 - **Source:** Displate's public sitemaps and edition pages, read by the
   `edition-sync` Edge Function every hour (`edition_queue` holds what's left to
   read; `edition_sync_runs` is the log). Current drops are read once a day,
-  sold out ones never again. Any edition page lists what's on sale and coming
-  up, which is how new drops are found; the sitemaps lag behind.
+  sold out ones never again. New drops are found from what every edition
+  page lists as on sale or coming up, and from the last twelve sitemaps (a
+  drop is filed under the month its art was uploaded, often months earlier).
 - **Facts only** (`editions`): name, maker, tier, run, dates, size, price and
   finishes. No Displate descriptions or images are copied; art is linked from
   their CDN, which has editions at 280x392, 560x784 and 2880x4032 only.

@@ -1507,6 +1507,69 @@ await db.exec(`insert into public.artist_links (user_id, artist_nick) values ('$
   insert into public.notices (user_id, kind, subject) values ('${ALICE}', 'plate_removed', 'Night Skyline');`);
 }
 
+console.log('\nlimited editions: sync, access and admin corrections');
+{
+const ED = { displate_id: 7154557, title: 'Atropos (3 out of 3)', tier: 'ultra', maker_name: 'Anna Podedworna', maker_nick: 'akreon',
+  licensed: false, run_size: 300, amount_left: 12, status: 'active', released_at: '2024-03-03T23:00:00Z', ends_at: null, size_code: 'L',
+  long_cm: 67.5, short_cm: 48, orientation: 'portrait', price_cents: 29900, currency: 'USD', features: ['3D-printed wolves', "Gold 'glitter'"],
+  image_url: 'https://cdn.displate.com/static.displate.com/560x784/limited/2024-02-26/ed8a_f671.jpg' };
+const saveEd = async (o = {}) => (await db.query(`select public.save_edition($1::jsonb) r`, [JSON.stringify({ ...ED, ...o })])).rows[0].r;
+const plan = async () => (await db.query(`select * from public.edition_sync_plan()`)).rows[0];
+const due = async () => (await db.query(`select array_agg(displate_id::int) ids from public.editions_to_read(30)`)).rows[0].ids ?? [];
+await as('service_role');
+ok('the first run fills and looks for editions', JSON.stringify(await plan()) === '{"fill":true,"discover":true,"rebuild":false}');
+ok('found editions are queued once', (await db.query(`select public.queue_editions(array[7154557, 7154557, 5, 9]) n`)).rows[0].n === 3
+  && (await db.query(`select public.queue_editions(array[5]) n`)).rows[0].n === 0);
+ok('newest waiting first', JSON.stringify(await due()) === '[7154557,9,5]', JSON.stringify(await due()));
+ok('a read edition is added and leaves the queue', (await saveEd()) === 'added' && !(await due()).includes(7154557));
+ok('no rebuild while others wait', (await plan()).rebuild === false && (await plan()).fill === false);
+for (let i = 0; i < 3; i++) await db.exec(`select public.miss_edition(5, '404', true); select public.miss_edition(9, '404', true)`);
+ok('given up after three tries, then a rebuild is due', (await due()).length === 0 && (await plan()).rebuild === true);
+await db.exec(`select public.log_edition_sync_run(now(), true, 3, 1, 2, true, null)`);
+ok('after a run: nothing to look for or rebuild', JSON.stringify(await plan()) === '{"fill":false,"discover":false,"rebuild":false}');
+ok('a second read updates stock but keeps the first price', (await saveEd({ amount_left: 0, status: 'sold_out', price_cents: 1, currency: 'EUR' })) === 'updated');
+await errs('a bad page saves nothing', `select public.save_edition('${JSON.stringify({ ...ED, displate_id: 77, run_size: 0, features: [] })}'::jsonb)`, 'check');
+await errs('images only from Displate', `select public.save_edition('${JSON.stringify({ ...ED, displate_id: 77, features: [], image_url: 'https://evil.example/x.jpg' })}'::jsonb)`, 'check');
+await asOwner();
+const row = (await db.query(`select * from public.editions where displate_id = 7154557`)).rows[0];
+ok('facts saved', row.price_cents === 29900 && row.currency === 'USD' && row.amount_left === 0 && row.features.length === 2, JSON.stringify(row));
+await db.exec(`update public.editions set checked_at = now() - interval '2 days' where displate_id = 7154557`);
+await as('service_role');
+ok('the latest edition is read daily even when sold out', JSON.stringify(await due()) === '[7154557]');
+await saveEd({ displate_id: 8000000, released_at: '2026-12-01T23:00:00Z' });
+ok('older sold out ones are left alone', (await due()).length === 0);
+await db.exec(`select public.miss_edition(8000000, '404', true)`);
+
+await as('anon');
+ok('visitors see editions', (await db.query(`select count(*)::int n from public.editions`)).rows[0].n === 2);
+ok('a page taken down ends its sale', (await db.query(`select status from public.editions where displate_id = 8000000`)).rows[0].status === 'ended');
+await errs('visitors cannot see the queue', `select * from public.edition_queue`, 'permission');
+await errs('visitors cannot sync', `select public.save_edition('{}'::jsonb)`, 'permission');
+await as('authenticated', ALICE);
+await errs('collectors cannot sync', `select public.queue_editions(array[1])`, 'permission');
+await errs('collectors cannot use the admin tools', `select public.admin_edition_sync()`, 'admins');
+await errs('or queue editions', `select public.admin_queue_edition(12)`, 'admins');
+await errs('or add series', `insert into public.edition_series (name) values ('Mine')`, 'row-level');
+await db.exec(`update public.editions set hidden = true`);
+await asOwner();
+ok('collectors cannot hide editions', (await db.query(`select count(*)::int n from public.editions where hidden`)).rows[0].n === 0);
+await as('authenticated', ADMIN);
+await errs('admins cannot change the facts', `update public.editions set run_size = 5 where displate_id = 7154557`, 'permission');
+await db.exec(`insert into public.edition_series (name) values ('The Fates');
+  update public.editions set display_name = 'Atropos', series_no = 3, series_id = (select id from public.edition_series where name = 'The Fates')
+  where displate_id = 7154557; update public.editions set hidden = true where displate_id = 8000000;
+  select public.admin_queue_edition(5);`);
+await errs('an edition already here is not queued', `select public.admin_queue_edition(7154557)`, 'already');
+const s = (await db.query(`select public.admin_edition_sync() s`)).rows[0].s;
+ok('admins see the sync', s.waiting === 1 && s.given_up.length === 1 && s.runs.length === 1, JSON.stringify(s));
+await as('service_role');
+await saveEd({ title: 'Atropos new' });
+await as('anon');
+const kept = (await db.query(`select display_name, series_no, title from public.editions`)).rows;
+ok('corrections survive the sync, and hidden ones are gone', kept.length === 1 && kept[0].display_name === 'Atropos' && kept[0].series_no === 3 && kept[0].title === 'Atropos new', JSON.stringify(kept));
+await asOwner();
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

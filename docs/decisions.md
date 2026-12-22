@@ -273,6 +273,28 @@ completions from before the log started aren't known.
 Following has shipped (see below). Messaging was decided against: interest
 pings hand over a Discord username instead. Held for later: profile comments.
 
+## Limited Editions
+
+Limited and Ultra Limited Edition Displates are kept apart from shards: they
+are numbered runs with no rarity or sets, and mixing them in would muddy
+totals, progress and trade matching.
+
+- **Source:** Displate's public sitemaps and edition pages, read by the
+  `edition-sync` Edge Function every hour (`edition_queue` holds what's left to
+  read; `edition_sync_runs` is the log). Current drops are read once a day,
+  sold out ones never again. Any edition page lists what's on sale and coming
+  up, which is how new drops are found; the sitemaps lag behind.
+- **Facts only** (`editions`): name, maker, tier, run, dates, size, price and
+  finishes. No Displate descriptions or images are copied; art is linked from
+  their CDN, which has editions at 280x392, 560x784 and 2880x4032 only.
+- **Admins correct, never edit facts:** `display_name`, series and hiding are
+  the only columns they can write, and the sync never touches those.
+- **If Displate changes its pages** the parser (`parse.ts`, tested by
+  `npm run test:editions`) refuses them and nothing is saved.
+- **Pages** are built per edition; the sync starts a site rebuild once new
+  ones are in. Stock on built pages is refreshed in the browser.
+- **Dates** are read in Poland's time zone, where drops open at midnight.
+
 ## Market
 
 Shardfolio is the meet-and-greet and the price guide for the shard market;

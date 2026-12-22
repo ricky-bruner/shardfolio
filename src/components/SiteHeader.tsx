@@ -3,6 +3,7 @@ import { UserMenu } from "./UserMenu";
 
 const NAV = [
   { href: "/", label: "Catalog" },
+  { href: "/editions/", label: "Editions" },
   { href: "/collection/", label: "My Collection" },
   { href: "/community/", label: "Community" },
   { href: "/market/", label: "Marketplace" },
@@ -11,17 +12,18 @@ const NAV = [
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-paper/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:gap-6 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 sm:px-6 lg:gap-6">
         <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
           <Logo />
-          <span className="font-display text-xl font-extrabold">Shardfolio</span>
+          {/* Small tablets: the five links need the room, so just the mark. */}
+          <span className="font-display text-xl font-extrabold sm:max-md:sr-only">Shardfolio</span>
         </Link>
-        <nav className="hidden items-center gap-1 text-sm sm:flex">
+        <nav className="hidden items-center text-sm sm:flex lg:gap-1">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
-              className="rounded-full px-3 py-1.5 font-medium whitespace-nowrap text-ink hover:bg-surface"
+              className="rounded-full px-2 py-1.5 font-medium lg:px-3 whitespace-nowrap text-ink hover:bg-surface"
             >
               {n.label}
             </Link>

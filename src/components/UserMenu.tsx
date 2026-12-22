@@ -69,7 +69,7 @@ export function UserMenu() {
         className="flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-sm font-medium hover:bg-surface"
       >
         <Avatar name={name} />
-        <span className="max-w-32 truncate">{name}</span>
+        <span className="max-w-32 truncate sm:max-lg:sr-only">{name}</span>
       </button>
       {open && (
         <div

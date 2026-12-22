@@ -1,0 +1,158 @@
+import type { Metadata, ResolvingMetadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { EditionSale } from "@/components/editions/EditionSale";
+import { EditionTile } from "@/components/editions/EditionTile";
+import { PageBand } from "@/components/PageBand";
+import { displateArtistUrl } from "@/lib/artists";
+import {
+  displateEditionUrl,
+  type Edition,
+  editionDate,
+  editionImage,
+  editionName,
+  editionPreview,
+  editionPrice,
+  EDITIONS_PATH,
+  editionSize,
+  getEditions,
+  TIER_LABEL,
+} from "@/lib/editions";
+import { shareMetadata } from "@/lib/share";
+
+// Static export: one page per edition, made at build time. edition-sync
+// rebuilds the site when it adds new ones.
+export const dynamicParams = false;
+
+// The export needs at least one page here, so with no editions yet this makes
+// a stand-in that is only ever a "not found".
+const NO_EDITIONS = "none-yet";
+
+export async function generateStaticParams() {
+  const editions = await getEditions();
+  return editions.length ? editions.map((e) => ({ id: String(e.displate_id) })) : [{ id: NO_EDITIONS }];
+}
+
+export async function generateMetadata(props: PageProps<"/editions/[id]">, parent: ResolvingMetadata): Promise<Metadata> {
+  const { id } = await props.params;
+  const e = (await getEditions()).find((x) => String(x.displate_id) === id);
+  if (!e) return {};
+  return shareMetadata(
+    `${editionName(e)} · ${e.maker_name}`,
+    `Displate ${TIER_LABEL[e.tier]}, ${e.run_size.toLocaleString("en-US")} made, released ${editionDate(e.released_at)}.`,
+    editionPreview(e),
+    (await parent).openGraph?.images,
+  );
+}
+
+export default async function EditionPage(props: PageProps<"/editions/[id]">) {
+  const { id } = await props.params;
+  const editions = await getEditions();
+  const e = editions.find((x) => String(x.displate_id) === id);
+  if (!e) notFound();
+
+  const name = editionName(e);
+  const series = e.series_id
+    ? editions
+        .filter((x) => x.series_id === e.series_id && x !== e)
+        .sort((a, b) => (a.series_no ?? 99) - (b.series_no ?? 99))
+    : [];
+  const more = editions.filter((x) => x.maker_name === e.maker_name && x !== e && !series.includes(x)).slice(0, 5);
+  const facts: [string, React.ReactNode][] = [
+    ["Tier", TIER_LABEL[e.tier]],
+    ["Run", `${e.run_size.toLocaleString("en-US")} numbered copies`],
+    ["Released", editionDate(e.released_at)],
+    ["Size", editionSize(e)],
+    ["Store price", editionPrice(e)],
+    ["Series", e.series && (e.series_no ? `${e.series.name}, no. ${e.series_no}` : e.series.name)],
+  ];
+
+  return (
+    <main>
+      <PageBand className="py-6 sm:py-10">
+        <Link href={EDITIONS_PATH} className="text-sm font-medium text-white/60 hover:text-white">
+          ← Limited Editions
+        </Link>
+        <div className="mt-5 grid gap-8 md:grid-cols-[minmax(0,24rem)_1fr] md:gap-12">
+          <a
+            href={editionImage(e, "full")}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${name}: see the art full size`}
+            className="mx-auto block w-full max-w-sm"
+          >
+            {/* Plain <img>: the art stays on Displate's CDN. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={editionImage(e)}
+              alt={name}
+              referrerPolicy="no-referrer"
+              className="w-full rounded-lg shadow-[0_20px_60px_rgb(0_0_0/0.5)]"
+            />
+          </a>
+          <div className="min-w-0 self-center">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
+              {!e.licensed && e.maker_nick ? (
+                <a href={displateArtistUrl(e.maker_nick)} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  {e.maker_name} ↗
+                </a>
+              ) : (
+                e.maker_name
+              )}
+            </p>
+            <h1 className="font-display mt-3 text-4xl leading-[1] font-extrabold tracking-tight sm:text-5xl">{name}</h1>
+            <div className="mt-5">
+              <EditionSale editions={[e]} />
+            </div>
+            <dl className="mt-6 grid max-w-lg grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
+              {facts
+                .filter(([, v]) => v)
+                .map(([k, v]) => (
+                  <div key={k} className="contents">
+                    <dt className="text-white/50">{k}</dt>
+                    <dd>{v}</dd>
+                  </div>
+                ))}
+            </dl>
+            {e.features.length > 0 && (
+              <>
+                <h2 className="mt-6 text-sm text-white/50">Special finishes and details</h2>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+                  {e.features.map((f) => (
+                    <li key={f}>{f}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <a
+              href={displateEditionUrl(e.displate_id)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-8 inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
+            >
+              See it on Displate ↗
+            </a>
+          </div>
+        </div>
+      </PageBand>
+      <div className="mx-auto max-w-7xl space-y-10 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <Row title={`More from ${e.series?.name ?? "this series"}`} editions={series} />
+        <Row title={`More from ${e.maker_name}`} editions={more} />
+      </div>
+    </main>
+  );
+}
+
+function Row({ title, editions }: { title: string; editions: Edition[] }) {
+  if (editions.length === 0) return null;
+  return (
+    <section>
+      <h2 className="font-display text-2xl font-bold tracking-tight">{title}</h2>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
+        {editions.map((x) => (
+          <EditionTile key={x.displate_id} edition={x} />
+        ))}
+      </div>
+    </section>
+  );
+}

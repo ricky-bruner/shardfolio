@@ -1,0 +1,238 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Chip } from "@/components/CatalogBrowser";
+import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
+import { BandStat, PageBand } from "@/components/PageBand";
+import { type Edition, type EditionTier, editionName, editionYear } from "@/lib/editions";
+import { timeAgo } from "@/lib/ideas";
+import { EditionTile } from "./EditionTile";
+import { useLiveEditions } from "./useLiveEditions";
+
+type Sort = "new" | "old" | "small";
+type Sale = "" | "open" | "closed";
+
+const GRID = "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5";
+const PAGE = 60;
+
+export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
+  const editions = useLiveEditions(built);
+  const [q, setQ] = useState("");
+  const [tier, setTier] = useState<EditionTier | null>(null);
+  const [maker, setMaker] = useState("");
+  const [year, setYear] = useState("");
+  const [sale, setSale] = useState<Sale>("");
+  const [sort, setSort] = useState<Sort>("new");
+  const [limit, setLimit] = useState(PAGE);
+
+  const active = useMemo(
+    () =>
+      editions
+        .filter((e) => e.status === "active")
+        .sort((a, b) => (a.ends_at ?? "9").localeCompare(b.ends_at ?? "9")),
+    [editions],
+  );
+  const upcoming = useMemo(
+    () => editions.filter((e) => e.status === "upcoming").sort((a, b) => a.released_at.localeCompare(b.released_at)),
+    [editions],
+  );
+  const [brands, artists] = useMemo(() => {
+    const names = (licensed: boolean) =>
+      [...new Set(editions.filter((e) => e.licensed === licensed).map((e) => e.maker_name))].sort((a, b) => a.localeCompare(b));
+    return [names(true), names(false)];
+  }, [editions]);
+  const years = useMemo(
+    () => [...new Set(editions.map((e) => editionYear(e.released_at)))].sort().reverse(),
+    [editions],
+  );
+
+  const shown = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    const list = editions.filter(
+      (e) =>
+        (!tier || e.tier === tier) &&
+        (!maker || e.maker_name === maker) &&
+        (!year || editionYear(e.released_at) === year) &&
+        (!sale || (sale === "open") === (e.status === "active" || e.status === "upcoming")) &&
+        (!term || [editionName(e), e.title, e.maker_name, e.series?.name ?? ""].some((t) => t.toLowerCase().includes(term))),
+    );
+    const by: Record<Sort, (a: Edition, b: Edition) => number> = {
+      new: (a, b) => b.released_at.localeCompare(a.released_at),
+      old: (a, b) => a.released_at.localeCompare(b.released_at),
+      small: (a, b) => a.run_size - b.run_size || b.released_at.localeCompare(a.released_at),
+    };
+    return list.sort(by[sort]);
+  }, [editions, q, tier, maker, year, sale, sort]);
+
+  const filtered = !!(q.trim() || tier || maker || year || sale);
+  const clear = () => {
+    setQ("");
+    setTier(null);
+    setMaker("");
+    setYear("");
+    setSale("");
+  };
+  // The oldest look among current drops, so the date holds for all of them.
+  const checked = active.map((e) => e.checked_at).sort()[0];
+
+  return (
+    <>
+      <PageBand className="py-6 sm:py-10 md:py-14">
+        <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
+        <p className="mt-3 max-w-xl text-white/60">
+          Every Limited and Ultra Limited Edition Displate we know of. Each is sold as a numbered run with
+          special finishes.
+        </p>
+        <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+          <BandStat value={editions.length} label="Editions" />
+          <BandStat value={editions.filter((e) => e.tier === "ultra").length} label="Ultra Limited" short="Ultra" />
+          <BandStat value={brands.length + artists.length} label="Brands & artists" short="Makers" />
+          <BandStat value={active.length} label="On sale now" short="On sale" />
+        </dl>
+      </PageBand>
+
+      <div className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        {editions.length === 0 && (
+          <p className="py-16 text-center text-muted">The edition catalog is still being filled in. Check back soon.</p>
+        )}
+
+        {active.length > 0 && (
+          <section aria-labelledby="on-sale" className="mb-10">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h2 id="on-sale" className="font-display text-2xl font-bold tracking-tight">
+                On sale now
+              </h2>
+              {/* Worked out in the browser: "3 hours ago" would go stale in a built page. */}
+              <p className="text-xs text-muted" suppressHydrationWarning>
+                Copies left on Displate, checked {timeAgo(checked)}. Popular drops can go faster.
+              </p>
+            </div>
+            <div className={GRID}>
+              {active.map((e) => (
+                <EditionTile key={e.displate_id} edition={e} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {upcoming.length > 0 && (
+          <section aria-labelledby="coming-soon" className="mb-10">
+            <h2 id="coming-soon" className="font-display text-2xl font-bold tracking-tight">
+              Coming soon
+            </h2>
+            <div className={GRID}>
+              {upcoming.map((e) => (
+                <EditionTile key={e.displate_id} edition={e} />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {editions.length > 0 && (
+          <section aria-labelledby="all-editions">
+            <h2 id="all-editions" className="font-display text-2xl font-bold tracking-tight">
+              All editions
+            </h2>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <input
+                type="search"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search editions"
+                aria-label="Search editions by name, brand or artist"
+                className="h-10 w-full rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft sm:w-60"
+              />
+              <div className={HALF_ON_PHONE}>
+                <select
+                  aria-label="Brand or artist"
+                  value={maker}
+                  onChange={(e) => setMaker(e.target.value)}
+                  className={`${SELECT} sm:max-w-56`}
+                >
+                  <option value="">Brands & artists</option>
+                  <optgroup label="Brands">
+                    {brands.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Artists">
+                    {artists.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </div>
+              <div className={HALF_ON_PHONE}>
+                <select aria-label="Year" value={year} onChange={(e) => setYear(e.target.value)} className={SELECT}>
+                  <option value="">Any year</option>
+                  {years.map((y) => (
+                    <option key={y}>{y}</option>
+                  ))}
+                </select>
+              </div>
+              <div className={HALF_ON_PHONE}>
+                <select
+                  aria-label="Availability"
+                  value={sale}
+                  onChange={(e) => setSale(e.target.value as Sale)}
+                  className={SELECT}
+                >
+                  <option value="">Any availability</option>
+                  <option value="open">On sale or coming</option>
+                  <option value="closed">Sold out or ended</option>
+                </select>
+              </div>
+              <div className={HALF_ON_PHONE}>
+                <select aria-label="Sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={SELECT}>
+                  <option value="new">Newest first</option>
+                  <option value="old">Oldest first</option>
+                  <option value="small">Smallest run</option>
+                </select>
+              </div>
+              <div role="group" aria-label="Tier" className="flex gap-1 rounded-full border border-line bg-surface p-1">
+                <Chip active={tier === null} onClick={() => setTier(null)}>
+                  All
+                </Chip>
+                <Chip active={tier === "standard"} onClick={() => setTier("standard")}>
+                  Limited
+                </Chip>
+                <Chip active={tier === "ultra"} onClick={() => setTier("ultra")}>
+                  Ultra
+                </Chip>
+              </div>
+              {filtered && (
+                <button type="button" onClick={clear} className="px-2 text-sm font-medium text-accent hover:underline">
+                  Clear filters
+                </button>
+              )}
+            </div>
+
+            <p className="mt-4 text-sm text-muted" aria-live="polite">
+              {shown.length} edition{shown.length === 1 ? "" : "s"}
+            </p>
+            {shown.length === 0 ? (
+              <p className="py-16 text-center font-medium">No editions match these filters.</p>
+            ) : (
+              <div className={GRID}>
+                {shown.slice(0, limit).map((e) => (
+                  <EditionTile key={e.displate_id} edition={e} />
+                ))}
+              </div>
+            )}
+            {shown.length > limit && (
+              <div className="mt-8 text-center">
+                <button
+                  type="button"
+                  onClick={() => setLimit(limit + PAGE)}
+                  className="h-11 rounded-full border border-line bg-surface px-6 font-semibold hover:border-ink"
+                >
+                  Show more ({shown.length - limit} left)
+                </button>
+              </div>
+            )}
+          </section>
+        )}
+      </div>
+    </>
+  );
+}

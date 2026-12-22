@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
  *  collector pages under Community. */
 const TABS = [
   { href: "/", label: "Catalog", icon: CatalogIcon, match: (p: string) => p === "/" || /^\/(sets|oddities)\//.test(p) },
+  { href: "/editions/", label: "Editions", icon: EditionsIcon, match: (p: string) => p.startsWith("/editions/") },
   { href: "/collection/", label: "Collection", icon: CollectionIcon, match: (p: string) => p.startsWith("/collection/") },
   {
     href: "/community/",
@@ -27,7 +28,7 @@ export function MobileTabBar() {
       aria-label="Sections"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         {TABS.map((t) => {
           const on = t.match(path);
           return (
@@ -76,6 +77,16 @@ function CatalogIcon() {
       <rect x="13.5" y="4" width="6.5" height="7" rx="1.2" />
       <rect x="4" y="13" width="6.5" height="7" rx="1.2" />
       <rect x="13.5" y="13" width="6.5" height="7" rx="1.2" />
+    </Svg>
+  );
+}
+
+/** One framed plate with a numbered tag. */
+function EditionsIcon() {
+  return (
+    <Svg>
+      <rect x="5.5" y="3.5" width="13" height="17" rx="1.5" />
+      <path d="M9 16.5h6M12 7.2l1.1 2.2 2.4.35-1.75 1.7.4 2.4L12 12.7l-2.15 1.15.4-2.4-1.75-1.7 2.4-.35z" />
     </Svg>
   );
 }

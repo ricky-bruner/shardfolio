@@ -10,12 +10,13 @@ import { BrandsSeries } from "./BrandsSeries";
 import { CatalogEditor } from "./CatalogEditor";
 import { CollectorsAdmin } from "./CollectorsAdmin";
 import { EbayReview } from "./EbayReview";
+import { EditionsAdmin } from "./EditionsAdmin";
 import { NewsAdmin } from "./NewsAdmin";
 import { PrivacyRequests } from "./PrivacyRequests";
 import { RebuildButton } from "./RebuildButton";
 import { ReportsAdmin } from "./ReportsAdmin";
 
-type Tab = "catalog" | "add" | "brands" | "news" | "ebay" | "collectors" | "reports" | "artists" | "privacy";
+type Tab = "catalog" | "add" | "brands" | "editions" | "news" | "ebay" | "collectors" | "reports" | "artists" | "privacy";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
@@ -52,6 +53,7 @@ export function AdminView() {
               ["catalog", "Catalog"],
               ["add", "Add a set"],
               ["brands", "Brands & series"],
+              ["editions", "Editions"],
               ["news", "News"],
               ["ebay", "eBay"],
               ["collectors", "Collectors"],
@@ -92,6 +94,7 @@ export function AdminView() {
         {tab === "catalog" && <CatalogEditor />}
         {tab === "add" && <AddSet onAdded={() => setTab("catalog")} />}
         {tab === "brands" && <BrandsSeries />}
+        {tab === "editions" && <EditionsAdmin />}
         {tab === "news" && <NewsAdmin />}
         {tab === "ebay" && <EbayReview />}
         {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}

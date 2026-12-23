@@ -32,10 +32,11 @@ import { CollectorArtist } from "./CollectorArtist";
 import { Showcase } from "./Showcase";
 import { ListingLink, MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
+import { CollectorEditionsTab } from "./editions/CollectorEditionsTab";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
 
-type Tab = "owned" | "sets" | "favorites" | "wishlist" | "offering" | "trades" | "misprints" | "ideas" | "achievements";
+type Tab = "owned" | "editions" | "sets" | "favorites" | "wishlist" | "offering" | "trades" | "misprints" | "ideas" | "achievements";
 
 const NONE: Holding = EMPTY_HOLDING;
 
@@ -56,7 +57,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   useEffect(() => {
     const fromHash = () => {
       const h = window.location.hash.slice(1);
-      if (["owned", "sets", "favorites", "wishlist", "offering", "trades", "misprints", "ideas", "achievements"].includes(h)) {
+      if (["owned", "editions", "sets", "favorites", "wishlist", "offering", "trades", "misprints", "ideas", "achievements"].includes(h)) {
         setTab(h as Tab);
       }
     };
@@ -159,10 +160,13 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
     );
   }
 
-  const { profile } = collector;
+  const { profile, editions } = collector;
+  const editionCount = new Set(editions.copies.map((c) => c.displate_id)).size;
   const isMe = user?.id === profile.id;
   const hidden = new Set<string>(profile.page_hidden_tabs ?? []);
-  const shows = (t: Tab) => !hidden.has(t);
+  // No Limited Editions tab for collectors who only have shards.
+  const shows = (t: Tab) =>
+    !hidden.has(t) && (t !== "editions" || editionCount > 0 || (!hidden.has("wishlist") && editions.wishes.length > 0));
   const landing: Tab = profile.page_default_tab && shows(profile.page_default_tab) ? profile.page_default_tab : "owned";
   const tab: Tab = picked && shows(picked) ? picked : landing;
   const title = profile.page_title ? ACHIEVEMENT_BY_CODE.get(profile.page_title)?.name : undefined;
@@ -214,12 +218,12 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
                 {profile.display_name && <span>@{profile.username}</span>}
                 <span>Collecting since {joinedLabel(profile.created_at)}</span>
               </p>
-              <DocumentTitle title={`${name}’s shards`} />
+              <DocumentTitle title={`${name}’s collection`} />
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                 {!isMe && profile.is_public && <FollowButton username={profile.username} tone="dark" signInPrompt />}
                 <ShareButton
                   path={collectorPath(profile.username)}
-                  title={`${name}’s shards on Shardfolio`}
+                  title={`${name}’s collection on Shardfolio`}
                   tone="dark"
                   label={isMe ? "Share my page" : "Share"}
                 />
@@ -252,6 +256,9 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             <BandStat value={stats.byRarity.U} label="Ultra-Rares" short="Ultras" />
             <BandStat value={stats.byRarity.R} label="Rares" />
             <BandStat value={stats.byRarity.C} label="Commons" />
+            {editionCount > 0 && shows("editions") && (
+              <BandStat value={editionCount} label="Limited Editions" short="LE & ULE" />
+            )}
             <BandStat value={offering.length + theirSets.length} label="Offering" />
             <BandStat value={stats.wish} label="Wishlist" />
           </dl>
@@ -299,6 +306,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             onChange={setTab}
             options={[
               { value: "owned" as Tab, label: `Owned (${owned.length})` },
+              { value: "editions" as const, label: `Limited Editions (${editionCount})` },
               { value: "sets" as const, label: "Sets" },
               { value: "favorites" as const, label: `Favorites (${favorites.length})` },
               { value: "wishlist" as const, label: `Wishlist (${wishlist.length})` },
@@ -313,6 +321,11 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
               Owned
             </TabButton>
+            {shows("editions") && (
+              <TabButton active={tab === "editions"} onClick={() => setTab("editions")} count={editionCount}>
+                Limited Editions
+              </TabButton>
+            )}
             {shows("sets") && (
               <TabButton active={tab === "sets"} onClick={() => setTab("sets")}>
                 Sets
@@ -366,6 +379,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
 
         <div className="mt-5 sm:mt-8">
           {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
+          {tab === "editions" && <CollectorEditionsTab theirs={editions} showWishes={shows("wishlist")} />}
           {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
           {tab === "wishlist" && (
             <ViewableShards

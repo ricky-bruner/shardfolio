@@ -44,6 +44,7 @@ export function pageBackgroundCss(value: string | null | undefined): string | nu
 /** Tabs on a collector's page, in order. Trades is the visitor's own and always shows. */
 export const PAGE_TABS = [
   { value: "owned", label: "Owned", hideable: false },
+  { value: "editions", label: "Limited Editions", hideable: true },
   { value: "sets", label: "Sets", hideable: true },
   { value: "favorites", label: "Favorites", hideable: true },
   { value: "wishlist", label: "Wishlist", hideable: true },

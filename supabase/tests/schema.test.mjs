@@ -1603,6 +1603,70 @@ ok('a missing page is not asked again for photos', !(await due()).includes(70000
 await asOwner();
 }
 
+console.log('\nlimited editions: owned copies and wishlists');
+{
+const ID = 7154557; // a run of 300, sold out
+const BOB = '00000000-0000-0000-0000-0000000000b9'; // the first Bob has been deleted by now
+await db.exec(`insert into auth.users (id) values ('${BOB}'); update public.profiles set username = 'bobby' where id = '${BOB}'`);
+await db.exec(`update public.editions set hidden = false; update public.profiles set is_public = true where id = '${ALICE}';
+  update public.profiles set is_public = false where id = '${BOB}'`);
+await as('service_role');
+await db.query(`select public.save_edition($1::jsonb)`, [JSON.stringify({ displate_id: 6000001, title: 'Soon', tier: 'standard', maker_name: 'X', licensed: true,
+  run_size: 10, amount_left: 10, status: 'upcoming', released_at: '2030-01-01T00:00:00Z', orientation: 'portrait', features: [], photos: [],
+  image_url: 'https://cdn.displate.com/static.displate.com/560x784/limited/2024-02-26/ed8a_f671.jpg' })]);
+const add = (uid, no, extra = '') => `insert into public.user_editions (user_id, displate_id, copy_no${extra && ', show_number'}) values ('${uid}', ${ID}, ${no}${extra && ', true'})`;
+const n = async (sql) => (await db.query(sql)).rows[0].n;
+
+await as('authenticated', ALICE);
+await db.exec(add(ALICE, 127));
+await db.exec(add(ALICE, 9, 'shown'));
+await db.exec(add(ALICE, 'null') + ';' + add(ALICE, 'null'));
+ok('several copies of one edition', await n(`select count(*)::int n from public.user_editions`) === 4);
+await db.exec(`update public.user_editions set price_paid = 149.50, condition = 'sealed', has_box = true where copy_no = 127`);
+await errs('the same number twice is refused', add(ALICE, 127), 'unique');
+await errs('no number past the run', add(ALICE, 301), 'Only 300');
+await errs('nor when edited', `update public.user_editions set copy_no = 999 where copy_no = 127`, 'Only 300');
+await errs('or below one', add(ALICE, 0), 'check');
+await errs('unknown condition refused', `update public.user_editions set condition = 'mint' where copy_no = 127`, 'check');
+await errs('not before it is out', `insert into public.user_editions (user_id, displate_id) values ('${ALICE}', 6000001)`, 'out yet');
+await errs('a copy cannot become another edition', `update public.user_editions set displate_id = 6000001`, 'permission');
+await errs('nor be given to someone', `update public.user_editions set user_id = '${BOB}'`, 'permission');
+await errs('nor added for someone else', add(BOB, 5), 'row-level');
+await db.exec(`insert into public.edition_wishes (user_id, displate_id) values ('${ALICE}', 6000001)`);
+ok('one not out yet can be wished for', await n(`select count(*)::int n from public.edition_wishes`) === 1);
+await errs('nor wished for someone else', `insert into public.edition_wishes (user_id, displate_id) values ('${BOB}', ${ID})`, 'row-level');
+
+await as('authenticated', BOB);
+await db.exec(add(BOB, 127));
+ok('someone else can claim the same number', await n(`select count(*)::int n from public.user_editions`) === 1);
+const seen = (await db.query(`select * from public.collector_editions where user_id = '${ALICE}' order by id`)).rows;
+ok('others see a public collection', seen.length === 4 && seen[0].condition === 'sealed' && seen[0].has_box === true);
+ok('but only numbers that are shown', seen[0].copy_no === null && seen[1].copy_no === 9);
+ok('and never what was paid', !('price_paid' in seen[0]) && !('show_number' in seen[0]));
+ok('a hidden number cannot be searched for', await n(`select count(*)::int n from public.collector_editions where user_id = '${ALICE}' and copy_no = 127`) === 0);
+ok('nor other people edited', (await db.query(`update public.user_editions set price_paid = 1 where user_id = '${ALICE}'`)).affectedRows === 0);
+await db.exec(`insert into public.edition_wishes (user_id, displate_id) values ('${BOB}', ${ID})`);
+ok('you see your own private page', await n(`select count(*)::int n from public.collector_editions where user_id = '${BOB}'`) === 1);
+
+await as('anon');
+await errs('visitors cannot read the copies table', `select * from public.user_editions`, 'permission');
+ok('visitors see public copies and wishes only', await n(`select count(*)::int n from public.collector_editions`) === 4
+  && await n(`select count(*)::int n from public.edition_wishes`) === 1);
+await errs('visitors cannot change them through the view', `delete from public.collector_editions`, 'permission|cannot');
+await as('authenticated', ALICE);
+await errs('nor collectors', `update public.collector_editions set condition = 'good'`, 'permission|cannot');
+await db.exec(`update public.profiles set page_hidden_tabs = '{editions}' where id = '${ALICE}'`);
+await errs('cannot land on a hidden editions tab', `update public.profiles set page_default_tab = 'editions' where id = '${ALICE}'`, 'check');
+await db.exec(`update public.profiles set page_hidden_tabs = '{}', page_default_tab = 'editions' where id = '${ALICE}'`);
+await errs('other tabs are still checked', `update public.profiles set page_hidden_tabs = '{nope}' where id = '${ALICE}'`, 'check');
+await as('authenticated', ADMIN);
+const d = (await db.query(`select public.admin_export_collector('${ALICE}') d`)).rows[0].d;
+ok('the export lists copies and wishes', d.limited_editions.length === 4 && d.limited_editions.some((c) => c.price_paid === 149.5) && d.edition_wishlist.length === 1);
+await asOwner();
+for (let i = 0; i < 46; i++) await db.exec(add(ALICE, 'null'));
+await errs('at most 50 copies of one edition', add(ALICE, 'null'), 'up to 50');
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,
@@ -1613,6 +1677,9 @@ const goneToo = (await db.query(`select (select count(*) from public.backing_pla
                           (select count(*) from public.artist_links where user_id = '${ALICE}')::int l,
                           (select count(*) from public.notices where user_id = '${ALICE}')::int n`)).rows[0];
 ok('and their backing plates, artist link and notices', goneToo.b + goneToo.l + goneToo.n === 0, JSON.stringify(goneToo));
+
+ok('and their editions and edition wishlist', (await db.query(`select (select count(*) from public.user_editions where user_id = '${ALICE}')::int
+  + (select count(*) from public.edition_wishes where user_id = '${ALICE}')::int n`)).rows[0].n === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

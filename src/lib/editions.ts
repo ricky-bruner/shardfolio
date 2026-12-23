@@ -131,6 +131,14 @@ export async function getEditions(): Promise<Edition[]> {
   return data as unknown as Edition[];
 }
 
+/** These editions, as they are now. Hidden ones are left out. */
+export async function loadEditionsByIds(ids: number[]): Promise<Edition[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from("editions").select(COLUMNS).eq("hidden", false).in("displate_id", ids);
+  if (error) throw new Error(error.message);
+  return data as unknown as Edition[];
+}
+
 /** What changes between site builds. */
 export type EditionStock = Pick<Edition, "displate_id" | "amount_left" | "status" | "checked_at">;
 

@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EditionPageControls } from "@/components/editions/EditionControls";
 import { EditionArt } from "@/components/editions/EditionArt";
 import { EditionSale } from "@/components/editions/EditionSale";
 import { EditionTile } from "@/components/editions/EditionTile";
@@ -122,14 +123,17 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
                 </ul>
               </>
             )}
-            <a
-              href={displateEditionUrl(e.displate_id)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-8 inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
-            >
-              See it on Displate ↗
-            </a>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <a
+                href={displateEditionUrl(e.displate_id)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
+              >
+                See it on Displate ↗
+              </a>
+              <EditionPageControls edition={e} />
+            </div>
           </div>
         </div>
       </PageBand>

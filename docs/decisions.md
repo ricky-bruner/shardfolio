@@ -287,9 +287,9 @@ Limited Editions, My Collection, Community, Marketplace.
 - **Limited Drops are shards**, though Displate first sold them in its Limited
   Edition section, so the Limited Editions page points to them.
 - **"Plate" means a Backing Plate**, or a shard's metal; an LE is an "edition".
-- My Collection and the Marketplace stay one page each. When editions can be
-  collected and offered, they get a Shards / Limited Editions switch, not
-  pages of their own: many people collect both.
+- My Collection and the Marketplace stay one page each, with a Shards /
+  Limited Editions switch rather than pages of their own: many people collect
+  both. The Marketplace gets its switch once editions can be offered.
 
 ## Limited Editions
 
@@ -322,6 +322,14 @@ totals, progress and trade matching.
 - **Pages** are built per edition; the sync starts a site rebuild once new
   ones are in. Stock on built pages is refreshed in the browser.
 - **Dates** are read in Poland's time zone, where drops open at midnight.
+- **Owned copies** (`user_editions`) are a row each, not a count, because
+  copies are numbered and differ in condition, box and certificate. Only the
+  owner can read that table. Other collectors read the `collector_editions`
+  view, which never has the price paid and has the copy's number only if its
+  owner shows it: a number identifies one physical plate, so it's theirs to
+  give out. Two collectors may claim the same number; refusing would reveal
+  that someone has it.
+- **Wishlists** (`edition_wishes`) are as public as the collection.
 
 ## Market
 

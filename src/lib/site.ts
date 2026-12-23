@@ -3,7 +3,7 @@
 export const CONTACT_EMAIL = "hello@shardfolio.com";
 
 /** When the Privacy Policy and Terms last changed (shown on both). */
-export const POLICIES_UPDATED = "December 18, 2026";
+export const POLICIES_UPDATED = "December 22, 2026";
 
 /** Subject lines for the site's "email us" links. Each starts with a fixed
  *  phrase so a mail filter can label it (e.g. subject:"Takedown request"). */

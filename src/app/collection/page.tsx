@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CollectionView } from "@/components/CollectionView";
+import { MyCollection } from "@/components/MyCollection";
 import { getCatalog, groupIntoSets } from "@/lib/catalog";
 
 export const metadata: Metadata = { title: "My Collection" };
@@ -10,7 +10,7 @@ export default async function CollectionPage() {
   const sets = groupIntoSets(await getCatalog());
   return (
     <main>
-      <CollectionView sets={sets} />
+      <MyCollection sets={sets} />
     </main>
   );
 }

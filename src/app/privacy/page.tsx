@@ -24,8 +24,7 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Added backing plate ideas, Displate artist links, notices in the bell, and the daily check of
-          Displate links, and what happens to each when you delete your account.
+          Added the Limited Editions you own or want: what we store about each copy, and who can see it.
         </>
       }
       sections={[
@@ -43,6 +42,10 @@ export default function PrivacyPage() {
                 <li>
                   <strong>Your collection:</strong> which shards you own and how many, your favorites, wishlist,
                   duplicates and misprints, and any private notes you write.
+                </li>
+                <li>
+                  <strong>Your Limited Editions:</strong> which you want, and each copy you own, with its number,
+                  condition, box, certificate and what you paid, if you add them.
                 </li>
                 <li>
                   <strong>Offers:</strong> shards and sets you put up for trade or sale, with your asking prices
@@ -123,14 +126,16 @@ export default function PrivacyPage() {
               <ul>
                 <li>
                   <strong>Public:</strong> anyone can see your page: your username, display name and bio, the
-                  shards you own, favorites, duplicates, wishlist and misprints, what you&rsquo;ve offered, your
-                  achievements and your page settings. You&rsquo;re listed in Community.
+                  shards you own, favorites, duplicates, wishlist and misprints, the Limited Editions you own (with
+                  condition, box and certificate) or want, what you&rsquo;ve offered, your achievements
+                  and your page settings. You&rsquo;re listed in Community.
                 </li>
                 <li>
                   <strong>Private:</strong> nobody else sees your collection or your offers.
                 </li>
                 <li>
-                  <strong>Always private:</strong> your email address, your notes, your saved listing wording and who
+                  <strong>Always private:</strong> your email address, your notes, what you paid for a Limited Edition,
+                  the number of any copy unless you choose to show it, your saved listing wording and who
                   you follow. Nobody, including the collectors you follow, can see who follows them.
                 </li>
                 <li>
@@ -240,7 +245,7 @@ export default function PrivacyPage() {
                 <Link href="/account/" className={a}>
                   account page
                 </Link>
-                . That removes your profile, collection, notes, offers, contact handles, sale reports, set ideas, backing
+                . That removes your profile, collection (Limited Editions included), notes, offers, contact handles, sale reports, set ideas, backing
                 plate ideas (and their likes), the plates you liked or reported, your artist page link, follows, pings
                 (sent and received), notices, page settings, achievements and saved wording. Copies can linger in our
                 providers&rsquo; backups for a short while before they cycle out.

@@ -1,6 +1,7 @@
 import type { PageSettings } from "./pageStyle";
 import type { ShowcaseStyle } from "./auth";
 import { selectHoldings, type Holding } from "./collection";
+import { type CollectorEditions, loadCollectorEditions } from "./myEditions";
 import { supabase } from "./supabase";
 
 /** What anyone may see of a public collector's profile. */
@@ -40,6 +41,7 @@ export type Collector = {
   profile: CollectorProfile;
   holdings: Map<number, Holding>;
   misprints: Map<number, number>;
+  editions: CollectorEditions;
 };
 
 const USERNAME = /^[a-z0-9_]{3,24}$/;
@@ -67,19 +69,20 @@ export async function loadCollector(username: string): Promise<Collector | null>
   if (error?.code === "42703") ({ data: profile, error } = await fetchProfile(base));
   if (error) throw error;
   if (!profile) return null;
-  const [shards, misprints] = await Promise.all([
+  const [shards, misprints, editions] = await Promise.all([
     selectHoldings(profile.id),
     supabase
       .from("user_misprints")
       .select("misprint_id, quantity")
       .eq("user_id", profile.id)
       .range(0, 9999),
+    loadCollectorEditions(profile.id),
   ]);
   if (shards.error) throw shards.error;
   const holdings = shards.holdings ?? new Map<number, Holding>();
   const owned = new Map<number, number>();
   for (const row of misprints.data ?? []) owned.set(Number(row.misprint_id), row.quantity);
-  return { profile, holdings, misprints: owned };
+  return { profile, holdings, misprints: owned, editions };
 }
 
 export async function loadCollectorCards(): Promise<CollectorCard[]> {

@@ -28,7 +28,7 @@ const STEPS: Step[] = [
         On the <strong>Shards</strong> page, press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and{" "}
         <strong>−</strong> to count duplicates. The heart makes a favorite (they lead your showcase) and the
         list button adds it to your wishlist. Click any shard&rsquo;s art for its values, eBay listings and who
-        has one on offer.
+        has one on offer. <strong>Limited Editions</strong> have the same buttons.
       </>
     ),
     link: { href: "/shards/", label: "Open Shards" },

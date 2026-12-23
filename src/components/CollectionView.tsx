@@ -32,7 +32,8 @@ import { Avatar } from "./UserMenu";
 
 type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprints" | "achievements" | "card" | "page";
 
-export function CollectionView({ sets }: { sets: CatalogSet[] }) {
+/** The shards side of My Collection. `switcher` leads to the other side. */
+export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switcher?: React.ReactNode }) {
   const { ready, user, profile, refreshProfile } = useAuth();
   const { loaded, get, holdings, misprintQty, ownedMisprints, error } = useCollection();
   const [tab, setTab] = useState<Tab>("owned");
@@ -131,7 +132,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
             every set you&apos;re chasing.
           </h1>
           <p className="mt-5 max-w-md text-white/70">
-            Sign in to mark the shards you own, keep a wishlist, count your
+            Sign in to mark the shards and Limited Editions you own, keep a wishlist, count your
             duplicates and track your progress on every set.
           </p>
           <Link
@@ -176,6 +177,7 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
         className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 xl:grid-cols-[minmax(0,1fr)_36rem]"
       >
         <div className="min-w-0">
+          {switcher}
           <div className="flex items-center gap-x-4 gap-y-4 sm:flex-wrap sm:gap-x-6">
             <span className="avatar-phone rounded-full p-0.5 ring-2 ring-white/20 sm:p-1">
               <Avatar name={name} size={84} />

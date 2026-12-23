@@ -33,7 +33,7 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     "Track your collection",
-    "Mark what you own and how many, and see each set fill up. Keep favorites, a wishlist and your duplicates in one place.",
+    "Mark what you own and how many, and see each set fill up. Keep favorites, a wishlist and your duplicates in one place. Limited Editions are tracked copy by copy, with number and condition.",
     "/collection/",
     "My Collection",
   ],

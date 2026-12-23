@@ -3,9 +3,11 @@
 import Link from "next/link";
 import { blockPings, interestDiscordChanged, loadBlocks } from "@/lib/interest";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { siteUrl, useAuth, type Profile } from "@/lib/auth";
 import { useCollection } from "@/lib/collection";
+import { editionName, TIER_LABEL } from "@/lib/editions";
+import { CONDITION_LABEL, type Copy, useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { BIO_MAX, cleanUsername, DISPLAY_NAME_MAX, USERNAME_RE } from "@/lib/profile";
 import {
   type ArtistLink,
@@ -702,7 +704,7 @@ function VisibilityCard({ profile }: { profile: Profile }) {
     {
       value: true,
       label: "Public",
-      text: "You're listed in Community, and anyone can see your page: the shards you own, your favorites, duplicates, wishlist and misprints. Notes stay private.",
+      text: "You're listed in Community, and anyone can see your page: the shards you own, your favorites, duplicates, wishlist and misprints, and your Limited Editions. Notes, what you paid and copy numbers you don't show stay private.",
     },
   ];
 
@@ -824,6 +826,31 @@ function EmailCard() {
 // --- Export --------------------------------------------------------------------
 
 function ExportCard({ shards }: { shards: ExportShard[] }) {
+  const mine = useMyEditions();
+  const editionIds = useMemo(() => [...mine.copies.map((c) => c.displate_id), ...mine.wishes], [mine.copies, mine.wishes]);
+  const { editions } = useEditionsById(editionIds);
+  const editionRow = (id: number, c?: Copy) => {
+    const e = editions?.get(id);
+    return {
+      displate_id: id,
+      name: e ? editionName(e) : "",
+      maker: e?.maker_name ?? "",
+      tier: e ? TIER_LABEL[e.tier] : "",
+      owned: !!c,
+      wishlist: mine.wishes.has(id),
+      copy_number: c?.copy_no ?? "",
+      run_size: e?.run_size ?? "",
+      condition: c?.condition ? CONDITION_LABEL[c.condition] : "",
+      box: c?.has_box ?? "",
+      certificate: c?.has_certificate ?? "",
+      paid_usd: c?.price_paid ?? "",
+    };
+  };
+  // A row for each copy, then the ones only wished for.
+  const editionRows = [
+    ...mine.copies.map((c) => editionRow(c.displate_id, c)),
+    ...[...mine.wishes].filter((id) => !mine.copiesOf(id).length).map((id) => editionRow(id)),
+  ];
   const { loaded, holdings, ownedMisprints } = useCollection();
   const shardRows = shards
     .filter((s) => holdings.has(s.shard_id))
@@ -860,12 +887,14 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
   );
   const count = shardRows.length + misprintRows.length;
 
-  function download(kind: "csv" | "json") {
+  function download(kind: "csv" | "json" | "editions") {
     const date = new Date().toISOString().slice(0, 10);
     const body =
       kind === "json"
-        ? JSON.stringify({ exported: date, shards: shardRows, misprints: misprintRows }, null, 2)
-        : toCsv([
+        ? JSON.stringify({ exported: date, shards: shardRows, misprints: misprintRows, limited_editions: editionRows }, null, 2)
+        : kind === "editions"
+          ? toCsv(editionRows)
+          : toCsv([
             ...shardRows.map((r) => ({ ...r, misprint_kind: "", misprint: "" })),
             ...misprintRows.map((r) => ({ ...r, for_trade: 0, favorite: false, wishlist: false })),
           ]);
@@ -875,7 +904,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `shardfolio-collection-${date}.${kind}`;
+    a.download = kind === "editions" ? `shardfolio-limited-editions-${date}.csv` : `shardfolio-collection-${date}.${kind}`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -883,7 +912,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
   return (
     <Card
       title="Export your collection"
-      description="Download every shard you've marked as owned, favorite or wishlisted, plus the misprints you own. Opens in Excel, Google Sheets or Numbers."
+      description="Download every shard you've marked as owned, favorite or wishlisted, plus the misprints you own. Limited Editions have their own CSV, since each copy is a row. Opens in Excel, Google Sheets or Numbers."
     >
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -894,9 +923,14 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
         >
           Download CSV
         </button>
+        {editionRows.length > 0 && (
+          <button type="button" disabled={!editions} onClick={() => download("editions")} className={outlineButton}>
+            Limited Editions CSV
+          </button>
+        )}
         <button
           type="button"
-          disabled={!loaded || count === 0}
+          disabled={!loaded || (count === 0 && editionRows.length === 0) || (editionRows.length > 0 && !editions)}
           onClick={() => download("json")}
           className={outlineButton}
         >
@@ -905,9 +939,15 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
         <span className="text-sm text-muted">
           {!loaded
             ? "Loading…"
-            : count === 0
+            : count + editionRows.length === 0
               ? "Nothing to export yet."
-              : `${shardRows.length} shards${misprintRows.length ? `, ${misprintRows.length} misprints` : ""}`}
+              : [
+                  `${shardRows.length} shards`,
+                  misprintRows.length && `${misprintRows.length} misprints`,
+                  editionRows.length && `${editionRows.length} Limited Editions`,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
         </span>
       </div>
     </Card>

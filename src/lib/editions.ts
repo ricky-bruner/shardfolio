@@ -49,6 +49,8 @@ const BASIC_COLUMNS =
 const COLUMNS = `${BASIC_COLUMNS}, glow_photo, uv_photo`;
 
 export const TIER_LABEL: Record<EditionTier, string> = { standard: "Limited Edition", ultra: "Ultra Limited Edition" };
+/** Short enough for a tag on the art. */
+export const TIER_SHORT: Record<EditionTier, string> = { standard: "LE", ultra: "ULE" };
 
 export const EDITIONS_PATH = "/editions/";
 export const editionPath = (id: number) => `/editions/${id}/`;

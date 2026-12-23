@@ -17,6 +17,7 @@ import {
   editionSize,
   getEditions,
   TIER_LABEL,
+  TIER_SHORT,
 } from "@/lib/editions";
 import { shareMetadata } from "@/lib/share";
 
@@ -85,7 +86,19 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
                 e.maker_name
               )}
             </p>
-            <h1 className="font-display mt-3 text-4xl leading-[1] font-extrabold tracking-tight sm:text-5xl">{name}</h1>
+            <h1 className="font-display mt-3 text-4xl leading-[1] font-extrabold tracking-tight sm:text-5xl">
+              {name}{" "}
+              {/* As on the cards; the Tier row below says it in full. Raised from the
+                  baseline so it centers on the name's capitals. */}
+              <span
+                aria-hidden="true"
+                title={TIER_LABEL[e.tier]}
+                className="rarity-tag !static ml-1 inline-block align-[0.39em] font-sans !text-base !leading-[1.2] !tracking-normal outline outline-1 outline-white/30 sm:align-[0.53em] sm:!text-lg sm:!leading-[1.2]"
+                data-rarity={e.tier === "ultra" ? "U" : "C"}
+              >
+                {TIER_SHORT[e.tier]}
+              </span>
+            </h1>
             <div className="mt-5">
               <EditionSale editions={[e]} />
             </div>

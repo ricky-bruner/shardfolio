@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { editionLights } from "@/lib/edition-finishes";
-import { type Edition, editionImage, editionName, editionPath, editionStatus, editionYear } from "@/lib/editions";
+import { type Edition, editionImage, editionName, editionPath, editionStatus, editionYear, TIER_LABEL, TIER_SHORT } from "@/lib/editions";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 /** An edition in the gallery: its art, who made it, its run and its sale. */
@@ -32,6 +32,11 @@ export function EditionTile({ edition: e }: { edition: Edition }) {
             className="size-full object-cover"
           />
           <PlateLights lights={editionLights(e.features)} />
+          {/* The shards' rarity tag: dark like a common, gold like an ultra-rare. */}
+          <span className="rarity-tag" data-rarity={e.tier === "ultra" ? "U" : "C"} title={TIER_LABEL[e.tier]}>
+            <span aria-hidden="true">{TIER_SHORT[e.tier]}</span>
+            <span className="sr-only">{TIER_LABEL[e.tier]}</span>
+          </span>
         </div>
       </div>
       <div className="flex flex-1 flex-col p-3 sm:p-4">
@@ -40,7 +45,7 @@ export function EditionTile({ edition: e }: { edition: Edition }) {
           {name}
         </h3>
         <p className="mt-auto pt-1.5 text-xs text-muted">
-          {editionYear(e.released_at)} · {e.tier === "ultra" ? "Ultra · " : ""}{e.run_size.toLocaleString("en-US")} made
+          {editionYear(e.released_at)} · {e.run_size.toLocaleString("en-US")} made
         </p>
         <p className={`mt-0.5 text-xs font-medium ${e.status === "active" ? "text-emerald-700" : "text-muted"}`}>
           {editionStatus(e)}

@@ -15,6 +15,7 @@ import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { collectorHref } from "@/lib/collector";
 import { ago, loadEbayRanges } from "@/lib/ebay";
 import { collectionWorth, formatUsd, useShardValues } from "@/lib/market";
+import { useMyEditions } from "@/lib/myEditions";
 import { type RarityTier, setProgress } from "@/lib/progress";
 import { supabase } from "@/lib/supabase";
 import { Chip } from "./CatalogBrowser";
@@ -36,6 +37,7 @@ type Tab = "owned" | "sets" | "favorites" | "wishlist" | "duplicates" | "misprin
 export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switcher?: React.ReactNode }) {
   const { ready, user, profile, refreshProfile } = useAuth();
   const { loaded, get, holdings, misprintQty, ownedMisprints, error } = useCollection();
+  const { copies: myCopies } = useMyEditions();
   const [tab, setTab] = useState<Tab>("owned");
   // "Offer your duplicates" opened straight from a link (/collection/#offer).
   const [offerNow, setOfferNow] = useState(false);
@@ -161,6 +163,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
   const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
   const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
   const offeredCount = allShards.filter((s) => get(s.shard_id).offer).length;
+  const editionOffers = myCopies.filter((c) => c.offer).length;
   // Owned misprints, in catalog order. Separate from set progress.
   const misprints = allShards.flatMap((s) =>
     s.misprints.filter((m) => misprintQty(m.id) > 0).map((m) => ({ m, s })),
@@ -277,7 +280,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
-        <GettingStarted owned={owned.length} offered={offeredCount} onTab={setTab} />
+        <GettingStarted owned={owned.length + myCopies.length} offered={offeredCount + editionOffers} onTab={setTab} />
         <div className="z-10 -mx-4 flex border-b border-line bg-paper/92 px-4 py-3 backdrop-blur sm:sticky sm:top-14 sm:-mx-6 sm:block sm:px-6">
           <PhoneSelect
             label="Show"

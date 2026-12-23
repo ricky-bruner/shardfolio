@@ -1667,6 +1667,113 @@ for (let i = 0; i < 46; i++) await db.exec(add(ALICE, 'null'));
 await errs('at most 50 copies of one edition', add(ALICE, 'null'), 'up to 50');
 }
 
+console.log('\nlimited editions: offers, matching and pings');
+{
+const ID = 7154557;
+const OTHER = 7154558;
+const BOB = '00000000-0000-0000-0000-0000000000b9';
+const n = async (sql) => (await db.query(sql)).rows[0].n;
+const one = async (sql) => (await db.query(sql)).rows[0];
+await asOwner();
+await db.query(`insert into public.editions (displate_id, title, tier, maker_name, licensed, run_size, amount_left, status, released_at, orientation, image_url)
+  select ${OTHER}, 'Another', tier, maker_name, licensed, 1000, 0, 'sold_out', released_at, orientation, image_url from public.editions where displate_id = ${ID}`);
+await db.exec(`update public.profiles set is_public = true, accepts_interest = true where id in ('${ALICE}', '${BOB}');
+  delete from public.interest_blocks;
+  insert into public.profile_contacts (user_id, discord) values ('${BOB}', 'bobby.b') on conflict (user_id) do update set discord = 'bobby.b';
+  insert into public.user_editions (user_id, displate_id, copy_no) values ('${BOB}', ${OTHER}, 44)`);
+const copy = async (no) => (await one(`select id from public.user_editions where user_id = '${ALICE}' and copy_no = ${no}`)).id;
+const c127 = await copy(127), c9 = await copy(9);
+const bobCopy = (await one(`select id from public.user_editions where user_id = '${BOB}' and displate_id = ${OTHER}`)).id;
+const ping = (id, want, extra = '') => `select public.send_interest('alice', null, null, null, '${want}', p_copy => ${id}${extra}) id`;
+
+await as('authenticated', ALICE);
+await errs('a price needs a sale offer', `update public.user_editions set asking_price = 90 where id = ${c127}`, 'check');
+await errs('trade offers have no price', `update public.user_editions set offer = 'trade', asking_price = 90 where id = ${c127}`, 'check');
+await errs('nor a listing', `update public.user_editions set offer = 'trade', listing_url = 'https://www.ebay.com/itm/123456789012' where id = ${c127}`, 'check');
+await errs('only real listing links', `update public.user_editions set offer = 'sale', listing_url = 'https://evil.example/itm/123456789012' where id = ${c127}`, 'check');
+await errs('no made-up offer types', `update public.user_editions set offer = 'gift' where id = ${c127}`, 'check');
+await db.exec(`update public.user_editions set offer = 'sale', asking_price = 199.99, listing_url = 'https://www.ebay.com/itm/123456789012' where id = ${c127};
+  update public.user_editions set offer = 'trade' where id = ${c9}`);
+ok('your own offers are marked as yours', await n(`select count(*)::int n from public.edition_offers where is_mine`) === 2);
+
+await as('anon');
+const offers = (await db.query(`select * from public.edition_offers order by id`)).rows;
+ok('visitors see what is on offer', offers.length === 2 && offers[0].username === 'alice' && Number(offers[0].asking_price) === 199.99 && offers[0].is_mine === false);
+ok('offers keep hidden numbers hidden', offers[0].copy_no === null && offers[1].copy_no === 9);
+ok('and never say what was paid', !('price_paid' in offers[0]) && !('user_id' in offers[0]));
+ok('collector pages show offers too', await n(`select count(*)::int n from public.collector_editions where offer is not null`) === 2);
+await errs('visitors cannot change offers', `update public.edition_offers set asking_price = 1`, 'permission|cannot');
+await errs('visitors cannot ping about editions', ping(c9, 'trade'), 'permission');
+
+await as('authenticated', BOB);
+const card = await one(`select * from public.collector_cards where username = 'alice'`);
+ok('the directory lists editions for trade only', card.edition_spare_ids.map(Number).join() === String(ID));
+ok('and wished-for editions', card.edition_wish_ids.length === 1);
+ok('cards count each edition once and show some off', card.edition_count === 1 && card.edition_showcase_ids.map(Number).join() === String(ID));
+await asOwner();
+await db.exec(`update public.profiles set page_default_tab = null, page_hidden_tabs = '{editions}' where id = '${ALICE}'`);
+await as('authenticated', BOB);
+const quiet = await one(`select edition_count, edition_showcase_ids from public.collector_cards where username = 'alice'`);
+ok('unless they hide that tab', quiet.edition_count === 0 && quiet.edition_showcase_ids.length === 0);
+await asOwner();
+await db.exec(`update public.profiles set page_hidden_tabs = '{}', updated_at = '2020-01-01' where id = '${BOB}';
+  update public.profiles set page_hidden_tabs = '{}' where id = '${ALICE}'`);
+await as('authenticated', BOB);
+ok('marking an edition counts as active', (await one(`select last_active_at > now() - interval '1 day' a from public.collector_cards where username = 'bobby'`)).a);
+ok('the older card columns are still there', Array.isArray(card.spare_ids) && Array.isArray(card.wish_ids) && Array.isArray(card.showcase_ids));
+await errs('only the way it is offered', ping(c127, 'trade'), 'for sale only');
+await errs('not your own copy as someone else\'s', ping(bobCopy, 'trade'), 'offering');
+const idle = (await db.query(`select id from public.collector_editions where user_id = '${ALICE}' and offer is null limit 1`)).rows[0].id;
+await errs('not a copy that is not offered', ping(idle, 'trade'), 'offering');
+await errs('one thing at a time', `select public.send_interest('alice', 1, null, null, 'trade', p_copy => ${c9})`, 'Pick a shard');
+await errs('trades only put in editions you own', ping(c9, 'trade', `, p_offering_editions => array[6000001]::bigint[]`), 'editions you own');
+await errs('each edition once', ping(c9, 'trade', `, p_offering_editions => array[${OTHER}, ${OTHER}]::bigint[]`), 'editions you own');
+await errs('buying puts nothing in', ping(c127, 'buy', `, p_offering_editions => array[${OTHER}]::bigint[]`), 'Only trades');
+await errs('shards and editions share the limit of ten', ping(c9, 'trade', `, p_offering => array[1,2,3,4,5,6,7,8,9,10]::bigint[], p_offering_editions => array[${OTHER}]::bigint[]`), 'up to 10');
+const shard = (await one(`select id from public.shards where status not in ('teased', 'announced') order by id limit 1`)).id;
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned) values ('${BOB}', ${shard}, 1) on conflict (user_id, shard_id) do update set qty_owned = 1`);
+const id = (await one(ping(c9, 'trade', `, p_offering => array[${shard}]::bigint[], p_offering_editions => array[${OTHER}]::bigint[]`))).id;
+ok('a shard and an edition for an edition', id > 0);
+await errs('once per edition, whichever copy', ping(c127, 'buy'), 'already');
+const sentRow = (await db.query(`select * from public.my_interest_sent()`)).rows[0];
+ok('sent pings name the edition, not the copy', Number(sentRow.displate_id) === ID && !('copy_id' in sentRow) && sentRow.shard_id === null);
+
+await as('authenticated', ALICE);
+const got = (await db.query(`select * from public.my_interest_received()`)).rows.find((r) => r.id === id);
+ok('the owner sees which copy and what is put in', Number(got.copy_id) === c9 && Number(got.displate_id) === ID
+  && got.offering.map(Number).join() === String(shard) && got.offering_editions.map(Number).join() === String(OTHER));
+await db.exec(`select public.answer_interest(${id}, 'contacted')`);
+await errs('you cannot ping yourself', ping(c9, 'trade'), 'your own offer');
+
+// An edition can also be put in for a shard.
+await db.exec(`insert into public.user_shards (user_id, shard_id, qty_owned, offer, qty_for_trade) values ('${ALICE}', ${shard}, 2, 'trade', 1)
+  on conflict (user_id, shard_id) do update set qty_owned = 2, offer = 'trade', qty_for_trade = 1, asking_price = null, listing_url = null`);
+await as('authenticated', BOB);
+ok('an edition for a shard', (await one(`select public.send_interest('alice', ${shard}, null, null, 'trade', null, null, array[${OTHER}]::bigint[]) id`)).id > 0);
+await db.exec(`select public.report_collector('alice', 'fake_offer', 'They never had this one.', ${id})`);
+
+await as('authenticated', ADMIN);
+const rep = (await db.query(`select * from public.admin_collector_reports(false) where reported_username = 'alice'`)).rows[0];
+ok('reports name the edition', rep.reports.some((r) => /Limited Edition/.test(r.ping?.item ?? '')), JSON.stringify(rep.reports).slice(0, 200));
+await db.exec(`select public.admin_set_suspended('${BOB}', true, 'Testing warnings')`);
+await db.exec(`select public.admin_warn_contacts('${BOB}', 'Testing warnings')`);
+await as('authenticated', ALICE);
+ok('warnings still reach them', (await db.query(`select * from public.my_interest_warnings() where about_username = 'bobby'`)).rows.length === 1);
+
+await db.exec(`delete from public.user_editions where id = ${c9}`);
+await asOwner();
+const kept = await one(`select copy_id, displate_id from public.interest_pings where id = ${id}`);
+ok('removing the copy keeps the ping', kept.copy_id === null && Number(kept.displate_id) === ID);
+await db.exec(`update public.editions set hidden = true where displate_id = ${ID}`);
+await as('anon');
+ok('hidden editions are not on offer', await n(`select count(*)::int n from public.edition_offers`) === 0);
+await asOwner();
+await db.exec(`update public.editions set hidden = false where displate_id = ${ID}; update public.profiles set is_public = false where id = '${ALICE}'`);
+await as('anon');
+ok('nor are private collections', await n(`select count(*)::int n from public.edition_offers`) === 0);
+await asOwner();
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

@@ -8,13 +8,13 @@ import { openCopies } from "./CopiesDialog";
 
 /** On a card: + Own, which becomes a way to your copies, and the wishlist. */
 export function EditionTileControls({ edition: e }: { edition: Edition }) {
-  const { ready, copiesOf } = useMyEditions();
+  const { ready, copiesOf, wishes } = useMyEditions();
   const [error, setError] = useState<string | null>(null);
   if (!ready) return null;
   const owned = copiesOf(e.displate_id).length;
   return (
     <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         {e.status !== "upcoming" && (
           <OwnButton
             edition={e}
@@ -26,13 +26,24 @@ export function EditionTileControls({ edition: e }: { edition: Edition }) {
             }`}
           />
         )}
-        <WishButton
+        <OfferButton
           edition={e}
-          onError={setError}
-          className="h-7 min-w-7 justify-center text-xs"
-          onClass="border-accent/40 bg-accent-soft text-accent"
-          offClass="border-line bg-surface text-muted hover:text-accent"
+          className={`h-7 rounded-full border px-3 text-xs font-semibold ${
+            copiesOf(e.displate_id).some((c) => c.offer)
+              ? "border-accent/40 bg-accent-soft text-accent hover:border-accent"
+              : "border-ink/15 bg-surface hover:border-ink hover:bg-ink hover:text-white"
+          }`}
         />
+        {/* Once you own it, only to take it off; its page can still add it. */}
+        {(!owned || wishes.has(e.displate_id)) && (
+          <WishButton
+            edition={e}
+            onError={setError}
+            className="h-7 min-w-7 justify-center text-xs"
+            onClass="border-accent/40 bg-accent-soft text-accent"
+            offClass="border-line bg-surface text-muted hover:text-accent"
+          />
+        )}
       </div>
       {error && (
         <p role="alert" className="mt-1.5 text-xs text-red-700">
@@ -68,6 +79,7 @@ export function EditionPageControls({ edition: e }: { edition: Edition }) {
           }`}
         />
       )}
+      <OfferButton edition={e} labeled className={`h-11 rounded-full px-6 font-semibold ${light}`} />
       <WishButton
         edition={e}
         labeled
@@ -129,6 +141,25 @@ function OwnButton({
       className={`${className} disabled:opacity-60`}
     >
       + Own
+    </button>
+  );
+}
+
+/** Put a copy you own up for trade or sale. Nothing until you own one. */
+function OfferButton({ edition: e, className, labeled = false }: { edition: Edition; className: string; labeled?: boolean }) {
+  const { copiesOf, canOffer } = useMyEditions();
+  const mine = copiesOf(e.displate_id);
+  if (!canOffer || !mine.length) return null;
+  const offered = mine.some((c) => c.offer);
+  return (
+    <button
+      type="button"
+      onClick={() => openCopies(e, true)}
+      aria-label={`${offered ? "Change your offer of" : "Offer"} ${editionName(e)}${offered ? "" : " for trade or sale"}`}
+      title={offered ? "Change your offer" : "Offer for trade or sale"}
+      className={className}
+    >
+      {!labeled ? "Offer" : offered ? "Change offer" : "Offer for trade or sale"}
     </button>
   );
 }

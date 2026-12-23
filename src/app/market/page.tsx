@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { MarketBrowser } from "@/components/market/MarketBrowser";
+import { Marketplace } from "@/components/market/Marketplace";
 import { getCatalog } from "@/lib/catalog";
 
 export const metadata: Metadata = {
   title: "Marketplace",
-  description: "Displate Shards collectors have up for sale or trade.",
+  description: "Displate Shards and Limited Editions collectors have up for sale or trade.",
 };
 
 export default async function MarketPage() {
@@ -12,7 +12,7 @@ export default async function MarketPage() {
   const shards = await getCatalog();
   return (
     <main>
-      <MarketBrowser shards={shards} />
+      <Marketplace shards={shards} />
     </main>
   );
 }

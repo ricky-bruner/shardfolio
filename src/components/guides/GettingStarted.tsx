@@ -58,8 +58,8 @@ export function GettingStarted({
       action: "Choose one",
     },
     {
-      label: "Mark your first shard",
-      why: "Press + Own on the ones you have.",
+      label: "Mark something you own",
+      why: "Press + Own on the shards and Limited Editions you have.",
       done: owned > 0,
       href: "/shards/",
       action: "Open Shards",

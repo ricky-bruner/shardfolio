@@ -19,7 +19,9 @@ import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
 import { loadSlots, type IdeaCard, type SlotArt } from "@/lib/ideas";
 import { supabase } from "@/lib/supabase";
-import { tradeLists, tradeMatch } from "@/lib/trades";
+import { editionSpares, matchCounts, tradeLists, tradeMatch } from "@/lib/trades";
+import { byPrice, type EditionOffer } from "@/lib/editionOffers";
+import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { formatUsd, OFFER_LABEL } from "@/lib/market";
 import { loadPublicSetOffers, setGroups, type PublicSetOffer } from "@/lib/setOffers";
 import { SetOfferTile } from "./market/MarketBrowser";
@@ -33,6 +35,9 @@ import { Showcase } from "./Showcase";
 import { ListingLink, MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
 import { CollectorEditionsTab } from "./editions/CollectorEditionsTab";
+import { EditionFan, pickEditions } from "./editions/EditionFan";
+import { EditionGrid, newestFirst } from "./editions/EditionCollection";
+import { EditionOfferTile } from "./editions/EditionOffers";
 import { TradeIcon } from "./TradeIcon";
 import { Avatar } from "./UserMenu";
 
@@ -103,16 +108,35 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
+  const { copies: myCopies, wishes: myEditionWishes } = useMyEditions();
+  const theirEditions = collector?.editions;
   const trades = useMemo(
     () =>
       holdings && mine.signedIn && mine.loaded
-        ? tradeMatch(tradeLists(holdings), {
-            spares: new Set(tradeLists(mine.holdings).spares),
-            get: mine.get,
-          })
+        ? tradeMatch(
+            tradeLists(holdings),
+            {
+              spares: new Set(tradeLists(mine.holdings).spares),
+              get: mine.get,
+            },
+            { spares: editionSpares(theirEditions?.copies ?? []), wishes: theirEditions?.wishes ?? [] },
+            { spares: editionSpares(myCopies), wishes: myEditionWishes },
+          )
         : null,
-    [holdings, mine.signedIn, mine.loaded, mine.get, mine.holdings],
+    [holdings, mine.signedIn, mine.loaded, mine.get, mine.holdings, theirEditions, myCopies, myEditionWishes],
   );
+  // The editions the Wishlist, Offering and Trades tabs show, and all of
+  // theirs when there are no shards to put up top.
+  const noShards = !!holdings && showcase.shards.length === 0;
+  const editionIds = useMemo(
+    () => [
+      ...(theirEditions?.copies.filter((c) => c.offer || noShards).map((c) => c.displate_id) ?? []),
+      ...(theirEditions?.wishes ?? []),
+      ...(trades?.editionsFromYou ?? []),
+    ],
+    [theirEditions, trades, noShards],
+  );
+  const { editions: editionsById } = useEditionsById(editionIds);
 
   const collectorProfile = collector?.profile;
   const achievementProfile = useMemo(
@@ -165,9 +189,13 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const isMe = user?.id === profile.id;
   const hidden = new Set<string>(profile.page_hidden_tabs ?? []);
   // No Limited Editions tab for collectors who only have shards.
-  const shows = (t: Tab) =>
-    !hidden.has(t) && (t !== "editions" || editionCount > 0 || (!hidden.has("wishlist") && editions.wishes.length > 0));
-  const landing: Tab = profile.page_default_tab && shows(profile.page_default_tab) ? profile.page_default_tab : "owned";
+  const shows = (t: Tab) => !hidden.has(t) && (t !== "editions" || editionCount > 0);
+  const landing: Tab =
+    profile.page_default_tab && shows(profile.page_default_tab)
+      ? profile.page_default_tab
+      : stats.unique === 0 && shows("editions")
+        ? "editions"
+        : "owned";
   const tab: Tab = picked && shows(picked) ? picked : landing;
   const title = profile.page_title ? ACHIEVEMENT_BY_CODE.get(profile.page_title)?.name : undefined;
   const name = profile.display_name || `@${profile.username}`;
@@ -176,6 +204,10 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const owned = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 0));
   const favorites = favoritesFirst(allShards.filter((s) => get(s.shard_id).is_favorite));
   const wishlist = favoritesFirst(allShards.filter((s) => get(s.shard_id).on_wishlist));
+  // Hiding the Limited Editions tab keeps their edition wishes off the page too.
+  const editionWishes = hidden.has("editions") ? [] : editions.wishes;
+  const wishCount = wishlist.length + editionWishes.length;
+  const topEditions = noShards && !hidden.has("editions") ? pickEditions(newestFirst(editionsById, editions.copies.map((c) => c.displate_id))) : [];
   // What they're offering, cheapest first; prices for trade-only offers go last.
   const offering = allShards
     .filter((s) => get(s.shard_id).offer && get(s.shard_id).qty_owned > 0)
@@ -186,7 +218,32 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
   const tile = (s: CatalogShard) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} />;
   const shardsFor = (ids: number[]) => favoritesFirst(allShards.filter((s) => ids.includes(s.shard_id)));
-  const tradeCount = trades ? trades.forYou.length + trades.fromYou.length : 0;
+  const tradeCounts = trades ? matchCounts(trades) : { forYou: 0, fromYou: 0 };
+  const tradeCount = tradeCounts.forYou + tradeCounts.fromYou;
+  const editionOffers: EditionOffer[] = editions.copies
+    .flatMap((c) =>
+      c.offer
+        ? {
+            ...c,
+            offer: c.offer,
+            username: profile.username,
+            display_name: profile.display_name,
+            ships_from: null,
+            updated_at: "",
+            is_mine: isMe,
+          }
+        : [],
+    )
+    .sort(byPrice);
+  const offeringCount = offering.length + theirSets.length + editionOffers.length;
+  const offerTiles = (list: EditionOffer[]) => (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
+      {list.flatMap((o) => {
+        const e = editionsById?.get(o.displate_id);
+        return e ? <EditionOfferTile key={o.id} offer={o} edition={e} showCollector={false} wanted={!isMe && myEditionWishes.has(o.displate_id)} /> : [];
+      })}
+    </div>
+  );
 
   return (
     <div style={accentVars(profile.page_accent)}>
@@ -246,7 +303,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-emerald-400/15 px-3.5 py-1.5 text-sm font-semibold text-emerald-200 ring-1 ring-emerald-300/30 hover:bg-emerald-400/25"
             >
               <TradeIcon />
-              You could trade: {trades.forYou.length} for you · {trades.fromYou.length} for them
+              You could trade: {tradeCounts.forYou} for you · {tradeCounts.fromYou} for them
             </button>
           )}
 
@@ -259,8 +316,8 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             {editionCount > 0 && shows("editions") && (
               <BandStat value={editionCount} label="Limited Editions" short="LE & ULE" />
             )}
-            <BandStat value={offering.length + theirSets.length} label="Offering" />
-            <BandStat value={stats.wish} label="Wishlist" />
+            <BandStat value={offeringCount} label="Offering" />
+            <BandStat value={wishCount} label="Wishlist" />
           </dl>
 
           <div className="mt-5 max-w-xl sm:mt-8">
@@ -277,6 +334,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
           </div>
         </div>
 
+        {topEditions.length === 3 && <EditionFan editions={topEditions} className="hidden h-72 xl:block" />}
         {showcase.shards.length > 0 && (
           <div className="showcase-phone order-first sm:order-none">
             <Showcase shards={showcase.shards} style={profile.showcase_style} seed={seed} />
@@ -309,8 +367,8 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               { value: "editions" as const, label: `Limited Editions (${editionCount})` },
               { value: "sets" as const, label: "Sets" },
               { value: "favorites" as const, label: `Favorites (${favorites.length})` },
-              { value: "wishlist" as const, label: `Wishlist (${wishlist.length})` },
-              { value: "offering" as const, label: `Offering (${offering.length + theirSets.length})` },
+              { value: "wishlist" as const, label: `Wishlist (${wishCount})` },
+              { value: "offering" as const, label: `Offering (${offeringCount})` },
               ...(!isMe ? [{ value: "trades" as const, label: trades ? `Trades (${tradeCount})` : "Trades" }] : []),
               { value: "misprints" as const, label: `Misprints (${misprints.length})` },
               { value: "ideas" as const, label: "Set ideas" },
@@ -337,7 +395,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               </TabButton>
             )}
             {shows("wishlist") && (
-              <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishlist.length}>
+              <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={wishCount}>
                 Wishlist
               </TabButton>
             )}
@@ -345,7 +403,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               <TabButton
                 active={tab === "offering"}
                 onClick={() => setTab("offering")}
-                count={offering.length + theirSets.length}
+                count={offeringCount}
               >
                 Offering
               </TabButton>
@@ -379,20 +437,30 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
 
         <div className="mt-5 sm:mt-8">
           {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
-          {tab === "editions" && <CollectorEditionsTab theirs={editions} showWishes={shows("wishlist")} />}
+          {tab === "editions" && <CollectorEditionsTab theirs={editions} />}
           {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
           {tab === "wishlist" && (
-            <ViewableShards
-              shards={wishlist}
-              sets={sets}
-              view={listView}
-              onView={setListView}
-              empty="Nothing on the wishlist."
-              tile={tile}
-            />
+            <div className="space-y-12">
+              {(wishlist.length > 0 || editionWishes.length === 0) && (
+                <ViewableShards
+                  shards={wishlist}
+                  sets={sets}
+                  view={listView}
+                  onView={setListView}
+                  empty="Nothing on the wishlist."
+                  tile={tile}
+                />
+              )}
+              {editionWishes.length > 0 && (
+                <section>
+                  <h2 className="font-display mb-5 text-2xl font-bold">Limited Editions</h2>
+                  <EditionGrid editions={newestFirst(editionsById, editionWishes)} empty="Loading…" />
+                </section>
+              )}
+            </div>
           )}
           {tab === "offering" &&
-            (offering.length + theirSets.length === 0 ? (
+            (offeringCount === 0 ? (
               <p className="py-16 text-center text-muted">
                 {isMe
                   ? "You're not offering anything yet. Open a shard you own, or use Offer your duplicates on My Collection."
@@ -412,12 +480,20 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
                 )}
                 {offering.length > 0 && (
                   <section>
-                    {theirSets.length > 0 && <h2 className="font-display mb-5 text-2xl font-bold">Single shards</h2>}
+                    {(theirSets.length > 0 || editionOffers.length > 0) && (
+                      <h2 className="font-display mb-5 text-2xl font-bold">Single shards</h2>
+                    )}
                     <ShardGrid
                       shards={offering}
                       empty=""
                       tile={(s) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} showOffer />}
                     />
+                  </section>
+                )}
+                {editionOffers.length > 0 && (
+                  <section>
+                    <h2 className="font-display mb-5 text-2xl font-bold">Limited Editions</h2>
+                    {offerTiles(editionOffers)}
                   </section>
                 )}
                 <p className="text-sm text-muted">
@@ -440,8 +516,23 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
               name={name}
               signedIn={mine.signedIn}
               loaded={mine.loaded}
+              counts={tradeCounts}
               forYou={trades ? shardsFor(trades.forYou) : []}
               fromYou={trades ? shardsFor(trades.fromYou) : []}
+              editionsForYou={
+                trades?.editionsForYou.length
+                  ? offerTiles(editionOffers.filter((o) => o.offer !== "sale" && trades.editionsForYou.includes(o.displate_id)))
+                  : null
+              }
+              editionsFromYou={
+                trades?.editionsFromYou.length ? (
+                  <EditionGrid
+                    editions={newestFirst(editionsById, trades.editionsFromYou)}
+                    copies={myCopies.filter((c) => c.offer === "trade" || c.offer === "either")}
+                    empty="Loading…"
+                  />
+                ) : null
+              }
               tile={tile}
             />
           )}
@@ -536,15 +627,22 @@ function TradesTab({
   name,
   signedIn,
   loaded,
+  counts,
   forYou,
   fromYou,
+  editionsForYou,
+  editionsFromYou,
   tile,
 }: {
   name: string;
   signedIn: boolean;
   loaded: boolean;
+  counts: { forYou: number; fromYou: number };
   forYou: CatalogShard[];
   fromYou: CatalogShard[];
+  /** Limited Editions that match, drawn; null for none. */
+  editionsForYou: React.ReactNode;
+  editionsFromYou: React.ReactNode;
   tile: (s: CatalogShard) => React.ReactNode;
 }) {
   if (!signedIn) {
@@ -564,23 +662,26 @@ function TradesTab({
   return (
     <div className="space-y-12">
       <TradeSection
-        title="They have spares you want"
-        note="Shards they offer for trade that are on your wishlist."
+        title="They have what you want"
+        note="On your wishlist, and theirs to trade."
+        count={counts.forYou}
         shards={forYou}
-        empty="None of their spares are on your wishlist."
+        editions={editionsForYou}
+        empty="Nothing they'd trade is on your wishlist."
         tile={tile}
       />
       <TradeSection
-        title="You have spares they want"
-        note="Your trade offers that are on their wishlist."
+        title="You have what they want"
+        note="On their wishlist, and yours to trade."
+        count={counts.fromYou}
         shards={fromYou}
-        empty="None of your spares are on their wishlist."
+        editions={editionsFromYou}
+        empty="Nothing you'd trade is on their wishlist."
         tile={tile}
       />
       <p className="text-sm text-muted">
         Matches come from wishlists and trade offers (for collectors who haven&apos;t offered anything
-        yet, any shard owned more than once). Shardfolio
-        doesn&apos;t handle trades: reach out however you usually would.
+        yet, any shard owned more than once). Shards and Limited Editions can go in the same trade. Shardfolio doesn&apos;t handle trades: reach out however you usually would.
       </p>
     </div>
   );
@@ -589,13 +690,18 @@ function TradesTab({
 function TradeSection({
   title,
   note,
+  count,
   shards,
+  editions,
   empty,
   tile,
 }: {
   title: string;
   note: string;
+  count: number;
   shards: CatalogShard[];
+  /** Limited Editions, drawn; null for none. */
+  editions: React.ReactNode;
   empty: string;
   tile: (s: CatalogShard) => React.ReactNode;
 }) {
@@ -603,12 +709,13 @@ function TradeSection({
     <section>
       <h2 className="font-display flex items-baseline gap-2 text-xl font-bold tracking-tight">
         {title}
-        <span className="text-base font-semibold text-muted tabular-nums">{shards.length}</span>
+        <span className="text-base font-semibold text-muted tabular-nums">{count}</span>
       </h2>
       <p className="mt-1 text-sm text-muted">{note}</p>
-      {shards.length ? (
-        <div className="mt-5">
-          <ShardGrid shards={shards} empty="" tile={tile} />
+      {count > 0 ? (
+        <div className="mt-5 space-y-8">
+          {shards.length > 0 && <ShardGrid shards={shards} empty="" tile={tile} />}
+          {editions}
         </div>
       ) : (
         <p className="mt-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{empty}</p>

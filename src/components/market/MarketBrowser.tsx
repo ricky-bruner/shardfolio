@@ -44,10 +44,10 @@ const SORTS: { value: Sort; label: string }[] = [
 const RARITIES: RarityCode[] = ["C", "R", "U"];
 
 /**
- * The Marketplace: every shard public collectors have up for sale or trade.
+ * The Shards side of the Marketplace: every shard public collectors have up for sale or trade.
  * Shardfolio only shows who has what; deals happen between collectors.
  */
-export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
+export function MarketBrowser({ shards, switcher }: { shards: CatalogShard[]; switcher: React.ReactNode }) {
   const { user } = useAuth();
   const mine = useCollection();
   const values = useShardValues();
@@ -160,6 +160,7 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
         <div>
+          {switcher}
           <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Marketplace
           </h1>
@@ -228,14 +229,30 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
         {error && <p className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
 
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search shard, brand, item code or collector"
-            aria-label="Search offers"
-            className="h-10 w-full max-w-sm rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
-          />
+          <div className="w-full sm:w-[calc(100%-12rem)]">
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search shard, brand, item code or collector"
+              aria-label="Search offers"
+              className="h-10 w-full max-w-sm rounded-full border border-line bg-surface px-4 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+            />
+          </div>
+          <div className={`${HALF_ON_PHONE} max-sm:order-last sm:ml-auto`}>
+          <select
+            value={sort}
+            onChange={(e) => setSort(e.target.value as Sort)}
+            aria-label="Sort offers"
+            className={SELECT}
+          >
+            {SORTS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          </div>
           <PhoneSelect label="Offer type" value={kind} onChange={setKind} options={KINDS} />
           <PhoneSelect
             label="Rarity"
@@ -295,20 +312,6 @@ export function MarketBrowser({ shards }: { shards: CatalogShard[] }) {
             </select>
             </div>
           )}
-          <div className={`${HALF_ON_PHONE} sm:ml-auto`}>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            aria-label="Sort offers"
-            className={SELECT}
-          >
-            {SORTS.map((s) => (
-              <option key={s.value} value={s.value}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-          </div>
         </div>
 
         {!listings && !error && <p className="py-16 text-center text-muted">Loading offers…</p>}

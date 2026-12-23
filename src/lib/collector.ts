@@ -35,6 +35,12 @@ export type CollectorCard = {
   /** Shards they own more than one of, and their wishlist (trade matching). */
   spare_ids?: number[];
   wish_ids?: number[];
+  /** Limited Editions they have for trade, and on their wishlist. */
+  edition_spare_ids?: number[];
+  edition_wish_ids?: number[];
+  /** Limited Editions they own, and up to three to show off. */
+  edition_count?: number;
+  edition_showcase_ids?: number[];
 };
 
 export type Collector = {
@@ -98,6 +104,10 @@ export async function loadCollectorCards(): Promise<CollectorCard[]> {
     showcase_ids: (c.showcase_ids ?? []).map(Number),
     spare_ids: (c.spare_ids ?? []).map(Number),
     wish_ids: (c.wish_ids ?? []).map(Number),
+    edition_spare_ids: (c.edition_spare_ids ?? []).map(Number),
+    edition_wish_ids: (c.edition_wish_ids ?? []).map(Number),
+    edition_count: c.edition_count ?? 0,
+    edition_showcase_ids: (c.edition_showcase_ids ?? []).map(Number),
   }));
 }
 

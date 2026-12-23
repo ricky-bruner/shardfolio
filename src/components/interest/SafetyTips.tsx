@@ -22,7 +22,7 @@ const TIPS: { title: string; body: string; short?: boolean }[] = [
   },
   {
     title: "Ask for a photo with today's date",
-    body: "A photo of the actual shard next to their username and today's date shows they have it in hand.",
+    body: "A photo of the actual shard or Displate next to their username and today's date shows they have it in hand.",
   },
   {
     title: "Ship with tracking",

@@ -12,7 +12,9 @@ import { cardBackgroundCss } from "@/lib/cardBackgrounds";
 import { type CollectorCard, collectorHref, loadCollectorCards } from "@/lib/collector";
 import { useCollection } from "@/lib/collection";
 import { timeAgo } from "@/lib/ideas";
-import { NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@/lib/trades";
+import { type Edition, editionImage } from "@/lib/editions";
+import { useEditionsById, useMyEditions } from "@/lib/myEditions";
+import { editionSpares, matchCounts, NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@/lib/trades";
 import { TradeIcon } from "../TradeIcon";
 import { ActivityFeed } from "./ActivityFeed";
 import { useFollowing } from "@/lib/follows";
@@ -20,10 +22,11 @@ import { FollowButton } from "../FollowButton";
 import { CommunityTabs } from "./CommunityTabs";
 import { CHIPS_FROM_SM, PhoneSelect } from "../Filters";
 
-type Sort = "shards" | "sets" | "active" | "new" | "trades";
+type Sort = "shards" | "editions" | "sets" | "active" | "new" | "trades";
 
 const SORTS: { value: Sort; label: string }[] = [
   { value: "shards", label: "Most shards" },
+  { value: "editions", label: "Most LE & ULE" },
   { value: "sets", label: "Most sets complete" },
   { value: "active", label: "Recently active" },
   { value: "new", label: "Newest" },
@@ -42,18 +45,28 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   const showFollowing = onlyFollowing && follows.signedIn;
   const mine = useCollection();
   const canTrade = mine.signedIn && mine.loaded;
+  const { copies: myCopies, wishes: myEditionWishes } = useMyEditions();
 
   // What you could swap with each collector (signed in, not yourself).
   const matches = useMemo(() => {
     const m = new Map<string, TradeMatch>();
     if (!canTrade || !cards) return m;
     const me = { spares: new Set(tradeLists(mine.holdings).spares), get: mine.get };
+    const myEditions = { spares: editionSpares(myCopies), wishes: myEditionWishes };
     for (const c of cards) {
       if (profile?.username === c.username) continue;
-      m.set(c.username, tradeMatch({ spares: c.spare_ids ?? [], wishes: c.wish_ids ?? [] }, me));
+      m.set(
+        c.username,
+        tradeMatch(
+          { spares: c.spare_ids ?? [], wishes: c.wish_ids ?? [] },
+          me,
+          { spares: c.edition_spare_ids ?? [], wishes: c.edition_wish_ids ?? [] },
+          myEditions,
+        ),
+      );
     }
     return m;
-  }, [canTrade, cards, profile?.username, mine.get, mine.holdings]);
+  }, [canTrade, cards, profile?.username, mine.get, mine.holdings, myCopies, myEditionWishes]);
   const activeSort: Sort = sort === "trades" && !canTrade ? "shards" : sort;
 
   useEffect(() => {
@@ -83,6 +96,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
     );
     const by: Record<Sort, (a: CollectorCard, b: CollectorCard) => number> = {
       shards: (a, b) => b.unique_owned - a.unique_owned || b.sets_complete - a.sets_complete,
+      editions: (a, b) => (b.edition_count ?? 0) - (a.edition_count ?? 0) || b.unique_owned - a.unique_owned,
       sets: (a, b) => b.sets_complete - a.sets_complete || b.unique_owned - a.unique_owned,
       active: (a, b) => b.last_active_at.localeCompare(a.last_active_at),
       new: (a, b) => b.joined_at.localeCompare(a.joined_at),
@@ -94,6 +108,11 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
   }, [cards, q, activeSort, matches, showFollowing, follows.usernames]);
 
   const tracked = (cards ?? []).reduce((n, c) => n + c.unique_owned, 0);
+  const trackedEditions = (cards ?? []).reduce((n, c) => n + (c.edition_count ?? 0), 0);
+  // Art for collectors with Limited Editions but no shards to show.
+  const { editions } = useEditionsById(
+    useMemo(() => (cards ?? []).flatMap((c) => (c.showcase_ids.length ? [] : (c.edition_showcase_ids ?? []))), [cards]),
+  );
 
   return (
     <>
@@ -110,6 +129,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
           <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
             <BandStat value={cards ? cards.length : "–"} label="Public collections" />
             <BandStat value={cards ? tracked : "–"} label="Shards shown" />
+            {trackedEditions > 0 && <BandStat value={trackedEditions} label="Limited Editions shown" short="LE & ULE shown" />}
           </dl>
         </div>
         <YourPageLink />
@@ -192,6 +212,7 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
                   key={c.username}
                   card={c}
                   shardsById={shardsById}
+                  editionsById={editions}
                   isMe={!!profile && profile.username === c.username}
                   match={matches.get(c.username)}
                 />
@@ -251,12 +272,15 @@ function YourPageLink() {
 export function CollectorTile({
   card,
   shardsById,
+  editionsById,
   isMe,
   match,
   preview = false,
 }: {
   card: CollectorCard;
   shardsById: Map<number, CatalogShard>;
+  /** For cards that show Limited Editions. */
+  editionsById?: Map<number, Edition> | null;
   isMe: boolean;
   /** What the signed-in visitor could swap with this collector. */
   match?: TradeMatch;
@@ -266,6 +290,9 @@ export function CollectorTile({
     .map((id) => shardsById.get(id))
     .filter((s): s is CatalogShard => !!s && !!s.image_url && s.image_status !== "broken");
   const name = card.display_name || `@${card.username}`;
+  const trades = matchCounts(match ?? NO_MATCH);
+  const editionCount = card.edition_count ?? 0;
+  const editions = (card.edition_showcase_ids ?? []).flatMap((id) => editionsById?.get(id) ?? []);
   return (
     <div
       className={`group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface ${
@@ -279,6 +306,8 @@ export function CollectorTile({
             style={card.card_style ?? card.showcase_style}
             seed={hash(card.username)}
           />
+        ) : editionCount > 0 ? (
+          <MiniEditions editions={editions} />
         ) : (
           <p className="relative grid h-full place-items-center text-sm text-white/50">Just getting started</p>
         )}
@@ -299,25 +328,35 @@ export function CollectorTile({
           </div>
         </div>
         <p className="mt-3 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-          <span>
-            <strong className="tabular-nums">{card.unique_owned}</strong> shard{card.unique_owned === 1 ? "" : "s"}
-          </span>
-          <span>
-            <strong className="tabular-nums">{card.sets_complete}</strong> set{card.sets_complete === 1 ? "" : "s"} complete
-          </span>
+          {/* Someone who only collects Limited Editions isn't shown as having no shards. */}
+          {(card.unique_owned > 0 || editionCount === 0) && (
+            <>
+              <span>
+                <strong className="tabular-nums">{card.unique_owned}</strong> shard{card.unique_owned === 1 ? "" : "s"}
+              </span>
+              <span>
+                <strong className="tabular-nums">{card.sets_complete}</strong> set{card.sets_complete === 1 ? "" : "s"} complete
+              </span>
+            </>
+          )}
+          {editionCount > 0 && (
+            <span>
+              <strong className="tabular-nums">{editionCount}</strong> Limited Edition{editionCount === 1 ? "" : "s"}
+            </span>
+          )}
           {card.idea_count > 0 && (
             <span>
               <strong className="tabular-nums">{card.idea_count}</strong> idea{card.idea_count === 1 ? "" : "s"}
             </span>
           )}
         </p>
-        {match && (match.forYou.length > 0 || match.fromYou.length > 0) && (
+        {(trades.forYou > 0 || trades.fromYou > 0) && (
           <p
             className="mt-2.5 inline-flex items-center gap-1.5 self-start rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-700"
-            title="Their spares on your wishlist · your spares on their wishlist"
+            title="What they'd trade that's on your wishlist · what you'd trade that's on theirs"
           >
             <TradeIcon className="size-3.5 shrink-0" />
-            {match.forYou.length} for you · {match.fromYou.length} for them
+            {trades.forYou} for you · {trades.fromYou} for them
           </p>
         )}
         {/* Pinned to the bottom, so buttons line up across a row of cards. */}
@@ -332,6 +371,31 @@ export function CollectorTile({
       {!preview && (
         <Link href={collectorHref(card.username)} aria-label={name} className="absolute inset-0 z-[2] rounded-2xl" />
       )}
+    </div>
+  );
+}
+
+/** Up to three Limited Editions, overlapping, on a collector's card. */
+function MiniEditions({ editions }: { editions: Edition[] }) {
+  return (
+    <div className="relative flex h-full items-center justify-center" aria-hidden="true">
+      {editions.map((e, i) => (
+        // Plain <img>: the art stays on Displate's CDN.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={e.displate_id}
+          src={editionImage(e, "small")}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          className="h-36 shadow-[0_6px_18px_rgb(0_0_0/0.45)]"
+          style={{
+            marginLeft: i ? "-1.75rem" : 0,
+            transform: `rotate(${(i - (editions.length - 1) / 2) * 7}deg)`,
+          }}
+        />
+      ))}
     </div>
   );
 }

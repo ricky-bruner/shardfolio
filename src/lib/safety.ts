@@ -19,11 +19,11 @@ export const TIPS: [string, string][] = [
   ],
   [
     "Show what you're selling, see what you're getting",
-    "Selling: photograph your actual shard, front and back, and show any flaws. Use its item code, and say if it's a misprint. Buying or trading: ask for real photos of the exact shard, not stock or catalog images, and if you're unsure, ask for one with today's date or the seller's name on a note beside it.",
+    "Selling: photograph the actual item, front and back, and show any flaws. For a shard, use its item code and say if it's a misprint; for a Limited Edition, include its number and certificate. Buying or trading: ask for real photos of the exact item, not stock or catalog images, and if you're unsure, ask for one with today's date or the seller's name on a note beside it.",
   ],
   [
     "Pack it to arrive flawless",
-    "A sleeve, bubble wrap and a box keep the plate from scratching or bending. Always use tracking; for pricier shards, consider signature on delivery.",
+    "A sleeve, bubble wrap and a box keep the plate from scratching or bending. Always use tracking; for pricier items, consider signature on delivery.",
   ],
   [
     "Watch for common scams",

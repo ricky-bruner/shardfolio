@@ -7,12 +7,24 @@ import { EditionTileControls } from "./EditionControls";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 /** An edition in the gallery: its art, who made it, its run and its sale; then
- *  `children` (a collector's copies), and your own controls when signed in. */
-export function EditionTile({ edition: e, children }: { edition: Edition; children?: React.ReactNode }) {
+ *  `children` (a collector's copies), and your own controls when signed in, or `footer` in their place
+ *  (a collector's offer, where what Displate has left doesn't matter). */
+export function EditionTile({
+  edition: e,
+  children,
+  footer,
+  note,
+}: {
+  edition: Edition;
+  children?: React.ReactNode;
+  footer?: React.ReactNode;
+  /** A line under its sale, like "2 on offer". */
+  note?: string;
+}) {
   const name = editionName(e);
   return (
     <div className="flex flex-col rounded-2xl border border-line bg-surface transition-shadow hover:shadow-lg">
-      <Link href={editionPath(e.displate_id)} className="group flex flex-1 flex-col" {...plateTilt}>
+      <Link href={editionPath(e.displate_id)} className={`group flex flex-col ${footer ? "" : "flex-1"}`} {...plateTilt}>
         {/* Set in from the card's rounded edge: plates have square corners. Every
             card keeps a portrait plate's space, so the names line up; the few
             landscape plates sit in the middle of it. */}
@@ -40,20 +52,23 @@ export function EditionTile({ edition: e, children }: { edition: Edition; childr
         </div>
         <div className="flex flex-1 flex-col p-3 sm:p-4">
           <p className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-accent">{e.maker_name}</p>
-          <h3 className="mt-1 line-clamp-2 font-semibold" title={name}>
+          <h3 className={`mt-1 line-clamp-2 font-semibold ${footer ? "min-h-12" : ""}`} title={name}>
             {name}
           </h3>
           {/* Lined up along the bottom, unless copies are listed under it. */}
           <p className={`pt-1.5 text-xs text-muted ${children === undefined ? "mt-auto" : ""}`}>
             {editionYear(e.released_at)} · {e.run_size.toLocaleString("en-US")} made
           </p>
-          <p className={`mt-0.5 text-xs font-medium ${e.status === "active" ? "text-emerald-700" : "text-muted"}`}>
-            {editionStatus(e)}
-          </p>
+          {!footer && (
+            <p className={`mt-0.5 text-xs font-medium ${e.status === "active" ? "text-emerald-700" : "text-muted"}`}>
+              {editionStatus(e)}
+            </p>
+          )}
+          {note && <p className="mt-0.5 text-xs font-medium text-accent">{note}</p>}
           {children}
         </div>
       </Link>
-      <EditionTileControls edition={e} />
+      {footer ?? <EditionTileControls edition={e} />}
     </div>
   );
 }

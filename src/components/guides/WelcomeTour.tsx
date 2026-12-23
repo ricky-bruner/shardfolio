@@ -50,7 +50,7 @@ const STEPS: Step[] = [
     icon: icon("M7 7h10l-3-3M17 17H7l3 3"),
     body: (
       <>
-        Put duplicates up for trade or sale and they appear on the <strong>Marketplace</strong>. When someone
+        Put duplicates or Limited Editions up for trade or sale and they appear on the <strong>Marketplace</strong>. When someone
         presses <strong>I&rsquo;m interested</strong>, you get a ping in the bell with their Discord username,
         so add yours under Contact on your account page first. You can ping other collectors the same way.
       </>

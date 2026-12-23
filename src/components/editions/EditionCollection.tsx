@@ -12,18 +12,20 @@ import { TabButton } from "../CollectionView";
 import { BandStat, PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
 import { EditionFan, pickEditions } from "./EditionFan";
+import { offerText } from "./EditionOffers";
 import { EditionTile } from "./EditionTile";
 
 /** The Limited Editions side of My Collection. */
 export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
   const { user, profile } = useAuth();
-  const { copies, wishes } = useMyEditions();
-  const [tab, setTab] = useState<"owned" | "wishlist">("owned");
+  const { copies, wishes, canOffer } = useMyEditions();
+  const [tab, setTab] = useState<"owned" | "offering" | "wishlist">("owned");
   const ids = useMemo(() => [...copies.map((c) => c.displate_id), ...wishes], [copies, wishes]);
   const { editions, failed } = useEditionsById(ids);
 
   const owned = newestFirst(editions, copies.map((c) => c.displate_id));
   const wished = newestFirst(editions, [...wishes]);
+  const offered = copies.filter((c) => c.offer);
   const paid = copies.reduce((sum, c) => sum + (c.price_paid ?? 0), 0);
   const name = profile?.username ?? user?.email ?? "You";
   const loading = <p className="py-16 text-center text-muted">{failed ? "Couldn't load your editions. Try refreshing the page." : "Loading…"}</p>;
@@ -69,6 +71,11 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
           <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={editions ? owned.length : undefined}>
             Owned
           </TabButton>
+          {canOffer && (
+            <TabButton active={tab === "offering"} onClick={() => setTab("offering")} count={offered.length}>
+              Offering
+            </TabButton>
+          )}
           <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={editions ? wished.length : undefined}>
             Wishlist
           </TabButton>
@@ -91,6 +98,28 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
                 </>
               }
             />
+          ) : tab === "offering" ? (
+            <>
+              {offered.length > 0 && !(profile?.is_public && profile.username) && (
+                <p className="mb-5 text-sm text-amber-700">
+                  Your collection is private, so nobody sees these offers until you make it public on your{" "}
+                  <Link href="/account/" className="underline">
+                    account page
+                  </Link>
+                  .
+                </p>
+              )}
+              <EditionGrid
+                editions={newestFirst(editions, offered.map((c) => c.displate_id))}
+                copies={offered}
+                empty={
+                  <>
+                    You&rsquo;re not offering any yet. Press <strong>Offer</strong> on one you own to put it up for trade or
+                    sale.
+                  </>
+                }
+              />
+            </>
           ) : (
             <EditionGrid editions={wished} empty="Nothing on your wishlist yet. The list button on any Limited Edition adds it." />
           )}
@@ -115,14 +144,19 @@ export function EditionGrid({ editions, copies = [], empty }: { editions: Editio
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5">
       {editions.map((e) => {
         const its = copies.filter((c) => c.displate_id === e.displate_id);
-        const known = its.map((c) => ({ id: c.id, text: copySummary(c, e.run_size) })).filter((c) => c.text);
+        const known = its
+          .map((c) => ({ id: c.id, text: copySummary(c, e.run_size), offer: offerText(c) }))
+          .filter((c) => c.text || c.offer);
         return (
           <EditionTile key={e.displate_id} edition={e}>
             {(its.length > 1 || known.length > 0) && (
               <ul className="mt-2 space-y-1 border-t border-line pt-2 text-xs">
                 {its.length > 1 && <li className="font-semibold">{its.length} copies</li>}
                 {known.map((c) => (
-                  <li key={c.id}>{c.text}</li>
+                  <li key={c.id}>
+                    {c.text}
+                    {c.offer && <span className="block font-medium text-accent">{c.offer}</span>}
+                  </li>
                 ))}
               </ul>
             )}

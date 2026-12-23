@@ -39,7 +39,7 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     "Trade and sell",
-    "Put spares up for trade or sale, alone or as whole sets, and find collectors who have what you’re missing.",
+    "Put shards, whole sets and Limited Editions up for trade or sale, and find collectors who have what you’re missing.",
     "/market/",
     "Marketplace",
   ],

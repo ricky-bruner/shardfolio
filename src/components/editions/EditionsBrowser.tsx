@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { type Edition, type EditionTier, editionName, editionYear } from "@/lib/editions";
+import { loadEditionOffers } from "@/lib/editionOffers";
 import { timeAgo } from "@/lib/ideas";
+import { formatUsd } from "@/lib/market";
 import { EditionTile } from "./EditionTile";
 import { useLiveEditions } from "./useLiveEditions";
 
 type Sort = "new" | "old" | "small";
-type Sale = "" | "open" | "closed";
+type Sale = "" | "open" | "closed" | "offered";
 
 const GRID = "mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-5";
 const PAGE = 60;
@@ -25,6 +27,26 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
   const [sale, setSale] = useState<Sale>("");
   const [sort, setSort] = useState<Sort>("new");
   const [limit, setLimit] = useState(PAGE);
+  // What collectors have up for trade or sale: "2 on offer · from $95".
+  const [offers, setOffers] = useState<Map<number, string>>(new Map());
+  useEffect(() => {
+    loadEditionOffers()
+      .then((list) => {
+        const by = new Map<number, (number | null)[]>();
+        for (const o of list ?? []) by.set(o.displate_id, [...(by.get(o.displate_id) ?? []), o.asking_price]);
+        setOffers(
+          new Map(
+            [...by].map(([id, asking]) => {
+              const prices = asking.filter((p) => p !== null);
+              const low = prices.length ? ` · ${asking.length > 1 ? "from " : ""}${formatUsd(Math.min(...prices))}` : "";
+              return [id, `${asking.length} on offer${low}`];
+            }),
+          ),
+        );
+      })
+      // The gallery is fine without them.
+      .catch(() => {});
+  }, []);
 
   const active = useMemo(
     () =>
@@ -54,7 +76,10 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
         (!tier || e.tier === tier) &&
         (!maker || e.maker_name === maker) &&
         (!year || editionYear(e.released_at) === year) &&
-        (!sale || (sale === "open") === (e.status === "active" || e.status === "upcoming")) &&
+        (!sale ||
+          (sale === "offered"
+            ? offers.has(e.displate_id)
+            : (sale === "open") === (e.status === "active" || e.status === "upcoming"))) &&
         (!term || [editionName(e), e.title, e.maker_name, e.series?.name ?? ""].some((t) => t.toLowerCase().includes(term))),
     );
     const by: Record<Sort, (a: Edition, b: Edition) => number> = {
@@ -63,7 +88,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       small: (a, b) => a.run_size - b.run_size || b.released_at.localeCompare(a.released_at),
     };
     return list.sort(by[sort]);
-  }, [editions, q, tier, maker, year, sale, sort]);
+  }, [editions, q, tier, maker, year, sale, sort, offers]);
 
   const filtered = !!(q.trim() || tier || maker || year || sale);
   const clear = () => {
@@ -117,7 +142,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
             </div>
             <div className={GRID}>
               {active.map((e) => (
-                <EditionTile key={e.displate_id} edition={e} />
+                <EditionTile key={e.displate_id} edition={e} note={offers.get(e.displate_id)} />
               ))}
             </div>
           </section>
@@ -188,6 +213,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
                   <option value="">Any availability</option>
                   <option value="open">On sale or coming</option>
                   <option value="closed">Sold out or ended</option>
+                  {offers.size > 0 && <option value="offered">Offered by collectors</option>}
                 </select>
               </div>
               <div className={HALF_ON_PHONE}>
@@ -223,7 +249,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
             ) : (
               <div className={GRID}>
                 {shown.slice(0, limit).map((e) => (
-                  <EditionTile key={e.displate_id} edition={e} />
+                  <EditionTile key={e.displate_id} edition={e} note={offers.get(e.displate_id)} />
                 ))}
               </div>
             )}

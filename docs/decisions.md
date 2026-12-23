@@ -157,7 +157,7 @@ collections.
 | `set_ideas` | A user's fan-made set: title, theme, drop type, `draft` / `published`, `hidden` (moderation). |
 | `set_idea_slots` | One artwork per slot: a catalog shard or a `design_refs` row. |
 | `set_idea_likes` / `set_idea_reports` | "Want this" votes and reports on published ideas. |
-| `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). Private profiles never appear. |
+| `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). The same for Limited Editions: how many they own and up to three to show off (both left empty if they hide that tab), and the ones they would trade or want. Private profiles never appear. |
 | `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
 | `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
 | `ebay_listings` | Live eBay listings from the `ebay-sync` job: title, price, shipping, auction or buy now, listing and end dates, item country, link and eBay's photo link, and the shard it matched (if any). No seller details. Public; only the job writes it. |
@@ -289,7 +289,7 @@ Limited Editions, My Collection, Community, Marketplace.
 - **"Plate" means a Backing Plate**, or a shard's metal; an LE is an "edition".
 - My Collection and the Marketplace stay one page each, with a Shards /
   Limited Editions switch rather than pages of their own: many people collect
-  both. The Marketplace gets its switch once editions can be offered.
+  both.
 
 ## Limited Editions
 
@@ -330,6 +330,17 @@ totals, progress and trade matching.
   give out. Two collectors may claim the same number; refusing would reveal
   that someone has it.
 - **Wishlists** (`edition_wishes`) are as public as the collection.
+- **Offers** sit on the copy (`user_editions.offer`, `asking_price`,
+  `listing_url`), since each copy has its own condition and price. Public ones
+  are read through the `edition_offers` view, which hides an unshown number
+  like `collector_editions` does.
+- **Matching** counts a copy as spare only when it's offered for trade: a
+  second numbered copy isn't a duplicate the way a shard is. Shard and edition
+  matches are counted together, because they can go in the same trade.
+- **Pings** are about one copy (`interest_pings.copy_id`), limited to one per
+  edition every 30 days however many copies are offered. A trade can put in
+  shards and editions, ten in all. Editions put in are named without saying
+  which copy, and senders aren't told the number of the copy they asked about.
 
 ## Market
 

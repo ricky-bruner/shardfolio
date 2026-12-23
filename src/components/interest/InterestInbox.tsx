@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
+import { type Edition, editionImage, editionName, editionPath, TIER_SHORT } from "@/lib/editions";
+import { copySummary, useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { platePath } from "@/lib/plates";
 import {
   answerPing,
@@ -97,7 +99,21 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
     return m;
   }, [shards]);
 
-  const about = (p: { shard_id: number | null; set_id: number | null; rarity_code: string | null }) => {
+  // Limited Editions the pings are about, or that a trade puts in.
+  const editionIds = useMemo(
+    () => [
+      ...[...(received ?? []), ...(sent ?? [])].flatMap((p) => [p.displate_id, ...(p.offering_editions ?? [])]),
+      ...warnings.map((w) => w.displate_id),
+    ].flatMap((id) => (id == null ? [] : [Number(id)])),
+    [received, sent, warnings],
+  );
+  const { editions } = useEditionsById(editionIds);
+
+  const about: About = (p) => {
+    if (p.displate_id != null) {
+      const e = editions?.get(Number(p.displate_id));
+      return { label: e ? `${editionName(e)} (${TIER_SHORT[e.tier]})` : "a Limited Edition", art: [], edition: e };
+    }
     if (p.shard_id != null) {
       const s = byId.get(Number(p.shard_id));
       return { label: s ? `${s.display_name} (${s.item_code})` : "A shard", art: s ? [s] : [] };
@@ -167,6 +183,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
                 <Received
                   list={received}
                   byId={byId}
+                  editions={editions}
                   about={about}
                   takingPings={profile?.accepts_interest !== false}
                   onStatus={async (p, s) => {
@@ -184,6 +201,7 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
                 <Sent
                   list={sent}
                   byId={byId}
+                  editions={editions}
                   about={about}
                   onReport={(p) => setReporting({ username: p.username, pingId: p.id, about: about(p).label })}
                   onWithdraw={async (p) => {
@@ -209,13 +227,40 @@ export function InterestInbox({ shards }: { shards: CatalogShard[] }) {
   );
 }
 
-type About = (p: { shard_id: number | null; set_id: number | null; rarity_code: string | null }) => {
+type About = (p: {
+  shard_id: number | null;
+  set_id: number | null;
+  rarity_code: string | null;
+  displate_id?: number | null;
+}) => {
   label: string;
   art: CatalogShard[];
+  /** For a Limited Edition, in place of `art`. */
+  edition?: Edition;
 };
 
+/** An edition's art, linked to its page. */
+function EditionThumb({ edition: e }: { edition: Edition }) {
+  return (
+    <Link href={editionPath(e.displate_id)} className="block transition hover:-translate-y-0.5" aria-label={editionName(e)}>
+      {/* Plain <img>: the art stays on Displate's CDN. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={editionImage(e, "small")} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full" />
+    </Link>
+  );
+}
+
 /** The shard (or a set's first few) the ping is about; click for the big view. */
-function Art({ art }: { art: CatalogShard[] }) {
+function Art({ art, edition }: { art: CatalogShard[]; edition?: Edition }) {
+  if (edition) {
+    return (
+      <div className="w-28 shrink-0 self-start">
+        <div className="w-20">
+          <EditionThumb edition={edition} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex w-28 shrink-0 items-start self-start">
       {art.map((s, i) => (
@@ -258,18 +303,21 @@ function StatusNote({
   );
 }
 
-/** The shards a trade ping says the sender would put in. */
+/** What a trade ping says the sender would put in. */
 function Offering({
-  ids,
+  ping,
   byId,
+  editions,
   who,
 }: {
-  ids: number[] | undefined;
+  ping: Pick<SentPing, "offering" | "offering_editions">;
   byId: Map<number, CatalogShard>;
+  editions: Map<number, Edition> | null;
   who: string;
 }) {
-  const list = (ids ?? []).flatMap((id) => byId.get(Number(id)) ?? []);
-  if (!list.length) return null;
+  const list = (ping.offering ?? []).flatMap((id) => byId.get(Number(id)) ?? []);
+  const theirEditions = (ping.offering_editions ?? []).flatMap((id) => editions?.get(Number(id)) ?? []);
+  if (!list.length && !theirEditions.length) return null;
   return (
     <div className="mt-4">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted">{who} put in</p>
@@ -285,6 +333,15 @@ function Offering({
               </span>
               <span className="block truncate text-[11px] text-muted">{s.rarity}</span>
             </MarketArtButton>
+          </li>
+        ))}
+        {theirEditions.map((e) => (
+          <li key={`e${e.displate_id}`} className="w-24">
+            <EditionThumb edition={e} />
+            <span className="mt-1.5 block truncate text-xs font-medium" title={editionName(e)}>
+              {editionName(e)}
+            </span>
+            <span className="block truncate text-[11px] text-muted">{TIER_SHORT[e.tier]}</span>
           </li>
         ))}
       </ul>
@@ -383,7 +440,7 @@ function Warnings({
   return (
     <ul className="mb-6 space-y-3">
       {list.map((w) => {
-        const what = w.shard_id != null || w.set_id != null ? about({ ...w, rarity_code: null }).label : null;
+        const what = w.shard_id != null || w.set_id != null || w.displate_id != null ? about({ ...w, rarity_code: null }).label : null;
         return (
           <li
             key={w.id}
@@ -415,6 +472,7 @@ function Warnings({
 function Received({
   list,
   byId,
+  editions,
   about,
   takingPings,
   onStatus,
@@ -423,12 +481,14 @@ function Received({
 }: {
   list: ReceivedPing[] | null | undefined;
   byId: Map<number, CatalogShard>;
+  editions: Map<number, Edition> | null;
   about: About;
   takingPings: boolean;
   onStatus: (p: ReceivedPing, s: PingStatus) => void;
   onReport: (p: ReceivedPing) => void;
   onBlock: (p: ReceivedPing) => void;
 }) {
+  const { copies } = useMyEditions();
   const [copied, setCopied] = useState<number | null>(null);
   const [confirmBlock, setConfirmBlock] = useState<number | null>(null);
   if (list === undefined) return <p className="mt-6 text-sm text-muted">Loading…</p>;
@@ -437,7 +497,7 @@ function Received({
     return (
       <p className="mt-6 text-sm text-muted">
         {takingPings
-          ? "No pings yet. When someone's interested in a shard or set you offer, it shows up here."
+          ? "No pings yet. When someone's interested in something you offer, it shows up here."
           : "You've turned pings off, so collectors can't ping you about your offers."}
       </p>
     );
@@ -447,12 +507,14 @@ function Received({
       {list.map((p) => {
         const a = about(p);
         const name = p.display_name || (p.username ? `@${p.username}` : "A collector");
+        const copy = p.copy_id != null && copies.find((c) => c.id === Number(p.copy_id));
+        const copyDetails = copy && a.edition ? copySummary(copy, a.edition.run_size) : "";
         return (
           <li
             key={p.id}
             className={`flex gap-4 rounded-2xl border bg-surface p-4 ${p.seen ? "border-line" : "border-accent"}`}
           >
-            <Art art={a.art} />
+            <Art art={a.art} edition={a.edition} />
             <div className="min-w-0 flex-1">
               <p className="text-sm">
                 {p.sender_public === false || !p.username ? (
@@ -468,7 +530,8 @@ function Received({
                 {when(p.created_at)}
                 {!p.seen && " · new"}
               </p>
-              <Offering ids={p.offering} byId={byId} who="They'd" />
+              {copyDetails && <p className="mt-1 text-xs text-muted">Your copy: {copyDetails}</p>}
+              <Offering ping={p} byId={byId} editions={editions} who="They'd" />
               <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
                 <span className="text-muted">Discord</span>
                 <code className="rounded-md bg-paper px-2 py-0.5 font-mono text-sm">{p.discord}</code>
@@ -485,7 +548,7 @@ function Received({
               </div>
               <p className="mt-1 text-xs text-muted">
                 Search for this exact username in Discord. Your first message may land in their message
-                requests, so mention Shardfolio and the shard.
+                requests, so mention Shardfolio and what it&rsquo;s about.
               </p>
               <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                 {p.status === "open" ? (
@@ -568,12 +631,14 @@ const SENT_STATUS: Record<PingStatus, string> = {
 function Sent({
   list,
   byId,
+  editions,
   about,
   onReport,
   onWithdraw,
 }: {
   list: SentPing[] | null | undefined;
   byId: Map<number, CatalogShard>;
+  editions: Map<number, Edition> | null;
   about: About;
   onReport: (p: SentPing) => void;
   onWithdraw: (p: SentPing) => void;
@@ -600,7 +665,7 @@ function Sent({
             key={p.id}
             className={`flex gap-4 rounded-2xl border bg-surface p-4 ${p.news ? "border-accent" : "border-line"}`}
           >
-            <Art art={a.art} />
+            <Art art={a.art} edition={a.edition} />
             <div className="min-w-0 flex-1">
               <p className="text-sm">
                 You&rsquo;d like {WANT[p.want]} <span className="font-semibold">{a.label}</span> from{" "}
@@ -611,7 +676,7 @@ function Sent({
               <p className="mt-0.5 text-xs text-muted">Sent {when(p.created_at)}
                 {p.news && " · new"}
               </p>
-              <Offering ids={p.offering} byId={byId} who="You'd" />
+              <Offering ping={p} byId={byId} editions={editions} who="You'd" />
               <StatusNote
                 status={p.status}
                 className="mt-4"

@@ -8,6 +8,7 @@ import type { CatalogShard } from "@/lib/catalog";
 import { byFavoriteRank, type Holding } from "@/lib/collection";
 import { SHOWCASE_SIZE } from "@/lib/collectionStats";
 import type { CollectorCard } from "@/lib/collector";
+import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { supabase } from "@/lib/supabase";
 import { CollectorTile } from "./community/CommunityBrowser";
 import { SHOWCASE_STYLES } from "./Showcase";
@@ -67,6 +68,10 @@ export function CollectorCardEditor({
   }, [allShards, get]);
   const shardsById = useMemo(() => new Map(allShards.map((s) => [s.shard_id, s])), [allShards]);
 
+  const { copies } = useMyEditions();
+  const hidesEditions = !!profile?.page_hidden_tabs?.includes("editions");
+  const { editions: editionsById } = useEditionsById(copies.map((c) => c.displate_id));
+
   if (!profile) return null;
   const showcaseStyle = profile.showcase_style ?? "fan";
   const savedStyle = profile.card_style ?? null;
@@ -74,6 +79,7 @@ export function CollectorCardEditor({
   const style = choice && "style" in choice ? (choice.style ?? null) : savedStyle;
   const background = choice?.background ?? savedBackground;
   const username = profile.username ?? "you";
+  const editions = hidesEditions ? [] : [...new Set(copies.map((c) => c.displate_id))];
 
   const card: CollectorCard = {
     username,
@@ -90,6 +96,12 @@ export function CollectorCardEditor({
     showcase_ids: showcaseIds,
     card_style: style ?? showcaseStyle,
     card_background: background,
+    edition_count: editions.length,
+    edition_showcase_ids: editions
+      .flatMap((id) => editionsById?.get(id) ?? [])
+      .sort((a, b) => Number(b.tier === "ultra") - Number(a.tier === "ultra") || a.run_size - b.run_size)
+      .slice(0, 3)
+      .map((e) => e.displate_id),
   };
 
   async function save(change: { card_style?: ShowcaseStyle | null; card_background?: string }) {
@@ -120,7 +132,7 @@ export function CollectorCardEditor({
     <div className="grid items-start gap-10 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-32">
         <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-muted">Preview</p>
-        <CollectorTile card={card} shardsById={shardsById} isMe={false} preview />
+        <CollectorTile card={card} shardsById={shardsById} editionsById={editionsById} isMe={false} preview />
         <p className="mt-4 text-sm text-muted">
           {!profile.username ? (
             <>

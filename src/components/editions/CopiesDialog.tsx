@@ -4,11 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { type Edition, editionImage, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
+import { useAuth } from "@/lib/auth";
+import type { Offer } from "@/lib/collection";
+import { OFFER_LABEL, tidyListingUrl } from "@/lib/market";
 import { type Condition, CONDITION_LABEL, type Copy, type CopyDetails, useMyEditions } from "@/lib/myEditions";
 
 // --- one dialog for the whole site, like the shard panel ------------------------
 
 let current: Edition | null = null;
+// Opened to make an offer: start on that choice.
+let toOffer = false;
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -19,8 +24,11 @@ const show = (e: Edition | null) => {
   listeners.forEach((l) => l());
 };
 
-/** Open your copies of an edition. */
-export const openCopies = (e: Edition) => show(e);
+/** Open your copies of an edition, to look at them or to offer one. */
+export const openCopies = (e: Edition, offer = false) => {
+  toOffer = offer;
+  show(e);
+};
 
 /** Mounted once (in Providers). */
 export function CopiesHost() {
@@ -37,7 +45,9 @@ export function CopiesHost() {
     if (edition && !d.open) {
       d.showModal();
       // Start on the close button, not a focus box around the title link.
-      d.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.focus();
+      const start = (toOffer && d.querySelector<HTMLElement>("[data-offer]")) || d.querySelector<HTMLElement>('button[aria-label="Close"]');
+      start?.focus();
+      if (toOffer) start?.scrollIntoView({ block: "center" });
     }
     if (!edition && d.open) d.close();
   }, [edition]);
@@ -112,8 +122,8 @@ function Copies({ edition: e, onClose }: { edition: Edition; onClose: () => void
         {copies.length ? "+ Add another copy" : "+ I own this"}
       </button>
       <p className="mt-4 text-xs text-muted">
-        If your collection is public, others see that you have it, and its condition, box and certificate. Your number
-        stays hidden unless you choose to show it, and what you paid is never shown to other collectors.
+        If your collection is public, others see that you have it, its condition, box and certificate, and any offer. Your
+        number stays hidden unless you choose to show it, and what you paid is never shown to other collectors.
       </p>
     </div>
   );
@@ -124,7 +134,8 @@ const yesNo = (v: boolean | null) => (v === null ? "" : v ? "yes" : "no");
 const fromYesNo = (v: string) => (v === "" ? null : v === "yes");
 
 function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; title: string }) {
-  const { saveCopy, removeCopy } = useMyEditions();
+  const { saveCopy, removeCopy, canOffer } = useMyEditions();
+  const { profile } = useAuth();
   const saved = {
     no: copy.copy_no?.toString() ?? "",
     show: copy.show_number,
@@ -132,7 +143,12 @@ function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; t
     box: yesNo(copy.has_box),
     certificate: yesNo(copy.has_certificate),
     paid: copy.price_paid?.toString() ?? "",
+    offer: copy.offer ?? "",
+    asking: copy.asking_price?.toString() ?? "",
+    listing: copy.listing_url ?? "",
   };
+  const priced = (offer: string) => offer === "sale" || offer === "either";
+  const dollars = (text: string) => (text.trim() ? Number(text.replace(/[$,\s]/g, "")) : null);
   const [form, setForm] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -146,27 +162,47 @@ function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; t
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
     const no = form.no.trim() ? Number(form.no) : null;
-    const paid = form.paid.trim() ? Number(form.paid.replace(/[$,\s]/g, "")) : null;
+    const paid = dollars(form.paid);
+    const asking = priced(form.offer) ? dollars(form.asking) : null;
+    const listing = priced(form.offer) && form.listing.trim() ? tidyListingUrl(form.listing) : null;
     if (no !== null && !(Number.isInteger(no) && no >= 1 && no <= e.run_size)) {
       return setNote({ ok: false, text: `The number should be from 1 to ${e.run_size.toLocaleString("en-US")}.` });
     }
     if (paid !== null && !(paid >= 0 && paid <= 1_000_000)) {
       return setNote({ ok: false, text: "The price should be an amount in dollars, like 149 or 149.50." });
     }
-    const details: CopyDetails = {
+    if (asking !== null && !(asking >= 0.01 && asking < 100_000)) {
+      return setNote({ ok: false, text: "The asking price should be an amount in dollars, like 199 or 199.50." });
+    }
+    if (priced(form.offer) && form.listing.trim() && !listing) {
+      return setNote({ ok: false, text: "The listing should be a link to the item page on eBay or Mercari." });
+    }
+    const details: Partial<CopyDetails> = {
       copy_no: no,
       show_number: form.show && no !== null,
       condition: (form.condition || null) as Condition | null,
       has_box: fromYesNo(form.box),
       has_certificate: fromYesNo(form.certificate),
       price_paid: paid === null ? null : Math.round(paid * 100) / 100,
+      ...(canOffer && {
+        offer: (form.offer || null) as Offer | null,
+        asking_price: asking === null ? null : Math.round(asking * 100) / 100,
+        listing_url: listing,
+      }),
     };
     setBusy(true);
     const error = await saveCopy(copy.id, details);
     setBusy(false);
     if (error) return setNote({ ok: false, text: error });
     // As saved: "$1,200" becomes 1200, and nothing counts as changed.
-    setForm({ ...form, no: no?.toString() ?? "", show: details.show_number, paid: details.price_paid?.toString() ?? "" });
+    setForm({
+      ...form,
+      no: no?.toString() ?? "",
+      show: !!details.show_number,
+      paid: details.price_paid?.toString() ?? "",
+      asking: details.asking_price?.toString() ?? "",
+      listing: listing ?? "",
+    });
     setNote({ ok: true, text: "Saved" });
   }
 
@@ -218,9 +254,58 @@ function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; t
             onChange={(ev) => set({ show: ev.target.checked })}
             className="h-4 w-4 accent-[var(--color-accent)]"
           />
-          <span className={form.no.trim() ? "" : "text-muted"}>Show my number on my page</span>
+          <span className={form.no.trim() ? "" : "text-muted"}>Show my number to others</span>
         </label>
       </div>
+      {canOffer && (
+        <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+          <Field label="Offer this copy">
+            <select data-offer value={form.offer} onChange={(ev) => set({ offer: ev.target.value })} className={FIELD}>
+              <option value="">Not offered</option>
+              {Object.entries(OFFER_LABEL).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {priced(form.offer) && (
+            <>
+              <Field label="Asking, in US dollars (optional)">
+                <input
+                  value={form.asking}
+                  onChange={(ev) => set({ asking: ev.target.value })}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="199"
+                  className={FIELD}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Listed on eBay or Mercari? (optional)">
+                  <input
+                    value={form.listing}
+                    onChange={(ev) => set({ listing: ev.target.value })}
+                    inputMode="url"
+                    autoComplete="off"
+                    placeholder="https://www.ebay.com/itm/…"
+                    className={FIELD}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+          {form.offer && !(profile?.is_public && profile.username) && (
+            <p className="text-xs text-amber-700 sm:col-span-2">
+              Your collection is private, so nobody sees this offer until you make it public on your{" "}
+              <Link href="/account/" className="underline">
+                account page
+              </Link>
+              .
+            </p>
+          )}
+        </div>
+      )}
       <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="submit"

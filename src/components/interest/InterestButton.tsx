@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { pingKey, sendPing, useInterest, wantsFor, type PingTarget, type Want } from "@/lib/interest";
+import { NO_OFFERING, type Offering, pingKey, sendPing, useInterest, wantsFor, type PingTarget, type Want } from "@/lib/interest";
 import { SafetyTips } from "./SafetyTips";
 import { TradePicker } from "./TradePicker";
 
@@ -86,7 +86,7 @@ function PingDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  const [offering, setOffering] = useState<number[]>([]);
+  const [offering, setOffering] = useState<Offering>(NO_OFFERING);
 
   useEffect(() => {
     const d = ref.current;

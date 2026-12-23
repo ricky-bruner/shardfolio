@@ -96,8 +96,8 @@ export default function TermsPage() {
                 , and use payment methods and marketplaces that protect you.
               </p>
               <p>
-                Offers can be out of date: a collector may have traded or sold a shard before they see your ping. An
-                offer, and any shards you list as what you&rsquo;d put in, is a starting point for a conversation,
+                Offers can be out of date: a collector may have traded or sold something before they see your ping. An
+                offer, and anything you list as what you&rsquo;d put in, is a starting point for a conversation,
                 not a binding deal until you both agree to one.
               </p>
             </>
@@ -111,7 +111,7 @@ export default function TermsPage() {
               <ul>
                 <li>
                   &ldquo;I&rsquo;m interested&rdquo; sends a ping that shares your username and Discord username with
-                  the collector, and any shards you list for a trade. Ping only about offers you&rsquo;re really
+                  the collector, and anything you list for a trade. Ping only about offers you&rsquo;re really
                   interested in.
                 </li>
                 <li>

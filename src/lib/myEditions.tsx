@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./auth";
+import type { Offer } from "./collection";
 import { type Edition, loadEditionsByIds } from "./editions";
 import { supabase } from "./supabase";
 
@@ -21,6 +22,12 @@ export type SharedCopy = {
   condition: Condition | null;
   has_box: boolean | null;
   has_certificate: boolean | null;
+  /** Up for trade or sale. */
+  offer: Offer | null;
+  /** In US dollars; sale offers only, and optional. */
+  asking_price: number | null;
+  /** Where it's listed on eBay or Mercari, if they linked it. */
+  listing_url: string | null;
 };
 
 /** One of your own copies. Only you can read the price, or a number you don't show. */
@@ -28,7 +35,10 @@ export type Copy = SharedCopy & { show_number: boolean; price_paid: number | nul
 export type CopyDetails = Omit<Copy, "id" | "displate_id">;
 
 /** "No. 127 of 1,000 · Sealed · Box · Certificate": what's known about a copy. */
-export function copySummary(c: SharedCopy, runSize: number): string {
+export function copySummary(
+  c: Pick<SharedCopy, "copy_no" | "condition" | "has_box" | "has_certificate">,
+  runSize: number,
+): string {
   return [
     c.copy_no && `No. ${c.copy_no.toLocaleString("en-US")} of ${runSize.toLocaleString("en-US")}`,
     c.condition && CONDITION_LABEL[c.condition],
@@ -45,25 +55,36 @@ type MyEditions = {
   signedIn: boolean;
   /** Loaded, and the database has the tables: controls can show. */
   ready: boolean;
+  /** The database can also hold offers on them. */
+  canOffer: boolean;
   copies: Copy[];
   wishes: Set<number>;
   copiesOf: (id: number) => Copy[];
   /** Each returns what went wrong, or null. */
   addCopy: (id: number) => Promise<string | null>;
-  saveCopy: (copyId: number, details: CopyDetails) => Promise<string | null>;
+  saveCopy: (copyId: number, details: Partial<CopyDetails>) => Promise<string | null>;
   removeCopy: (copyId: number) => Promise<string | null>;
   toggleWish: (id: number) => Promise<string | null>;
 };
 
 const Context = createContext<MyEditions | null>(null);
 
-const COLUMNS = "id, displate_id, copy_no, show_number, condition, has_box, has_certificate, price_paid";
+const BASIC_COLUMNS = "id, displate_id, copy_no, show_number, condition, has_box, has_certificate, price_paid";
+const COLUMNS = `${BASIC_COLUMNS}, offer, asking_price, listing_url`;
 const TRY_AGAIN = "Couldn't save that. Please try again.";
 
-type State = { userId: string | null; ok: boolean; copies: Copy[]; wishes: Set<number> };
-const NOTHING: State = { userId: null, ok: false, copies: [], wishes: new Set() };
+type State = { userId: string | null; ok: boolean; canOffer: boolean; copies: Copy[]; wishes: Set<number> };
+const NOTHING: State = { userId: null, ok: false, canOffer: false, copies: [], wishes: new Set() };
 
-const toCopy = (row: Copy): Copy => ({ ...row, price_paid: row.price_paid == null ? null : Number(row.price_paid) });
+const num = (v: unknown) => (v == null ? null : Number(v));
+/** A row as loaded; the offer columns are missing before their migration. */
+const toShared = <T extends SharedCopy>(row: T): T => ({
+  ...row,
+  offer: row.offer ?? null,
+  asking_price: num(row.asking_price),
+  listing_url: row.listing_url ?? null,
+});
+const toCopy = (row: Copy): Copy => ({ ...toShared(row), price_paid: num(row.price_paid) });
 
 export function MyEditionsProvider({ children }: { children: React.ReactNode }) {
   const { user, ready: authReady } = useAuth();
@@ -71,6 +92,7 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
   // Tagged with whose it is, so switching accounts never shows someone else's.
   const [state, setState] = useState<State>(NOTHING);
   const mine = userId && state.userId === userId ? state : NOTHING;
+  const columns = mine.canOffer ? COLUMNS : BASIC_COLUMNS;
   const wishesRef = useRef(mine.wishes);
   useEffect(() => {
     wishesRef.current = mine.wishes;
@@ -79,8 +101,13 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!authReady || !userId) return;
     let cancelled = false;
+    const load = (columns: string) =>
+      supabase.from("user_editions").select(columns).order("id").range(0, 9999).returns<Copy[]>();
     Promise.all([
-      supabase.from("user_editions").select(COLUMNS).order("id").range(0, 9999).returns<Copy[]>(),
+      load(COLUMNS).then(async (res) =>
+        // 42703: no offer columns yet. Everything else still works.
+        res.error?.code === "42703" ? { ...(await load(BASIC_COLUMNS)), canOffer: false } : { ...res, canOffer: true },
+      ),
       supabase.from("edition_wishes").select("displate_id").eq("user_id", userId).range(0, 9999),
     ]).then(([copies, wishes]) => {
       if (cancelled) return;
@@ -89,6 +116,7 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
       setState({
         userId,
         ok: !copies.error && !wishes.error,
+        canOffer: copies.canOffer,
         copies: (copies.data ?? []).map(toCopy),
         wishes: new Set((wishes.data ?? []).map((w) => Number(w.displate_id))),
       });
@@ -120,30 +148,30 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
       const { data, error } = await supabase
         .from("user_editions")
         .insert({ user_id: userId, displate_id: id })
-        .select(COLUMNS)
+        .select(columns)
         .single<Copy>();
       // P0001: one of our own checks, worded for people.
       if (error) return error.code === "P0001" ? `${error.message}.` : TRY_AGAIN;
       setCopies((prev) => [...prev, toCopy(data)]);
       return null;
     },
-    [userId, setCopies],
+    [userId, setCopies, columns],
   );
 
   const saveCopy = useCallback(
-    async (copyId: number, details: CopyDetails) => {
+    async (copyId: number, details: Partial<CopyDetails>) => {
       const { data, error } = await supabase
         .from("user_editions")
         .update(details)
         .eq("id", copyId)
-        .select(COLUMNS)
+        .select(columns)
         .single<Copy>();
       if (error?.code === "23505") return "You already have a copy with that number.";
       if (error) return error.code === "P0001" ? `${error.message}.` : TRY_AGAIN;
       setCopies((prev) => prev.map((c) => (c.id === copyId ? toCopy(data) : c)));
       return null;
     },
-    [setCopies],
+    [setCopies, columns],
   );
 
   const removeCopy = useCallback(
@@ -173,7 +201,7 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
     [userId, setWish],
   );
 
-  const { copies, wishes } = mine;
+  const { copies, wishes, canOffer } = mine;
   const byEdition = useMemo(() => {
     const map = new Map<number, Copy[]>();
     for (const c of copies) map.set(c.displate_id, [...(map.get(c.displate_id) ?? []), c]);
@@ -182,8 +210,8 @@ export function MyEditionsProvider({ children }: { children: React.ReactNode }) 
   const copiesOf = useCallback((id: number) => byEdition.get(id) ?? [], [byEdition]);
 
   const value = useMemo<MyEditions>(
-    () => ({ signedIn: !!userId, ready: mine.ok, copies, wishes, copiesOf, addCopy, saveCopy, removeCopy, toggleWish }),
-    [userId, mine.ok, copies, wishes, copiesOf, addCopy, saveCopy, removeCopy, toggleWish],
+    () => ({ signedIn: !!userId, ready: mine.ok, canOffer, copies, wishes, copiesOf, addCopy, saveCopy, removeCopy, toggleWish }),
+    [userId, mine.ok, canOffer, copies, wishes, copiesOf, addCopy, saveCopy, removeCopy, toggleWish],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -220,16 +248,20 @@ export function useEditionsById(ids: number[]): { editions: Map<number, Edition>
 export type CollectorEditions = { copies: SharedCopy[]; wishes: number[] };
 
 export async function loadCollectorEditions(userId: string): Promise<CollectorEditions> {
-  const [copies, wishes] = await Promise.all([
+  const basic = "id, displate_id, copy_no, condition, has_box, has_certificate";
+  const load = (columns: string) =>
     supabase
       .from("collector_editions")
-      .select("id, displate_id, copy_no, condition, has_box, has_certificate")
+      .select(columns)
       .eq("user_id", userId)
       .order("id")
       .range(0, 9999)
-      .returns<SharedCopy[]>(),
+      .returns<SharedCopy[]>();
+  const [copies, wishes] = await Promise.all([
+    // 42703: before the offers migration.
+    load(`${basic}, offer, asking_price, listing_url`).then((res) => (res.error?.code === "42703" ? load(basic) : res)),
     supabase.from("edition_wishes").select("displate_id").eq("user_id", userId).range(0, 9999),
   ]);
   // Before the migration (or without a connection) their page just has none.
-  return { copies: copies.data ?? [], wishes: (wishes.data ?? []).map((w) => Number(w.displate_id)) };
+  return { copies: (copies.data ?? []).map(toShared), wishes: (wishes.data ?? []).map((w) => Number(w.displate_id)) };
 }

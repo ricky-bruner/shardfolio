@@ -13,8 +13,15 @@ import { supabase } from "./supabase";
 export type Want = "trade" | "buy";
 export type PingStatus = "open" | "contacted" | "declined";
 
-/** What a ping is about: one shard, or a set offer (optionally one rarity). */
-export type PingTarget = { shardId: number } | { setId: number; rarityCode: string | null };
+/** What a ping is about: one shard, a set offer (optionally one rarity), or a copy of a Limited Edition. */
+export type PingTarget =
+  | { shardId: number }
+  | { setId: number; rarityCode: string | null }
+  | { copyId: number; editionId: number };
+
+/** What you'd put into a trade: your shards, and your Limited Editions. */
+export type Offering = { shards: number[]; editions: number[] };
+export const NO_OFFERING: Offering = { shards: [], editions: [] };
 
 export type ReceivedPing = {
   id: number;
@@ -28,6 +35,12 @@ export type ReceivedPing = {
   shard_id: number | null;
   set_id: number | null;
   rarity_code: string | null;
+  /** The Limited Edition it's about. Older databases leave these three out. */
+  displate_id?: number | null;
+  /** Which of your copies, while you still have it. */
+  copy_id?: number | null;
+  /** Limited Editions they'd put into a trade. */
+  offering_editions?: number[];
   want: Want;
   status: PingStatus;
   seen: boolean;
@@ -35,18 +48,26 @@ export type ReceivedPing = {
   answered_at: string | null;
 };
 
-export type SentPing = Omit<ReceivedPing, "discord" | "seen"> & {
+export type SentPing = Omit<ReceivedPing, "discord" | "seen" | "copy_id"> & {
   /** They marked it "messaged" since you last looked (older databases leave it out). */
   news?: boolean;
 };
 
 export const DAILY_PINGS = 20;
 
+// By edition, not copy: one ping covers every copy they offer.
+const editionKey = (username: string, editionId: number) => `${username}:e${editionId}`;
 export const pingKey = (username: string, t: PingTarget) =>
-  "shardId" in t ? `${username}:s${t.shardId}` : `${username}:set${t.setId}:${t.rarityCode ?? ""}`;
+  "shardId" in t
+    ? `${username}:s${t.shardId}`
+    : "copyId" in t
+      ? editionKey(username, t.editionId)
+      : `${username}:set${t.setId}:${t.rarityCode ?? ""}`;
 
-const keyOf = (p: { username: string; shard_id: number | null; set_id: number | null; rarity_code: string | null }) =>
-  p.shard_id != null
+const keyOf = (p: Pick<SentPing, "username" | "shard_id" | "set_id" | "rarity_code" | "displate_id">) =>
+  p.displate_id != null
+    ? editionKey(p.username, Number(p.displate_id))
+    : p.shard_id != null
     ? pingKey(p.username, { shardId: Number(p.shard_id) })
     : pingKey(p.username, { setId: Number(p.set_id), rarityCode: p.rarity_code });
 
@@ -128,7 +149,8 @@ const message = (err: { message?: string } | null) => {
   if (/already/.test(m)) return "You've already let them know about this one.";
   if (/taking pings/.test(m)) return "This collector isn't taking pings right now.";
   if (/only offer shards you own/.test(m)) return "You can only offer shards you own. Check your collection and try again.";
-  if (/up to 10/.test(m)) return `Pick up to ${MAX_OFFERING} shards to offer.`;
+  if (/only offer editions you own/.test(m)) return "You can only offer editions you own. Check your collection and try again.";
+  if (/up to 10/.test(m)) return `Pick up to ${MAX_OFFERING} things to offer.`;
   if (/aren't offering|offering that for/.test(m)) return "They aren't offering that like this any more.";
   if (/most pings/.test(m)) return `That's the most pings you can send today (${DAILY_PINGS}). Try again tomorrow.`;
   if (/suspended/.test(m)) return "Your account is suspended, so you can't send pings.";
@@ -141,7 +163,7 @@ export async function sendPing(
   username: string,
   target: PingTarget,
   want: Want,
-  offering: number[] = [],
+  offering: Offering = NO_OFFERING,
 ): Promise<string | null> {
   const { error } = await supabase.rpc("send_interest", {
     to_username: username,
@@ -150,7 +172,9 @@ export async function sendPing(
     p_rarity: "setId" in target ? target.rarityCode : null,
     p_want: want,
     // Left out when empty, so plain pings work before the trade-offer migration.
-    ...(want === "trade" && offering.length ? { p_offering: offering } : {}),
+    ...(want === "trade" && offering.shards.length ? { p_offering: offering.shards } : {}),
+    ...(want === "trade" && offering.editions.length ? { p_offering_editions: offering.editions } : {}),
+    ...("copyId" in target ? { p_copy: target.copyId } : {}),
   });
   if (error) return message(error);
   emit({ sent: new Set([...(state.sent ?? []), pingKey(username, target)]) });
@@ -212,7 +236,7 @@ export async function loadBlocks(): Promise<{ username: string; blocked_at: stri
 export const wantsFor = (offer: "trade" | "sale" | "either"): Want[] =>
   offer === "trade" ? ["trade"] : offer === "sale" ? ["buy"] : ["buy", "trade"];
 
-/** The most shards a trade ping can include. */
+/** The most a trade ping can include, shards and editions together. */
 export const MAX_OFFERING = 10;
 
 /** Enough about a shard to show it in the trade picker. */
@@ -248,8 +272,8 @@ export async function loadOwnShards(ids: number[]): Promise<OwnShard[] | null> {
 // --- Reporting a collector ------------------------------------------------------
 
 export const REPORT_REASONS = [
-  { value: "never_shipped", label: "They took payment or my shards and never sent theirs" },
-  { value: "never_paid", label: "They got my shards and never paid" },
+  { value: "never_shipped", label: "They took payment or my side of a trade and never sent theirs" },
+  { value: "never_paid", label: "They got what I sent and never paid" },
   { value: "not_as_described", label: "What arrived wasn't what they described" },
   { value: "fake_offer", label: "The offer looks fake, or they asked for something odd" },
   { value: "harassment", label: "Harassment or abuse" },
@@ -287,6 +311,7 @@ export type InterestWarning = {
   about_username: string;
   shard_id: number | null;
   set_id: number | null;
+  displate_id?: number | null;
   seen: boolean;
   created_at: string;
 };

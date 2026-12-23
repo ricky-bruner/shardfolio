@@ -48,7 +48,7 @@ export default function PrivacyPage() {
                   condition, box, certificate and what you paid, if you add them.
                 </li>
                 <li>
-                  <strong>Offers:</strong> shards and sets you put up for trade or sale, with your asking prices
+                  <strong>Offers:</strong> shards, sets and Limited Editions you put up for trade or sale, with your asking prices
                   and any listing links you add.
                 </li>
                 <li>
@@ -80,8 +80,8 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Pings:</strong> when you press &ldquo;I&rsquo;m interested&rdquo; on an offer, who it went
-                  to, what it was about, whether you want to buy or trade, any of your shards you list as what
-                  you&rsquo;d put in, and your Discord username as it was then; how the collector answered; and
+                  to, what it was about, whether you want to buy or trade, any of your shards or Limited Editions you list as
+                  what you&rsquo;d put in, and your Discord username as it was then; how the collector answered; and
                   anyone you block from pinging you.
                 </li>
                 <li>
@@ -143,8 +143,9 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Pings:</strong> only you and the collector you pinged see a ping. They see your username,
-                  your Discord username and, for a trade, the shards you listed as what you&rsquo;d put in, even if
-                  your collection is private. So only list shards you&rsquo;re happy for them to know you have. You
+                  your Discord username and, for a trade, the shards and Limited Editions you listed as what you&rsquo;d put
+                  in (never a copy&rsquo;s number), even if your collection is private. So only list what
+                  you&rsquo;re happy for them to know you have. You
                   see only whether they answered.
                 </li>
                 <li>

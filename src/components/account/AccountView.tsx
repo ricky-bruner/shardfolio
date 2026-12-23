@@ -20,7 +20,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
-import { countryName, SHIP_COUNTRIES } from "@/lib/market";
+import { countryName, OFFER_LABEL, SHIP_COUNTRIES } from "@/lib/market";
 import {
   CONTACT_FIELDS,
   EMPTY_CONTACTS,
@@ -302,7 +302,7 @@ function ProfileCard({ profile }: { profile: Profile }) {
 
         <label className="block">
           <span className="text-sm font-medium">Ships from</span>
-          <span className="text-sm text-muted"> (optional, shown with shards you offer)</span>
+          <span className="text-sm text-muted"> (optional, shown with what you offer)</span>
           <div className={`mt-1 flex h-11 items-center ${inputBox}`}>
             <select
               value={shipsFrom}
@@ -704,7 +704,7 @@ function VisibilityCard({ profile }: { profile: Profile }) {
     {
       value: true,
       label: "Public",
-      text: "You're listed in Community, and anyone can see your page: the shards you own, your favorites, duplicates, wishlist and misprints, and your Limited Editions. Notes, what you paid and copy numbers you don't show stay private.",
+      text: "You're listed in Community, and anyone can see your page: the shards you own, your favorites, duplicates, wishlist and misprints, your Limited Editions, and what you offer. Notes, what you paid and copy numbers you don't show stay private.",
     },
   ];
 
@@ -844,6 +844,9 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
       box: c?.has_box ?? "",
       certificate: c?.has_certificate ?? "",
       paid_usd: c?.price_paid ?? "",
+      offer: c?.offer ? OFFER_LABEL[c.offer] : "",
+      asking_usd: c?.asking_price ?? "",
+      listing: c?.listing_url ?? "",
     };
   };
   // A row for each copy, then the ones only wished for.

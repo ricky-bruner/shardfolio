@@ -25,6 +25,43 @@ const FINISH = {
   U: "linear-gradient(135deg, #f7e08f, #c9962d 30%, #fff3c4 55%, #a87518 80%, #f2cf6b)",
 } as const;
 
+/** A Limited Edition: larger, square corners, art to the edge. Abstract, like Plate. */
+export function Edition({ width, rotate, left, top }: { width: number; rotate: number; left: number; top: number }) {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left,
+        top,
+        width,
+        height: Math.round(width * 1.4),
+        display: "flex",
+        border: "1px solid rgba(255,255,255,0.22)",
+        backgroundImage:
+          "linear-gradient(115deg, transparent 30%, rgba(255,255,255,0.2) 42%, transparent 54%), linear-gradient(160deg, #6b4df0 0%, #2b1d63 45%, #164a78 100%)",
+        transform: `rotate(${rotate}deg)`,
+        boxShadow: "0 30px 60px -20px rgba(0,0,0,0.7)",
+      }}
+    >
+      <div
+        style={{
+          position: "absolute",
+          left: 16,
+          top: 16,
+          padding: "4px 11px",
+          borderRadius: 6,
+          fontSize: 18,
+          letterSpacing: 1.2,
+          color: "#fff",
+          backgroundColor: "rgba(18,16,25,0.75)",
+        }}
+      >
+        LE
+      </div>
+    </div>
+  );
+}
+
 /**
  * A stylised plate: a finish-coloured edge around a dark face with a soft
  * sheen. Deliberately abstract: no Displate artwork is copied into images

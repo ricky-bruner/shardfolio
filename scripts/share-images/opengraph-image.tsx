@@ -1,10 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { ImageResponse } from "next/og";
-import { Gem, Plate } from "./brand-art";
+import { Edition, Gem, Plate } from "./brand-art";
 
 // The card shown when a Shardfolio link is shared (Discord, Reddit, iMessage…).
 // Generated once at build time; pages without their own image use this one.
-export const alt = "Shardfolio: every Displate Shard in one place. Fan-made catalog and collection tracker.";
+export const alt = "Shardfolio: Displate Shards and Limited Editions in one place. Fan-made catalog and collection tracker.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 // Static export: render once at build time.
@@ -45,7 +45,10 @@ export default async function OpenGraphImage() {
 
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 68, lineHeight: 1, letterSpacing: -2 }}>
-              Every Displate Shard,
+              Displate Shards and
+            </span>
+            <span style={{ fontSize: 68, lineHeight: 1.05, letterSpacing: -2 }}>
+              Limited Editions,
             </span>
             <span
               style={{
@@ -58,13 +61,13 @@ export default async function OpenGraphImage() {
               in one place.
             </span>
             <span style={{ marginTop: 26, fontSize: 27, letterSpacing: -0.3, color: "rgba(255,255,255,0.7)" }}>
-              Browse every drop. Track your collection. Finish your sets.
+              Browse every drop. Track your shards. Trade with others.
             </span>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <span style={{ fontSize: 20, letterSpacing: 2, color: "rgba(255,255,255,0.55)" }}>
-              SECRET DROPS · LIMITED DROPS · EVENT EXCLUSIVES
+              SHARDS · LIMITED EDITIONS · ULTRA LIMITED EDITIONS
             </span>
             <span style={{ fontSize: 17, letterSpacing: 0.2, color: "rgba(255,255,255,0.4)" }}>
               Fan-made · not affiliated with Displate
@@ -72,10 +75,11 @@ export default async function OpenGraphImage() {
           </div>
         </div>
 
-        {/* Drawn back to front so every rarity tag stays visible. */}
-        <Plate finish="C" width={200} rotate={-13} left={790} top={170} />
-        <Plate finish="U" width={230} rotate={-2} left={860} top={105} />
-        <Plate finish="R" width={200} rotate={11} left={985} top={175} />
+        {/* Drawn back to front so every tag stays visible. The edition is the
+            big one, as in life. */}
+        <Edition width={270} rotate={-7} left={800} top={72} />
+        <Plate finish="U" width={170} rotate={-1} left={838} top={318} />
+        <Plate finish="R" width={170} rotate={10} left={992} top={262} />
       </div>
     ),
     {

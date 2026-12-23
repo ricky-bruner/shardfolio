@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { EditionArt } from "@/components/editions/EditionArt";
 import { EditionSale } from "@/components/editions/EditionSale";
 import { EditionTile } from "@/components/editions/EditionTile";
 import { PageBand } from "@/components/PageBand";
@@ -9,7 +10,6 @@ import {
   displateEditionUrl,
   type Edition,
   editionDate,
-  editionImage,
   editionName,
   editionPreview,
   editionPrice,
@@ -74,22 +74,7 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
           ← Limited Editions
         </Link>
         <div className="mt-5 grid gap-8 md:grid-cols-[minmax(0,24rem)_1fr] md:gap-12">
-          <a
-            href={editionImage(e, "full")}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${name}: see the art full size`}
-            className="mx-auto block w-full max-w-sm"
-          >
-            {/* Plain <img>: the art stays on Displate's CDN. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={editionImage(e)}
-              alt={name}
-              referrerPolicy="no-referrer"
-              className="w-full rounded-lg shadow-[0_20px_60px_rgb(0_0_0/0.5)]"
-            />
-          </a>
+          <EditionArt edition={e} />
           <div className="min-w-0 self-center">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
               {!e.licensed && e.maker_nick ? (

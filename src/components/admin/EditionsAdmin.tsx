@@ -20,6 +20,7 @@ import {
   suggestSeries,
 } from "@/lib/editions";
 import { shortDate } from "@/lib/moderation";
+import { EditionPhotos } from "./EditionPhotos";
 
 const SMALL_BTN =
   "h-8 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:border-ink disabled:opacity-50";
@@ -161,6 +162,13 @@ export function EditionsAdmin() {
         </section>
       )}
 
+      <EditionPhotos
+        editions={data.editions}
+        onSaved={(id, change) =>
+          setData((d) => d && { ...d, editions: d.editions.map((e) => (e.displate_id === id ? { ...e, ...change } : e)) })
+        }
+      />
+
       <section>
         <h2 className="font-display text-2xl font-bold">Editions</h2>
         <input
@@ -235,7 +243,7 @@ function SuggestedSeries({ of, editions, onDone }: { of: number; editions: Editi
         {editions.map((e) => (
           <div key={e.displate_id} className="flex w-44 items-center gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={editionImage(e, "small")} alt="" referrerPolicy="no-referrer" className="h-16 rounded" />
+            <img src={editionImage(e, "small")} alt="" referrerPolicy="no-referrer" className="h-16" />
             <p className="min-w-0 text-xs">{e.title}</p>
           </div>
         ))}
@@ -322,7 +330,7 @@ function EditionRow({ edition: e, series, onDone }: { edition: Edition; series: 
         alt=""
         loading="lazy"
         referrerPolicy="no-referrer"
-        className={`h-14 rounded ${e.hidden ? "opacity-40" : ""}`}
+        className={`h-14 ${e.hidden ? "opacity-40" : ""}`}
       />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">

@@ -29,6 +29,11 @@ export type Edition = {
   currency: string | null;
   features: string[];
   image_url: string;
+  /** Displate's photos of it. Only loaded for admins; null until its page is read for them. */
+  photos?: string[] | null;
+  /** The photo showing it glow, or under a blacklight. "" = an admin says it doesn't. */
+  glow_photo: string | null;
+  uv_photo: string | null;
   series_id: number | null;
   series_no: number | null;
   hidden: boolean;
@@ -36,10 +41,12 @@ export type Edition = {
   series: { name: string } | null;
 };
 
-const COLUMNS =
+const BASIC_COLUMNS =
   "displate_id, title, display_name, tier, maker_name, maker_nick, licensed, run_size, amount_left, status, released_at, " +
   "ends_at, long_cm, short_cm, orientation, price_cents, currency, features, image_url, series_id, series_no, hidden, " +
   "checked_at, series:edition_series(name)";
+
+const COLUMNS = `${BASIC_COLUMNS}, glow_photo, uv_photo`;
 
 export const TIER_LABEL: Record<EditionTier, string> = { standard: "Limited Edition", ultra: "Ultra Limited Edition" };
 
@@ -103,13 +110,17 @@ export const editionPreview = (e: Edition): NonNullable<Metadata["openGraph"]>["
 
 /** Every edition that isn't hidden, newest first. Runs at build time. */
 export async function getEditions(): Promise<Edition[]> {
-  const { data, error } = await supabase
-    .from("editions")
-    .select(COLUMNS)
-    .eq("hidden", false)
-    .order("released_at", { ascending: false })
-    .order("displate_id", { ascending: false })
-    .range(0, 4999);
+  const load = (columns: string) =>
+    supabase
+      .from("editions")
+      .select(columns)
+      .eq("hidden", false)
+      .order("released_at", { ascending: false })
+      .order("displate_id", { ascending: false })
+      .range(0, 4999);
+  let { data, error } = await load(COLUMNS);
+  // 42703: the edition photos migration hasn't been run yet. Build without them.
+  if (error?.code === "42703") ({ data, error } = await load(BASIC_COLUMNS));
   if (error) {
     // PGRST205: the editions migration hasn't been run yet. Build without them.
     if (error.code === "PGRST205") return [];
@@ -153,13 +164,15 @@ export type EditionSync = {
 /** Every edition (hidden ones too), the series, and how the sync is going. */
 export async function loadEditionsAdmin(): Promise<{ editions: Edition[]; series: EditionSeries[]; sync: EditionSync }> {
   const [editions, series, sync] = await Promise.all([
-    supabase.from("editions").select(COLUMNS).order("released_at", { ascending: false }).range(0, 4999),
+    supabase.from("editions").select(`${COLUMNS}, photos`).order("released_at", { ascending: false }).range(0, 4999),
     supabase.from("edition_series").select("id, name").order("name"),
     supabase.rpc("admin_edition_sync"),
   ]);
   const error = editions.error ?? series.error ?? sync.error;
   if (error) {
-    throw new Error(error.code === "PGRST205" ? "Run the editions migration in Supabase first." : error.message);
+    throw new Error(["PGRST205", "42703"].includes(error.code)
+        ? "Run the latest editions migration in Supabase first."
+        : error.message);
   }
   return {
     editions: editions.data as unknown as Edition[],
@@ -168,7 +181,7 @@ export async function loadEditionsAdmin(): Promise<{ editions: Edition[]; series
   };
 }
 
-export type EditionCorrection = Partial<Pick<Edition, "display_name" | "series_id" | "series_no" | "hidden">>;
+export type EditionCorrection = Partial<Pick<Edition, "display_name" | "series_id" | "series_no" | "hidden" | "glow_photo" | "uv_photo">>;
 
 export async function correctEdition(id: number, change: EditionCorrection): Promise<string | null> {
   // Asking for the row back shows whether it was really changed: access rules

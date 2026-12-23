@@ -1512,7 +1512,7 @@ console.log('\nlimited editions: sync, access and admin corrections');
 const ED = { displate_id: 7154557, title: 'Atropos (3 out of 3)', tier: 'ultra', maker_name: 'Anna Podedworna', maker_nick: 'akreon',
   licensed: false, run_size: 300, amount_left: 12, status: 'active', released_at: '2024-03-03T23:00:00Z', ends_at: null, size_code: 'L',
   long_cm: 67.5, short_cm: 48, orientation: 'portrait', price_cents: 29900, currency: 'USD', features: ['3D-printed wolves', "Gold 'glitter'"],
-  image_url: 'https://cdn.displate.com/static.displate.com/560x784/limited/2024-02-26/ed8a_f671.jpg' };
+  image_url: 'https://cdn.displate.com/static.displate.com/560x784/limited/2024-02-26/ed8a_f671.jpg', photos: [] };
 const saveEd = async (o = {}) => (await db.query(`select public.save_edition($1::jsonb) r`, [JSON.stringify({ ...ED, ...o })])).rows[0].r;
 const plan = async () => (await db.query(`select * from public.edition_sync_plan()`)).rows[0];
 const due = async () => (await db.query(`select array_agg(displate_id::int) ids from public.editions_to_read(30)`)).rows[0].ids ?? [];
@@ -1567,6 +1567,39 @@ await saveEd({ title: 'Atropos new' });
 await as('anon');
 const kept = (await db.query(`select display_name, series_no, title from public.editions`)).rows;
 ok('corrections survive the sync, and hidden ones are gone', kept.length === 1 && kept[0].display_name === 'Atropos' && kept[0].series_no === 3 && kept[0].title === 'Atropos new', JSON.stringify(kept));
+
+// Photos of plates that glow or react to a blacklight.
+const pic = (n) => `https://cdn.displate.com/static.displate.com/1200x1200/limited/2024-02-26/p${n}.jpg`;
+const lit = { displate_id: 7000001, released_at: '2023-01-01T23:00:00Z', status: 'sold_out', photos: undefined };
+const shot = async () => (await asOwner(), await db.query(`select photos, glow_photo, uv_photo from public.editions where displate_id = 7000001`)).rows[0];
+await as('service_role');
+await saveEd({ ...lit, features: ['Glows in the dark'] });
+ok('a plate without photos is read again', (await due()).includes(7000001));
+await saveEd({ ...lit, displate_id: 7000002, features: ['Juvenile dragon'] });
+ok('whatever its finishes', (await due()).includes(7000002));
+await saveEd({ ...lit, features: ['Glows in the dark'], photos: [pic(1), pic(2)] });
+ok('once is enough', !(await due()).includes(7000001) && (await shot()).photos.length === 2);
+await as('service_role');
+await errs('photos only from Displate', `select public.save_edition('${JSON.stringify({ ...ED, ...lit, features: [], photos: [pic(1), 'https://evil.example/x.jpg'] })}'::jsonb)`, 'check');
+await as('authenticated', ALICE);
+await db.exec(`update public.editions set glow_photo = '${pic(1)}'`);
+ok('collectors cannot pick photos', (await shot()).glow_photo === null);
+await as('authenticated', ADMIN);
+await errs('only one of its photos can be picked', `update public.editions set glow_photo = '${pic(9)}' where displate_id = 7000001`, 'check');
+await errs('nor one for a plate without photos', `update public.editions set glow_photo = '${pic(1)}' where displate_id = 7000002`, 'check');
+await errs('admins cannot change the photos', `update public.editions set photos = '{}' where displate_id = 7000001`, 'permission');
+await db.exec(`update public.editions set glow_photo = '${pic(2)}', uv_photo = '' where displate_id = 7000001`);
+await as('service_role');
+await saveEd({ ...lit, features: [], photos: [] });
+await saveEd({ ...lit, features: [] });
+ok('a page without photos keeps the known ones', (await shot()).photos.length === 2 && (await shot()).glow_photo === pic(2) && (await shot()).uv_photo === '');
+await as('service_role');
+await saveEd({ ...lit, features: [], photos: [pic(3)] });
+ok('a picked photo that is gone is picked again', (await shot()).glow_photo === null && (await shot()).uv_photo === '');
+await as('service_role');
+await saveEd({ ...lit, displate_id: 7000003, features: ['Blacklight effect'] });
+await db.exec(`select public.miss_edition(7000003, '404', true)`);
+ok('a missing page is not asked again for photos', !(await due()).includes(7000003));
 await asOwner();
 }
 

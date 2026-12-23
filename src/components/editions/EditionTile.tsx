@@ -1,5 +1,9 @@
+"use client";
+
 import Link from "next/link";
+import { editionLights } from "@/lib/edition-finishes";
 import { type Edition, editionImage, editionName, editionPath, editionStatus, editionYear } from "@/lib/editions";
+import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 /** An edition in the gallery: its art, who made it, its run and its sale. */
 export function EditionTile({ edition: e }: { edition: Edition }) {
@@ -7,19 +11,28 @@ export function EditionTile({ edition: e }: { edition: Edition }) {
   return (
     <Link
       href={editionPath(e.displate_id)}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition-shadow hover:shadow-lg"
+      className="group flex flex-col rounded-2xl border border-line bg-surface transition-shadow hover:shadow-lg"
+      {...plateTilt}
     >
-      <div className="relative aspect-[5/7] overflow-hidden bg-night">
-        {/* Plain <img>: the art stays on Displate's CDN. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={editionImage(e)}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="size-full object-cover transition-transform group-hover:scale-[1.02]"
-        />
+      {/* Set in from the card's rounded edge: plates have square corners. Every
+          card keeps a portrait plate's space, so the names line up; the few
+          landscape plates sit in the middle of it. */}
+      <div className="mx-3 mt-3 flex aspect-[5/7] items-center sm:mx-4 sm:mt-4">
+        <div
+          className={`relative w-full ${e.orientation === "landscape" ? "aspect-[7/5]" : "aspect-[5/7]"} bg-night shadow-[0_4px_14px_rgb(23_21_28/0.25)] group-hover:shadow-[0_10px_24px_rgb(23_21_28/0.35)] motion-safe:group-hover:scale-[1.07] ${PLATE_LEAN}`}
+        >
+          {/* Plain <img>: the art stays on Displate's CDN. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={editionImage(e)}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="size-full object-cover"
+          />
+          <PlateLights lights={editionLights(e.features)} />
+        </div>
       </div>
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <p className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-accent">{e.maker_name}</p>

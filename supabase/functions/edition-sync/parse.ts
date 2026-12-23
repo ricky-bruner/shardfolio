@@ -22,6 +22,7 @@ export type Edition = {
   currency: string | null;
   features: string[];
   image_url: string;
+  photos: string[];
 };
 
 type Json = Record<string, unknown>;
@@ -61,6 +62,15 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
 
   const core = obj(obj(g.images).artwork).coreUrl;
   if (typeof core !== "string" || !/^[A-Za-z0-9_/-]+$/.test(core)) throw new Error("no image");
+
+  // Product photos, then close-ups. Displate only has each kind at one size.
+  const photos = [
+    ...list(obj(g.images).product).map((p) => ["1200x1200", obj(p).coreUrl]),
+    ...list(obj(g.images).detail).map((p) => ["600x600", obj(p).coreUrl]),
+  ]
+    .filter(([, path]) => typeof path === "string" && /^[A-Za-z0-9_/-]+$/.test(path))
+    .map(([size, path]) => `https://cdn.displate.com/static.displate.com/${size}/limited/${path}.jpg`)
+    .slice(0, 12);
 
   // Worked out from dates and stock rather than trusting unfamiliar words.
   const status =
@@ -111,6 +121,7 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
         .filter(Boolean)
         .slice(0, 12),
       image_url: `https://cdn.displate.com/static.displate.com/560x784/limited/${core}.jpg`,
+      photos,
     },
     others: [...list(other.active), ...list(other.comingSoon)]
       .map((o) => whole(obj(o).artworkId))

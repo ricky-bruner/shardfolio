@@ -288,8 +288,17 @@ totals, progress and trade matching.
 - **Facts only** (`editions`): name, maker, tier, run, dates, size, price and
   finishes. No Displate descriptions or images are copied; art is linked from
   their CDN, which has editions at 280x392, 560x784 and 2880x4032 only.
-- **Admins correct, never edit facts:** `display_name`, series and hiding are
-  the only columns they can write, and the sync never touches those.
+- **Admins correct, never edit facts:** `display_name`, series, hiding and the
+  picked photos are the only columns they can write. The sync leaves those
+  alone, except to clear a picked photo that Displate has taken down.
+- **Light effects** (tilt, holo, glitter, metal, gloss, glow, blacklight) are
+  simulated from the listed finishes (`edition-finishes.ts`), since Displate
+  doesn't say where on the art they go; the page says so. Holding Displate's
+  own photo next to the simulation keeps it honest: the sync stores links to
+  each page's photos, and an admin picks which shows the glow or blacklight
+  (`glow_photo`, `uv_photo`), because nothing on the page says. Those picks
+  also overrule the listed finishes, which miss some plates that glow or
+  react (Against the Void) and mislabel others (The Guidance of Grace).
 - **If Displate changes its pages** the parser (`parse.ts`, tested by
   `npm run test:editions`) refuses them and nothing is saved.
 - **Pages** are built per edition; the sync starts a site rebuild once new

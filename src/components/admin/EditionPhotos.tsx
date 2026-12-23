@@ -60,8 +60,8 @@ export function EditionPhotos({ editions, onSaved }: { editions: Edition[]; onSa
     <section>
       <h2 className="font-display text-2xl font-bold">Glow and blacklight photos</h2>
       <p className="mt-1 max-w-2xl text-sm text-muted">
-        Press the button under the photo that shows each effect best, or say the plate doesn&rsquo;t have it. This
-        overrules Displate&rsquo;s list, so a plate can be given a light it isn&rsquo;t listed with. A plate stays here
+        Press the button under the photo that shows each effect best, or say the edition doesn&rsquo;t have it. This
+        overrules Displate&rsquo;s list, so an edition can be given a light it isn&rsquo;t listed with. It stays here
         until you touch the next one. Pages change with the next site rebuild.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -90,8 +90,8 @@ export function EditionPhotos({ editions, onSaved }: { editions: Edition[]; onSa
             setQ(ev.target.value);
             setLimit(SHOWN);
           }}
-          placeholder="Find any plate"
-          aria-label="Find a plate's photos"
+          placeholder="Find any edition"
+          aria-label="Find an edition's photos"
           className="h-9 w-56 min-w-0 rounded-full border border-line bg-surface px-3.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
         />
         {unread > 0 && <span className="text-sm text-muted">{unread} waiting for the sync to read their photos</span>}
@@ -163,7 +163,7 @@ export function EditionPhotos({ editions, onSaved }: { editions: Edition[]; onSa
           </li>
         ))}
       </ul>
-      {found.length === 0 && <p className="text-sm text-muted">{term ? "No plates found." : "Nothing here."}</p>}
+      {found.length === 0 && <p className="text-sm text-muted">{term ? "No editions found." : "Nothing here."}</p>}
       {found.length > limit && (
         <button
           type="button"

@@ -86,7 +86,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
           </div>
         )}
         <p className="mt-3 text-center text-xs text-white/50">
-          Simulated from the listed finishes. The real plate will differ.
+          Simulated from the listed finishes. The real one will differ.
         </p>
         {photo && (
           // Beside the art where there's room, over the darkened facts.
@@ -98,7 +98,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
               referrerPolicy="no-referrer"
               className="block aspect-square w-full object-contain"
             />
-            <figcaption className="mt-2 text-center text-xs text-white/60">Displate&rsquo;s photo of the real plate</figcaption>
+            <figcaption className="mt-2 text-center text-xs text-white/60">Displate&rsquo;s photo of the real one</figcaption>
           </figure>
         )}
       </div>

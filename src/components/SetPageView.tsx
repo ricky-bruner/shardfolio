@@ -12,7 +12,7 @@ import { SetProgressBadge } from "./SetProgressBadge";
 import { pickFeatured, ShardFan } from "./ShardFan";
 import { ShardArt } from "./ShardTile";
 import { TierHeading } from "./TierHeading";
-import {
+import { dropAnchor,
   type CatalogSet,
   type CatalogShard,
   unreleased,
@@ -31,11 +31,13 @@ export function SetPageView({ set }: { set: CatalogSet }) {
       <PageBand className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:grid-cols-[1.3fr_1fr] md:py-14">
         <div className="min-w-0">
           <nav className="text-sm text-white/50">
-            <Link href="/" className="hover:text-white">
-              Catalog
+            <Link href="/shards/" className="hover:text-white">
+              Shards
             </Link>
             <span className="mx-2">/</span>
-            <span>{set.dropType}s</span>
+            <Link href={`/shards/#${dropAnchor(set.dropType)}`} className="hover:text-white">
+              {set.dropType}s
+            </Link>
           </nav>
           <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">
             {set.creator}

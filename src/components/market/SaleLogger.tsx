@@ -48,7 +48,7 @@ export function SaleLogger({ shards }: { shards: CatalogShard[] }) {
           This page is for sales loggers: collectors who help fill in shard values by recording sales they see on eBay.
           To report a sale of your own, open the shard and use &ldquo;Report a sale&rdquo;.{" "}
           <Link href="/" className="font-medium text-[#c7b4ff] hover:underline">
-            Back to the catalog
+            Back to the home page
           </Link>
         </p>
       </PageBand>

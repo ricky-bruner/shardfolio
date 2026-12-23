@@ -25,13 +25,13 @@ const STEPS: Step[] = [
     icon: icon("M5 3h11l3 3v15H5zM9 12l2.5 2.5L16 10"),
     body: (
       <>
-        In the catalog, press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and{" "}
+        On the <strong>Shards</strong> page, press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and{" "}
         <strong>−</strong> to count duplicates. The heart makes a favorite (they lead your showcase) and the
         list button adds it to your wishlist. Click any shard&rsquo;s art for its values, eBay listings and who
         has one on offer.
       </>
     ),
-    link: { href: "/", label: "Open the catalog" },
+    link: { href: "/shards/", label: "Open Shards" },
   },
   {
     title: "Track every set",

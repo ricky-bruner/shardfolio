@@ -24,7 +24,13 @@ const SECTIONS = [
 ] as const;
 
 const FEATURES: [string, string, string, string][] = [
-  ["Browse the catalog", "Every shard ever released, set by set, with its item code, rarity and finish.", "/", "Catalog"],
+  ["Browse every shard", "Every shard ever released, set by set, with its item code, rarity and finish.", "/shards/", "Shards"],
+  [
+    "Look up Limited Editions",
+    "Every Limited and Ultra Limited Edition, with its run size, release date, finishes and what’s on sale now.",
+    "/editions/",
+    "Limited Editions",
+  ],
   [
     "Track your collection",
     "Mark what you own and how many, and see each set fill up. Keep favorites, a wishlist and your duplicates in one place.",
@@ -65,7 +71,7 @@ const DROPS: [string, string][] = [
   ],
   [
     "Limited Drops",
-    "Sold as full sets straight from Displate, in very limited numbers. The same designs come in each rarity, with stock getting scarcer as the rarity goes up; they typically sell out within minutes of release. Here each rarity counts as its own set.",
+    "Sold as full sets straight from Displate, in very limited numbers. The same designs come in each rarity, with stock getting scarcer as the rarity goes up; they typically sell out within minutes of release. Displate first sold them in its Limited Edition section, but they’re shards, so that’s where they are here. Each rarity counts as its own set.",
   ],
   [
     "Event Exclusives",
@@ -90,8 +96,8 @@ export default async function AboutPage() {
           About Shardfolio
         </h1>
         <p className="mt-3 max-w-xl text-white/60">
-          A fan-made home for Displate Shard collectors: every shard in one catalog, your collection
-          at a glance, and a place to find the ones you&rsquo;re missing.
+          A fan-made home for Displate collectors: every Shard and Limited Edition in one place, your
+          shards at a glance, and people to trade with for the ones you&rsquo;re missing.
         </p>
         <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
           <BandStat value={shards.length} label="Shards" />
@@ -125,6 +131,10 @@ export default async function AboutPage() {
                 limited runs online and exclusives at events. Shardfolio started as a collector&rsquo;s way to
                 keep track of them all, and grew into a catalog, a collection tracker and a meeting place for
                 trading.
+              </p>
+              <p>
+                It covers Displate&rsquo;s Limited and Ultra Limited Editions too: full-size Displates sold as numbered
+                runs. They have their own page, apart from the shards.
               </p>
               <p>
                 It&rsquo;s free, and it never sells anything: deals happen between collectors, on their terms.
@@ -238,8 +248,8 @@ export default async function AboutPage() {
               <p>
                 Shardfolio is a fan project. It isn&rsquo;t affiliated with, endorsed by or sponsored by
                 Displate. Displate is a trademark of its owner, and the artwork belongs to Displate and the
-                respective rights holders. Shard art is shown straight from Displate&rsquo;s site, never copied
-                here, and each shard links back to its art on Displate.
+                respective rights holders. Art is shown straight from Displate&rsquo;s site, never copied here,
+                and links back to Displate.
               </p>
             </div>
           </section>
@@ -248,7 +258,7 @@ export default async function AboutPage() {
             <h2 className={h2}>Get in touch</h2>
             <div className={body}>
               <p>
-                Spotted a mistake in the catalog, a missing shard or a misprint we don&rsquo;t know about? Have an
+                Spotted a mistake, a missing shard or a misprint we don&rsquo;t know about? Have an
                 idea, or a concern about something on the site? Reach Shardfolio at <ContactEmail />.
               </p>
               <p>
@@ -259,7 +269,7 @@ export default async function AboutPage() {
             <ul className="mt-5 grid gap-3 sm:grid-cols-2">
               {(
                 [
-                  ["Fix the catalog", "A misspelled name, a missing shard, a misprint we don’t know about. Or use “Spot a mistake?” in any shard’s panel.", contactHref(SUBJECTS.catalog, "Shard or set:\n\nWhat's wrong or missing:\n\n")],
+                  ["Fix a mistake", "A misspelled name, a missing shard, a misprint we don’t know about. Or use “Spot a mistake?” in any shard’s panel.", contactHref(SUBJECTS.catalog, "Shard or set:\n\nWhat's wrong or missing:\n\n")],
                   ["Report a collector", "Scams, fake offers or harassment. Or use “Report this collector” on their page.", contactHref(SUBJECTS.collector, "Collector's username:\n\nWhat happened:\n\n")],
                   ["Privacy request", "A copy of your data, a correction, or deletion.", contactHref(SUBJECTS.privacy, "Your Shardfolio username:\n\nWhat you'd like:\n\n")],
                   ["Copyright or takedown", "Something on the site that uses your work or brand.", contactHref(SUBJECTS.takedown, "What it is, and where it appears on Shardfolio:\n\nHow to reach you:\n\n")],

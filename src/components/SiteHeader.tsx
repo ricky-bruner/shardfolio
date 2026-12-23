@@ -2,8 +2,8 @@ import Link from "next/link";
 import { UserMenu } from "./UserMenu";
 
 const NAV = [
-  { href: "/", label: "Catalog" },
-  { href: "/editions/", label: "Editions" },
+  { href: "/shards/", label: "Shards" },
+  { href: "/editions/", label: "Limited Editions" },
   { href: "/collection/", label: "My Collection" },
   { href: "/community/", label: "Community" },
   { href: "/market/", label: "Marketplace" },

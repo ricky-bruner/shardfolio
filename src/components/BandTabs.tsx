@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /** Tabs at the top of a page's band, for sections that share a header link
- *  (Catalog and Oddities; Collectors and Set ideas). */
+ *  (Shards and Oddities; Collectors and Set ideas). */
 export function BandTabs({
   label,
   tabs,
@@ -29,12 +29,12 @@ export function BandTabs({
   );
 }
 
-const CATALOG_TABS = [
-  { key: "shards", href: "/", label: "All shards" },
+const SHARDS_TABS = [
+  { key: "shards", href: "/shards/", label: "All shards" },
   { key: "oddities", href: "/oddities/", label: "Oddities" },
 ] as const;
 
-/** Catalog's two halves: every shard, and the known misprints. */
-export function CatalogTabs({ active }: { active: "shards" | "oddities" }) {
-  return <BandTabs label="Catalog" tabs={CATALOG_TABS} active={active} />;
+/** Shards' two halves: every shard, and the known misprints. */
+export function ShardsTabs({ active }: { active: "shards" | "oddities" }) {
+  return <BandTabs label="Shards" tabs={SHARDS_TABS} active={active} />;
 }

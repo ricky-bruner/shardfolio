@@ -273,6 +273,24 @@ completions from before the log started aren't known.
 Following has shipped (see below). Messaging was decided against: interest
 pings hand over a Discord username instead. Held for later: profile comments.
 
+## Navigation and naming
+
+What you're looking at comes first, what you do with it second: Shards,
+Limited Editions, My Collection, Community, Marketplace.
+
+- **Home (`/`) is the front door**, with a way into each and one search over
+  both. The shard catalog is at `/shards/`; `/sets/...` links are unchanged,
+  since those have been shared.
+- **No bare "Catalog" or "Editions"** in what visitors read: neither says
+  what's inside. Where "Limited Editions" doesn't fit (the phone tab bar, tags
+  on art) it's LE and ULE.
+- **Limited Drops are shards**, though Displate first sold them in its Limited
+  Edition section, so the Limited Editions page points to them.
+- **"Plate" means a Backing Plate**, or a shard's metal; an LE is an "edition".
+- My Collection and the Marketplace stay one page each. When editions can be
+  collected and offered, they get a Shards / Limited Editions switch, not
+  pages of their own: many people collect both.
+
 ## Limited Editions
 
 Limited and Ultra Limited Edition Displates are kept apart from shards: they

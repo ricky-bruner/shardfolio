@@ -138,7 +138,7 @@ export function AddSet({ onAdded }: { onAdded: () => void }) {
         </p>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={onAdded} className="h-9 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-accent">
-            Back to the catalog
+            Back to Shards
           </button>
           <button
             type="button"

@@ -37,7 +37,7 @@ export function AdminView() {
         <p className="mt-2 text-white/60">
           This page is for site admins.{" "}
           <Link href="/" className="font-medium text-[#c7b4ff] hover:underline">
-            Back to the catalog
+            Back to the home page
           </Link>
         </p>
       </PageBand>
@@ -50,10 +50,10 @@ export function AdminView() {
         <div role="tablist" aria-label="Admin sections" className="inline-flex max-w-full overflow-x-auto rounded-full border border-white/15 bg-white/5 p-1 [scrollbar-width:none] sm:gap-1">
           {(
             [
-              ["catalog", "Catalog"],
+              ["catalog", "Shards"],
               ["add", "Add a set"],
               ["brands", "Brands & series"],
-              ["editions", "Editions"],
+              ["editions", "Limited Editions"],
               ["news", "News"],
               ["ebay", "eBay"],
               ["collectors", "Collectors"],

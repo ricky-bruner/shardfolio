@@ -5,7 +5,8 @@ const COLUMNS: [string, [string, string][]][] = [
   [
     "Explore",
     [
-      ["All shards", "/"],
+      ["Shards", "/shards/"],
+      ["Limited Editions", "/editions/"],
       ["Oddities", "/oddities/"],
       ["Community", "/community/"],
       ["Set ideas", "/ideas/"],
@@ -44,8 +45,8 @@ export function SiteFooter() {
               Shardfolio
             </Link>
             <p className="mt-2 text-sm leading-relaxed">
-              The fan-made catalog and collection tracker for Displate Shards. Track your sets, see what
-              shards sell for, and trade with other collectors.
+              A fan-made home for Displate Shards and Limited Editions. Track your sets, see what shards sell
+              for, and trade with other collectors.
             </p>
             <Link
               href="/about/"

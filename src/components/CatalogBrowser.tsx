@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect } from "./Filters";
 import {
+  dropAnchor,
   RARITY_LABEL,
   type CatalogSet,
   type RarityCode,
@@ -229,7 +230,7 @@ export function CatalogBrowser({ sets }: Props) {
         </p>
       ) : (
         sections.map((sec) => (
-          <section key={sec.code} className="mt-14">
+          <section key={sec.code} id={dropAnchor(sec.name)} className="mt-14 scroll-mt-20 sm:scroll-mt-48">
             <div className="flex items-end gap-4 border-b-2 border-ink pb-3">
               <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 {sec.name}s

@@ -1,88 +1,138 @@
 import Link from "next/link";
-import { CatalogBrowser } from "@/components/CatalogBrowser";
-import { Tip } from "@/components/guides/Tip";
-import { CatalogTabs } from "@/components/BandTabs";
+import { EditionFan, pickEditions } from "@/components/editions/EditionFan";
+import { HomeSearch, type SearchEntry } from "@/components/home/HomeSearch";
+import { NewEditions } from "@/components/home/NewEditions";
 import { HomeNews } from "@/components/news/HomeNews";
-import { BandStat, PageBand } from "@/components/PageBand";
+import { PageBand } from "@/components/PageBand";
 import { pickFeatured, ShardFan } from "@/components/ShardFan";
-import { getCatalog, groupIntoSets, unreleased } from "@/lib/catalog";
+import { type CatalogSet, dropAnchor, getCatalog, groupIntoSets, unreleased, UNRELEASED_LABEL } from "@/lib/catalog";
+import { type Edition, editionName, editionPath, EDITIONS_PATH, getEditions, TIER_LABEL } from "@/lib/editions";
 import { getPublishedNews } from "@/lib/news";
 
-export default async function CatalogPage() {
-  // Runs at build time: the catalog is baked into the static page.
-  const [shards, news] = await Promise.all([getCatalog(), getPublishedNews()]);
+/** The front door: Shards one way, Limited Editions the other. */
+export default async function HomePage() {
+  // Runs at build time: all of it is baked into the static page.
+  const [shards, editions, news] = await Promise.all([getCatalog(), getEditions(), getPublishedNews()]);
   const sets = groupIntoSets(shards);
-  // Headline numbers and the showcase count only what's actually out.
   const released = shards.filter((s) => !unreleased(s));
-  const designCount = new Set(released.map((s) => s.design_id)).size;
-  const brandCount = new Set(released.map((s) => s.creator)).size;
-  const showcase = pickFeatured(released, 5, true);
+  const out = sets.filter((s) => !s.unreleased);
+  const coming = sets.filter((s) => s.unreleased);
+  const drops = new Map(out.map((s) => [s.dropTypeCode, s.dropType]));
+  const ultra = editions.filter((e) => e.tier === "ultra").length;
 
   return (
     <main>
-      {/* ---------- Showcase band ---------- */}
-      <PageBand className="grid items-center gap-8 py-8 sm:gap-10 sm:py-14 md:grid-cols-[1.05fr_1fr] md:py-20">
-        <div>
-          <CatalogTabs active="shards" />
-          <p className="mt-5 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff] sm:mt-8">
-            The fan-made Shard catalog
-          </p>
-          <h1 className="font-display mt-4 text-5xl leading-[0.95] font-extrabold tracking-tight sm:text-6xl">
-            Every Displate Shard,
-            <br />
-            <span className="bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a] bg-clip-text text-transparent">
-              in one place.
-            </span>
-          </h1>
-          <p className="mt-5 max-w-lg text-base text-white/70 sm:text-lg">
-            Browse every drop by brand and rarity, mark what you own and see
-            how close you are to finishing each set.
-          </p>
-          <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={released.length} label="Shards" />
-            <BandStat value={sets.filter((s) => !s.unreleased).length} label="Sets" />
-            <BandStat value={designCount} label="Designs" />
-            <BandStat value={brandCount} label="Brands" />
-          </dl>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <a
-              href="#catalog"
-              className="inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
-            >
-              Browse the catalog
-            </a>
-            <Link
-              href="/collection/"
-              className="inline-flex h-11 items-center rounded-full border border-white/25 px-6 font-semibold text-white hover:border-white/60 hover:bg-white/5"
-            >
-              Track your collection
-            </Link>
-          </div>
-        </div>
+      <PageBand className="py-8 sm:py-12 md:py-14">
+        <h1 className="font-display max-w-5xl text-4xl text-balance leading-[0.98] font-extrabold tracking-tight sm:text-6xl">
+          Displate Shards and Limited Editions,{" "}
+          <span className="block w-fit bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a] bg-clip-text text-transparent">
+            in one place.
+          </span>
+        </h1>
+        <p className="mt-5 max-w-xl text-base text-white/70 sm:text-lg">
+          A fan-made home for collectors: look up any drop, track the shards you own and find people to trade with.
+        </p>
+        <HomeSearch entries={searchEntries(sets, editions)} />
 
-        <ShardFan
-          shards={showcase}
-          className="mx-auto hidden h-80 w-full max-w-md sm:block md:h-96"
-        />
+        <div className="mt-10 grid gap-5 lg:grid-cols-2">
+          <Door
+            title="Shards"
+            text="Small collectible metal plates, released in sets with Commons, Rares and Ultra-Rares."
+            count={`${released.length} shards in ${out.length} sets`}
+            href="/shards/"
+            action="Browse Shards"
+            art={<ShardFan shards={pickFeatured(released, 3, true)} className="h-56 sm:h-72" cardClass="w-28 sm:w-36" />}
+          >
+            {[...drops].map(([code, name]) => (
+              <Link key={code} href={`/shards/#${dropAnchor(name)}`} className="hover:text-white hover:underline">
+                {name}s
+              </Link>
+            ))}
+            {coming.map((s) => (
+              <Link key={s.slug} href={`/sets/${s.slug}/`} className="hover:text-white hover:underline">
+                {UNRELEASED_LABEL[s.unreleased!]}: {s.name}
+              </Link>
+            ))}
+          </Door>
+          <Door
+            title="Limited Editions"
+            text="Full-size Displates sold as numbered runs, with special finishes like 3D print, foil and glow in the dark."
+            count={`${editions.length - ultra} Limited and ${ultra} Ultra Limited`}
+            href={EDITIONS_PATH}
+            action="Browse Limited Editions"
+            art={<EditionFan editions={pickEditions(editions)} className="h-56 sm:h-72" />}
+          />
+        </div>
       </PageBand>
 
+      <NewEditions editions={editions.slice(0, 5)} />
       <HomeNews posts={news} />
-
-      <div id="catalog" className="mx-auto max-w-7xl scroll-mt-14 px-4 pb-12 sm:px-6">
-        <Tip id="tip-tile-controls" title="Mark what you own right here" className="mt-4">
-          Press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and <strong>−</strong> to count
-          duplicates. The heart makes a favorite and the list button adds it to your wishlist. Click the art for
-          values, eBay listings and who has one on offer.
-        </Tip>
-        <Tip id="tip-shard-panel" title="Click any shard for more" signedIn={false} className="mt-4">
-          Each shard&rsquo;s art opens its values, eBay listings and the collectors offering it.{" "}
-          <Link href="/signin/" className="font-medium text-accent hover:underline">
-            Sign in
-          </Link>{" "}
-          to mark what you own and track every set.
-        </Tip>
-        <CatalogBrowser sets={sets} />
-      </div>
     </main>
   );
+}
+
+function Door({
+  title,
+  text,
+  count,
+  href,
+  action,
+  art,
+  children,
+}: {
+  title: string;
+  text: string;
+  count: string;
+  href: string;
+  action: string;
+  art: React.ReactNode;
+  children?: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col overflow-hidden rounded-3xl border border-white/12 bg-white/5">
+      <div className="px-4 pt-5">{art}</div>
+      <div className="flex flex-1 flex-col p-5 pt-3 sm:p-7 sm:pt-4">
+        <h2 className="font-display text-3xl font-extrabold tracking-tight">{title}</h2>
+        <p className="mt-2 text-white/70">{text}</p>
+        <p className="mt-2 text-sm font-semibold text-white/90">{count}</p>
+        <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-5 text-sm font-medium text-white/60">
+          <Link
+            href={href}
+            className="inline-flex h-11 items-center rounded-full bg-white px-6 text-base font-semibold text-ink hover:bg-white/90"
+          >
+            {action}
+          </Link>
+          {children}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Sets, then designs (any rarity finds them), then editions. */
+function searchEntries(sets: CatalogSet[], editions: Edition[]): SearchEntry[] {
+  return [
+    ...sets.map(
+      (s): SearchEntry => ({ kind: "shard", name: s.name, note: `${s.creator} · Set`, href: `/sets/${s.slug}/` }),
+    ),
+    ...sets.flatMap((s) =>
+      [...Map.groupBy(s.shards, (x) => x.design_id).values()].map(
+        (same): SearchEntry => ({
+          kind: "shard",
+          name: same[0].display_name,
+          note: `${s.creator} · ${s.name}`,
+          href: `/sets/${s.slug}/#${same[0].item_code}`,
+          codes: same.map((x) => x.item_code).join(" "),
+        }),
+      ),
+    ),
+    ...editions.map(
+      (e): SearchEntry => ({
+        kind: "edition",
+        name: editionName(e),
+        note: `${e.maker_name} · ${TIER_LABEL[e.tier]}`,
+        href: editionPath(e.displate_id),
+      }),
+    ),
+  ];
 }

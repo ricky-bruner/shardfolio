@@ -3,11 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/** Which tab a page belongs to: Oddities sits under Catalog, Set ideas and
+/** Which tab a page belongs to: sets and Oddities sit under Shards, Set ideas and
  *  collector pages under Community. */
-const TABS = [
-  { href: "/", label: "Catalog", icon: CatalogIcon, match: (p: string) => p === "/" || /^\/(sets|oddities)\//.test(p) },
-  { href: "/editions/", label: "Editions", icon: EditionsIcon, match: (p: string) => p.startsWith("/editions/") },
+const TABS: {
+  href: string;
+  label: string;
+  /** Said in full to screen readers. */
+  name?: string;
+  icon: () => React.ReactNode;
+  match: (p: string) => boolean;
+}[] = [
+  { href: "/shards/", label: "Shards", icon: ShardsIcon, match: (p: string) => /^\/(shards|sets|oddities)\//.test(p) },
+  // As tagged on the art: "Limited Editions" doesn't fit.
+  { href: "/editions/", label: "LE & ULE", name: "Limited Editions", icon: EditionsIcon, match: (p: string) => p.startsWith("/editions/") },
   { href: "/collection/", label: "Collection", icon: CollectionIcon, match: (p: string) => p.startsWith("/collection/") },
   {
     href: "/community/",
@@ -41,7 +49,14 @@ export function MobileTabBar() {
                 }`}
               >
                 <t.icon />
-                {t.label}
+                {t.name ? (
+                  <>
+                    <span aria-hidden="true">{t.label}</span>
+                    <span className="sr-only">{t.name}</span>
+                  </>
+                ) : (
+                  t.label
+                )}
               </Link>
             </li>
           );
@@ -70,7 +85,7 @@ function Svg({ children }: { children: React.ReactNode }) {
 }
 
 /** A grid of plates. */
-function CatalogIcon() {
+function ShardsIcon() {
   return (
     <Svg>
       <rect x="4" y="4" width="6.5" height="7" rx="1.2" />

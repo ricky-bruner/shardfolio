@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
@@ -80,8 +81,8 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       <PageBand className="py-6 sm:py-10 md:py-14">
         <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
         <p className="mt-3 max-w-xl text-white/60">
-          Every Limited and Ultra Limited Edition Displate we know of. Each is sold as a numbered run with
-          special finishes.
+          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of. Each is sold as a numbered run
+          with special finishes.
         </p>
         <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
           <BandStat value={editions.length} label="Editions" />
@@ -89,11 +90,18 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
           <BandStat value={brands.length + artists.length} label="Brands & artists" short="Makers" />
           <BandStat value={active.length} label="On sale now" short="On sale" />
         </dl>
+        <p className="mt-6 text-sm text-white/60">
+          Looking for Limited Drop Shards? They&rsquo;re with the{" "}
+          <Link href="/shards/#limited-drops" className="font-medium text-[#c7b4ff] hover:underline">
+            Shards
+          </Link>
+          .
+        </p>
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
         {editions.length === 0 && (
-          <p className="py-16 text-center text-muted">The edition catalog is still being filled in. Check back soon.</p>
+          <p className="py-16 text-center text-muted">The list of editions is still being filled in. Check back soon.</p>
         )}
 
         {active.length > 0 && (

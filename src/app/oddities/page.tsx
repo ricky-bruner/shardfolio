@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CatalogTabs } from "@/components/BandTabs";
+import { ShardsTabs } from "@/components/BandTabs";
 import { MisprintTile } from "@/components/Misprints";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { getCatalog, groupIntoSets, type CatalogShard, type Misprint } from "@/lib/catalog";
@@ -24,7 +24,7 @@ export default async function OdditiesPage() {
   return (
     <main>
       <PageBand className="py-6 sm:py-10 md:py-14">
-        <CatalogTabs active="oddities" />
+        <ShardsTabs active="oddities" />
         <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[#b9a9ff]">Known misprints</p>
         <h1 className="font-display mt-2 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
           Oddities

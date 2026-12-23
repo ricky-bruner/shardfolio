@@ -136,6 +136,9 @@ export async function getCatalog(): Promise<CatalogShard[]> {
   }));
 }
 
+/** Where a drop type's sets start on the Shards page: "Limited Drop" is at #limited-drops. */
+export const dropAnchor = (dropType: string) => `${dropType.toLowerCase().replace(/\s+/g, "-")}s`;
+
 const dropTypeRank = (code: string) => {
   const i = DROP_TYPE_ORDER.indexOf(code);
   return i === -1 ? DROP_TYPE_ORDER.length : i;

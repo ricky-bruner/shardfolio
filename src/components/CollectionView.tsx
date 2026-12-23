@@ -355,9 +355,9 @@ export function CollectionView({ sets }: { sets: CatalogSet[] }) {
               tile={ownedEbay ? EbayTile : undefined}
               empty={
                 <>
-                  You haven&apos;t marked any shards yet. Open the{" "}
-                  <Link href="/" className="font-medium text-accent hover:underline">
-                    catalog
+                  You haven&apos;t marked any shards yet. Open{" "}
+                  <Link href="/shards/" className="font-medium text-accent hover:underline">
+                    Shards
                   </Link>{" "}
                   and press <strong>+ Own</strong> on the ones you have.
                 </>

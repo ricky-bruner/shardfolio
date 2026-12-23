@@ -59,10 +59,10 @@ export function GettingStarted({
     },
     {
       label: "Mark your first shard",
-      why: "Press + Own on the shards you have in the catalog.",
+      why: "Press + Own on the ones you have.",
       done: owned > 0,
-      href: "/",
-      action: "Open the catalog",
+      href: "/shards/",
+      action: "Open Shards",
     },
     {
       label: "Add your Discord username",

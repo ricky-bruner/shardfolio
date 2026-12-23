@@ -25,7 +25,7 @@ const geistMono = Geist_Mono({
 });
 
 const description =
-  "Browse every Displate Shard and track your collection. Fan-made, not affiliated with Displate.";
+  "Browse every Displate Shard and Limited Edition, and track your collection. Fan-made, not affiliated with Displate.";
 
 export const metadata: Metadata = {
   // Absolute base for share images and links. Override with
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
   description,
   applicationName: "Shardfolio",
   openGraph: {
-    title: "Shardfolio: every Displate Shard in one place",
+    title: "Shardfolio: Displate Shards and Limited Editions in one place",
     siteName: "Shardfolio",
     type: "website",
     locale: "en_US",

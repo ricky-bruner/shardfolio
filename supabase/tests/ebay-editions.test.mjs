@@ -1,0 +1,127 @@
+// Checks how eBay listing titles are matched to Limited Editions
+// (ebay-sync/editions.ts), using titles like ones seen on eBay.
+//
+//   npm run test:match
+import { editionMatcher } from '../functions/ebay-sync/editions.ts';
+
+let n = 0;
+const e = (maker_name, title, run_size, licensed = true, aliases = []) =>
+  ({ displate_id: ++n, title, display_name: null, maker_name, licensed, run_size, aliases });
+const catalog = [
+  e('Star Wars', 'Revenge of the Sith™', 1000),
+  e('Star Wars', 'The Dark Side', 1500),
+  e('Star Wars', 'The Empire (2 of 3)', 1000),
+  e('Star Wars', 'Imperial Star Destroyer', 700),
+  e('Marvel', 'Venom Strikes (1 of 3)', 1000),
+  e('Marvel', 'Venom', 1500),
+  e('Marvel', 'Miles Morales', 300),
+  e('Marvel', 'Miles Morales & Gwen', 1000),
+  e('DC Comics', 'Guardian of Gotham', 700),
+  e('DC Comics', 'The Joker', 1000),
+  e('ELDEN RING', 'Elden Ring', 1500),
+  e('ELDEN RING', 'The Guidance of Grace', 1500),
+  e('ELDEN RING', 'Promised Consort Radahn', 1500),
+  e('Fallout', 'Nuka-Cola', 1000),
+  e('Fallout', 'Nuka-Cola Quantum', 1000),
+  e('Fallout', 'Nuka Cherry Girl', 1000, true, ['Nuka-Cola Cherry Girl']),
+  e('Fallout Series', 'Hello, Wasteland!', 1000),
+  e('Dungeons and Dragons', 'Dame Aylin', 1000),
+  e('Dungeons and Dragons', 'Shadowheart & Aylin', 1000),
+  e('Dominik Mayer', 'Ghostly Sails', 500, false),
+  e('Stefan Koidl', 'Surrounded!', 500, false),
+  e('Hitman', 'Hitman', 200),
+  e('Hitman', 'Night hunt', 500),
+  e('Witcher 3', 'The Wild Hunt', 500),
+  e('Alien', 'The Alien Queen', 1000),
+  e('Alien vs Predator', 'Alien vs. Predator', 1000),
+  e('Blue Eye Samurai', 'Blue Eye Samurai', 1000),
+  e('Avatar: The Last Airbender', 'Master of all Elements', 1000),
+  e('DOOM', 'DOOM Slayer', 1000),
+  e('Demon Slayer', 'Tanjiro’s Tidal Wave', 1000),
+  e('One Piece Anime Global', 'Luffy Gear 5', 2000),
+  e('Design Studio', 'Japanese Beauty', 1000, false),
+  e('RIZA PEKER', 'Heart of poison', 1000, false),
+  e('Ruby Art', 'Tiger Pond (Silver)', 350, false),
+  e('Ruby Art', 'Tiger Pond (Holo)', 350, false),
+  e('AlisaZet', 'Stargazer', 500, false),
+];
+const match = editionMatcher(catalog);
+const name = (id) => catalog.find((x) => x.displate_id === id)?.title ?? null;
+
+const cases = [
+  // Found, the way sellers write them.
+  ['Displate Limited Edition Metal Poster - Japanese Beauty - X/1000 Print. *NEW*', 'Japanese Beauty'],
+  ['Displate Limited Edition Blue Eye Samurai 21/1000 - Metal Poster', 'Blue Eye Samurai'],
+  ['Star Wars Revenge of the Sith Displate Metal Poster Limited Edition 1000 New', 'Revenge of the Sith™'],
+  ['Master of all Elements (#251/1000) - Limited Edition Displate - Metal Poster', 'Master of all Elements'],
+  ['Displate Limited Edition - Heart of Poison - X/1000 Metal Poster - O/P', 'Heart of poison'],
+  ['Displate Ultra Limited Edition - The Wild Hunt - X/500 - NEW', 'The Wild Hunt'],
+  ['Displate Limited Edition Promised Consort Radahn Elden Ring Metal Poster - Used', 'Promised Consort Radahn'],
+  ['displate limited edition - the dark side - Star Wars - Sold Out #774/1500', 'The Dark Side'],
+  ['Displate - Batman - Limited Edition Guardian of Gotham Metal Plate /700 Glow', 'Guardian of Gotham'],
+  ['Displate ULE Imperial Star Destroyer 12/700', 'Imperial Star Destroyer'],
+  ['Displate Limitierte Auflage Star Wars Imperial Star Destroyer OVP', 'Imperial Star Destroyer'],
+  ['Displate Limited Edition Alien vs Predator', 'Alien vs. Predator'],
+  ['Displate Fallout Hello Wasteland Limited Edition', 'Hello, Wasteland!'],
+  ['Displate Limited Edition Luffy Gear 5 X/2000', 'Luffy Gear 5'],
+  ['Displate Limited Edition Demon Slayer Tanjiros Tidal Wave', 'Tanjiro’s Tidal Wave'],
+  // The longer name wins, and a nickname counts.
+  ['Displate Limited Edition Miles Morales & Gwen 5/1000', 'Miles Morales & Gwen'],
+  ['Displate Fallout Nuka Cola Quantum Limited Edition 1/1,000', 'Nuka-Cola Quantum'],
+  ['Displate Fallout Nuka-Cola Cherry Girl Limited Edition Metal Poster X/1000', 'Nuka Cherry Girl'],
+  // One-word names need the brand or the run, and nothing left unexplained.
+  ['Displate Limited Edition Spiderman Venom 12/1500', 'Venom'],
+  ['Displate Limited Edition Stargazer 12/500', 'Stargazer'],
+  ['Displate Limited Edition Stargazer', null],
+  ['Displate Limited Edition Empire Strikes Back Star Wars', null],
+  ['Displate Fallout Nuka Cola Orange Limited Edition', null],
+  // Named like its brand: only when it can't be another of theirs.
+  ['Displate Limited Edition-Elden Ring', null],
+  ['DISPLATE LIMITED EDITION /1500 | ELDEN RING | NEW & ORIGINAL BOX', null],
+  ['Displate Hitman Limited Edition 12/200', 'Hitman'],
+  ['Displate Hitman Limited Edition', null],
+  // Brackets tell two apart.
+  ['Displate Limited Edition Tiger Pond Silver', 'Tiger Pond (Silver)'],
+  ['Displate Limited Edition Tiger Pond', null],
+  // Another run is another plate.
+  ['Displate Limited Edition Star Wars The Dark Side 5/1000', null],
+  // Not one plate, or not a Limited Edition Displate.
+  ['Displate Limited Edition Star Wars The Dark Side + Guardian of Gotham', null],
+  ['Star Wars Limited Edition Displate Collection (7 Total)', null],
+  ['Displate Limited Edition lot The Joker', null],
+  // Two editions, or a name that's really a sibling's.
+  ['Ultra Limited Edition Displate | Ghostly Sails & Surrounded', null],
+  ['*NEW* Baldur’s Gate 3 – Shadowheart & Dame Aylin Limited Edition Displate ?/1000', null],
+  ['Displate Limited Edition Dame Aylin 12/1000', 'Dame Aylin'],
+  ['Displate Limited Edition Shadowheart & Aylin Baldur’s Gate Poster D&D 270/1000', 'Shadowheart & Aylin'],
+  ['Displate - Ultra Limited Edition - Ghostly Sails - NEW & SEALED', 'Ghostly Sails'],
+  ['Displate Limited Edition The Joker Star Wars', null],
+  ['Lumino Displate Limited Edition The Dark Side Star Wars', null],
+  ['Displate Shard Limited Drop The Joker Batman', null],
+  ['Displate Star Wars The Dark Side metal poster', null],
+  ['The Dark Side Star Wars Limited Edition poster 5/1500', null],
+  ['Displate Limited Edition The Joker box only', null],
+];
+let pass = 0, fail = 0;
+for (const [title, want] of cases) {
+  const got = name(match(title));
+  if (got === want) pass++;
+  else {
+    fail++;
+    console.log(`  FAIL ${title}\n       wanted ${want}, got ${got}`);
+  }
+}
+// Every edition's own name, brand and run find it, or nothing: never another one.
+for (const x of catalog) {
+  const bare = x.title.replace(/\(\d.*\)/, '');
+  for (const t of [`Displate Limited Edition ${x.maker_name} ${bare} X/${x.run_size}`, `${bare} Displate Limited Edition`]) {
+    const got = match(t);
+    if (got === null || got === x.displate_id) pass++;
+    else {
+      fail++;
+      console.log(`  FAIL ${t}\n       got ${name(got)}`);
+    }
+  }
+}
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

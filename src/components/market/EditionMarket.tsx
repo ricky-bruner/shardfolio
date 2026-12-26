@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
+import { type EditionListing, loadEditionListings } from "@/lib/editionListings";
 import { byPrice, type EditionOffer, loadEditionOffers } from "@/lib/editionOffers";
 import { type EditionTier, editionName, EDITIONS_PATH, TIER_LABEL, TIER_SHORT } from "@/lib/editions";
 import { countryName } from "@/lib/market";
@@ -11,6 +12,7 @@ import { Chip } from "../CatalogBrowser";
 import { EditionOfferTile } from "../editions/EditionOffers";
 import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { BandStat, PageBand } from "../PageBand";
+import { EditionEbayBrowser } from "./EditionEbayBrowser";
 
 type Kind = "all" | "sale" | "trade";
 type Sort = "newest" | "low" | "high";
@@ -24,6 +26,7 @@ const TIERS: { value: EditionTier | "all"; label: string }[] = [
   { value: "standard", label: TIER_SHORT.standard },
   { value: "ultra", label: TIER_SHORT.ultra },
 ];
+const EBAY_HASH = "#editions-ebay";
 const GROUP = `${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`;
 
 /** The Limited Editions side of the Marketplace: every copy public collectors have up for sale or trade. */
@@ -32,6 +35,9 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
   const { wishes } = useMyEditions();
   const [offers, setOffers] = useState<EditionOffer[] | null>(null);
   const [error, setError] = useState(false);
+  // Null while loading, if it fails, or before the listings migration has run.
+  const [ebay, setEbay] = useState<EditionListing[] | null>(null);
+  const [tab, setTab] = useState<"collectors" | "ebay">("collectors");
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind>("all");
   const [tier, setTier] = useState<EditionTier | "all">("all");
@@ -43,6 +49,16 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
     loadEditionOffers()
       .then((list) => setOffers(list ?? []))
       .catch(() => setError(true));
+    loadEditionListings()
+      .then(setEbay)
+      .catch(() => undefined);
+  }, []);
+  // The eBay tab can be linked to (/market/#editions-ebay).
+  useEffect(() => {
+    const fromHash = () => setTab(window.location.hash === EBAY_HASH ? "ebay" : "collectors");
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
   }, []);
   const { editions, failed } = useEditionsById(useMemo(() => (offers ?? []).map((o) => o.displate_id), [offers]));
 
@@ -89,6 +105,7 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
             <BandStat value={stat(all.filter((x) => x.offer.offer !== "trade").length)} label="For sale" />
             <BandStat value={stat(all.filter((x) => x.offer.offer !== "sale").length)} label="For trade" />
             <BandStat value={stat(new Set(all.map((x) => x.offer.username)).size)} label="Collectors" />
+            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" />}
           </dl>
         </div>
         <div className="max-w-xs text-sm text-white/60">
@@ -116,6 +133,35 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-4 pb-12 sm:px-6 sm:pt-8">
+        {ebay && (
+          <div className="mb-6 flex gap-1 border-b border-line" role="tablist" aria-label="Where offers come from">
+            {(
+              [
+                ["collectors", "From collectors", loaded ? all.length : null],
+                ["ebay", "On eBay", ebay.length],
+              ] as const
+            ).map(([t, label, n]) => (
+              <button
+                key={t}
+                type="button"
+                role="tab"
+                aria-selected={tab === t}
+                onClick={() => {
+                  setTab(t);
+                  history.replaceState(null, "", t === "ebay" ? EBAY_HASH : "#editions");
+                }}
+                className={`-mb-px border-b-2 px-4 pb-3 text-sm font-semibold ${tab === t ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}
+              >
+                {label}
+                {n !== null && <span className="ml-1.5 font-normal text-muted tabular-nums">{n}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {ebay && tab === "ebay" ? (
+          <EditionEbayBrowser list={ebay} />
+        ) : (
+        <>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           <div className="w-full xl:w-60">
             <input
@@ -207,6 +253,8 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
               <EditionOfferTile key={offer.id} offer={offer} edition={edition} wanted={wishes.has(edition.displate_id)} />
             ))}
           </div>
+        )}
+        </>
         )}
       </div>
     </>

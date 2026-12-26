@@ -352,6 +352,16 @@ totals, progress and trade matching.
   already made the same one; with links, two copies at one price on one day
   are two sales. Wrong reports are deleted by an admin, not hidden.
 
+- **eBay listings** (`edition_listings`) come from the same `ebay-sync` job,
+  after the shards', so a failure there leaves the shards' alone. There are no
+  item codes, so `ebay-sync/editions.ts` matches by name and checks it
+  against the run the title states ("X/1000"). A number no edition has ("X/250")
+  is taken as a seller's slip and ignored.
+  One-word names, names inside a longer one ("Nuka-Cola") and names shared
+  with their brand ("Elden Ring") need the brand or run too, and nothing left
+  unexplained in the title. What it can't place shows only to admins, who can
+  match it, ignore it or add a nickname (`edition_aliases`).
+
 ## Market
 
 Shardfolio is the meet-and-greet and the price guide for the shard market;

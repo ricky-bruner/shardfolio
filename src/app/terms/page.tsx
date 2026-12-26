@@ -146,7 +146,8 @@ export default function TermsPage() {
               </li>
               <li>Pull rates and box counts are estimates for comparison, not guarantees of what any box contains.</li>
               <li>
-                eBay listings shown on the site come from eBay and may be out of date or matched to the wrong shard.
+                eBay listings shown on the site come from eBay and may be out of date or matched to the wrong shard or
+                Limited Edition.
               </li>
               <li>
                 The eBay listing helper writes a starting point. You&rsquo;re responsible for what you list: check it

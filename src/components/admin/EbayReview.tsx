@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { RARITY_LABEL, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { formatMoney } from "@/lib/ebay";
-import { SyncStatusPanel } from "./SyncStatusPanel";
 import {
   addAlias,
   clearListingMatch,
@@ -82,7 +81,6 @@ export function EbayReview() {
 
   return (
     <div>
-      <SyncStatusPanel />
       <div className="flex flex-wrap items-center gap-2">
         {(
           [

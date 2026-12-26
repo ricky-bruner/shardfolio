@@ -349,7 +349,6 @@ export function EbayPrice({ listing: l, stacked }: { listing: EbayListing; stack
 function OnEbay({ shard }: { shard: CatalogShard }) {
   const shardId = shard.shard_id;
   const [state, setState] = useState<{ id: number; list: ShardEbayListing[] | null }>({ id: shardId, list: null });
-  const [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     loadEbayListings(shard)
@@ -359,14 +358,19 @@ function OnEbay({ shard }: { shard: CatalogShard }) {
       live = false;
     };
   }, [shard, shardId]);
-  const list = state.id === shardId ? state.list : null;
-  if (!list || list.length === 0) return null;
+  return <EbayListings list={(state.id === shardId && state.list) || []} />;
+}
+
+/** Live eBay listings for one shard or Limited Edition. Nothing when there are none. */
+export function EbayListings({ list, className = "mt-6" }: { list: ShardEbayListing[]; className?: string }) {
+  const [all, setAll] = useState(false);
+  if (list.length === 0) return null;
 
   const shown = all ? list : list.slice(0, EBAY_SHOWN);
   const checked = list.reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
   const range = ebayRange(list);
   return (
-    <section className="mt-6">
+    <section className={className}>
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="text-sm font-semibold">On eBay now</h3>
         <p className="text-xs text-muted">Checked {ago(checked)}</p>

@@ -45,7 +45,7 @@ const FEATURES: [string, string, string, string][] = [
   ],
   [
     "See what shards sell for",
-    "Values from sales collectors report, plus live eBay listings matched to the exact shard.",
+    "Values from sales collectors report, plus live eBay listings matched to the exact shard or Limited Edition.",
     "/market/#ebay",
     "On eBay",
   ],
@@ -191,7 +191,8 @@ export default async function AboutPage() {
               </p>
               <p>
                 Limited Editions work the same way: report a sale from an edition&rsquo;s page. Only sales between
-                collectors count, not buying one new from Displate.
+                collectors count, not buying one new from Displate. Their eBay listings are matched by name and, where the
+                seller gives it, the size of the run.
               </p>
             </div>
           </section>

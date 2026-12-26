@@ -9,7 +9,7 @@ import { ArtistLinksAdmin } from "./ArtistLinksAdmin";
 import { BrandsSeries } from "./BrandsSeries";
 import { CatalogEditor } from "./CatalogEditor";
 import { CollectorsAdmin } from "./CollectorsAdmin";
-import { EbayReview } from "./EbayReview";
+import { EbayAdmin } from "./EditionEbayReview";
 import { EditionsAdmin } from "./EditionsAdmin";
 import { NewsAdmin } from "./NewsAdmin";
 import { PrivacyRequests } from "./PrivacyRequests";
@@ -96,7 +96,7 @@ export function AdminView() {
         {tab === "brands" && <BrandsSeries />}
         {tab === "editions" && <EditionsAdmin />}
         {tab === "news" && <NewsAdmin />}
-        {tab === "ebay" && <EbayReview />}
+        {tab === "ebay" && <EbayAdmin />}
         {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}
         {tab === "privacy" && (
           <PrivacyRequests

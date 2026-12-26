@@ -271,6 +271,52 @@ function EbayTile({
   const { user } = useAuth();
   const missing = user ? lot.filter((x) => mine.get(x.shard_id).qty_owned === 0).length : 0;
   return (
+    <EbayCard listing={l}>
+      {shard && (
+        <button
+          type="button"
+          onClick={() => openMarket(shard)}
+          className="max-w-full truncate text-left text-xs font-medium text-accent hover:underline"
+          title={`${shard.display_name} · ${shard.rarity}`}
+        >
+          {shard.display_name} · {RARITY_LABEL[shard.rarity_code as RarityCode]} ›
+        </button>
+      )}
+      {set && (
+        <Link
+          href={`/sets/${set.slug}/`}
+          className="block max-w-full truncate text-xs font-medium text-accent hover:underline"
+          title={set.name}
+        >
+          {set.name} · {l.set_rarity ? `${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "whole set"} ›
+        </Link>
+      )}
+      {lot.length > 0 && (
+        <>
+          <p className="text-xs font-medium">
+            Lot of {lot.length}
+            {missing > 0 && <span className="font-normal text-muted"> · {missing === lot.length ? "you have none" : `${missing} you don’t have`}</span>}
+          </p>
+          {lot.map((x) => (
+            <button
+              key={x.shard_id}
+              type="button"
+              onClick={() => openMarket(x)}
+              className="block max-w-full truncate text-left text-xs font-medium text-accent hover:underline"
+              title={`${x.display_name} · ${x.rarity}`}
+            >
+              {x.display_name} · {RARITY_LABEL[x.rarity_code as RarityCode]} ›
+            </button>
+          ))}
+        </>
+      )}
+    </EbayCard>
+  );
+}
+
+/** One listing as a card, linking to eBay; then `children`: what it was matched to. */
+export function EbayCard({ listing: l, children }: { listing: EbayMarketListing; children?: React.ReactNode }) {
+  return (
     <figure className="min-w-0">
       <a href={l.url} target="_blank" rel="noopener noreferrer nofollow" className="group block">
         <div className="aspect-square overflow-hidden rounded-xl border border-line bg-paper">
@@ -298,44 +344,7 @@ function EbayTile({
           {l.country && l.country !== "US" && ` · ${countryName(l.country)}`}
         </p>
         <p className="text-xs text-muted">Listed {shortDay(listedOn(l))}</p>
-        {shard && (
-          <button
-            type="button"
-            onClick={() => openMarket(shard)}
-            className="max-w-full truncate text-left text-xs font-medium text-accent hover:underline"
-            title={`${shard.display_name} · ${shard.rarity}`}
-          >
-            {shard.display_name} · {RARITY_LABEL[shard.rarity_code as RarityCode]} ›
-          </button>
-        )}
-        {set && (
-          <Link
-            href={`/sets/${set.slug}/`}
-            className="block max-w-full truncate text-xs font-medium text-accent hover:underline"
-            title={set.name}
-          >
-            {set.name} · {l.set_rarity ? `${RARITY_LABEL[l.set_rarity as RarityCode]} set` : "whole set"} ›
-          </Link>
-        )}
-        {lot.length > 0 && (
-          <>
-            <p className="text-xs font-medium">
-              Lot of {lot.length}
-              {missing > 0 && <span className="font-normal text-muted"> · {missing === lot.length ? "you have none" : `${missing} you don’t have`}</span>}
-            </p>
-            {lot.map((x) => (
-              <button
-                key={x.shard_id}
-                type="button"
-                onClick={() => openMarket(x)}
-                className="block max-w-full truncate text-left text-xs font-medium text-accent hover:underline"
-                title={`${x.display_name} · ${x.rarity}`}
-              >
-                {x.display_name} · {RARITY_LABEL[x.rarity_code as RarityCode]} ›
-              </button>
-            ))}
-          </>
-        )}
+        {children}
       </figcaption>
     </figure>
   );

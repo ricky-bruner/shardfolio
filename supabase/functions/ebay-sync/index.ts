@@ -1,9 +1,12 @@
-// ebay-sync: refresh live eBay listings for Displate Shards.
+// ebay-sync: refresh live eBay listings for Displate Shards and Limited
+// Editions.
 //
 // Searches eBay's Browse API (active listings), matches each title to a shard
 // (match.ts) and replaces the contents of ebay_listings: new listings are
-// added, prices updated, ended listings removed. Nothing about sellers is
-// stored, and photos stay on eBay's servers.
+// added, prices updated, ended listings removed. Then the same for Limited
+// Editions (editions.ts, edition_listings); if that part fails, the shards'
+// listings are already saved. Nothing about sellers is stored, and photos stay
+// on eBay's servers.
 //
 // Runs on a schedule (schedule.sql). POST {"dryRun": true} to see what it
 // would store without writing anything.
@@ -11,15 +14,24 @@
 // than 60 days are cleared).
 //
 // Deploy: Supabase dashboard > Edge Functions > Deploy a new function > Via
-// editor, name it "ebay-sync", add both index.ts and match.ts, and turn off
+// editor, name it "ebay-sync", add index.ts, match.ts and editions.ts, and turn off
 // "Verify JWT" (the schedule calls it with a shared secret instead).
 // Secrets (Edge Functions > Secrets): EBAY_CLIENT_ID, EBAY_CLIENT_SECRET,
 // EBAY_SYNC_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided
 // by Supabase.
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { editionMatcher, looksLikeEdition, type MatchEdition } from "./editions.ts";
 import { matcher, type MatchShard } from "./match.ts";
 
 const QUERIES = ["displate shard", "displate shards"];
+const EDITION_QUERIES = ["displate limited"];
+/** How else sellers there say "limited". */
+const LOCAL_LIMITED: Record<string, string> = {
+  EBAY_DE: "displate limitiert",
+  EBAY_FR: "displate limitée",
+  EBAY_IT: "displate limitata",
+  EBAY_ES: "displate limitada",
+};
 
 // eBay sites to search. Outside the US, only sellers located in that site's
 // country, so US listings (which other sites show too) come in once.
@@ -113,6 +125,38 @@ async function usdRates(): Promise<Map<string, number>> {
   return rates;
 }
 
+type Usd = (v: number | null, currency: string) => number | null;
+
+/** What we keep of a listing, whatever it matches; null if it can't be shown. */
+function facts(s: Summary, usd: Usd, seen: string) {
+  const price = money(s.price?.value);
+  if (price === null || !s.itemWebUrl) return null;
+  const page = new URL(s.itemWebUrl);
+  const url = `${page.origin}${page.pathname}`;
+  if (!ITEM_PAGE.test(url) || !/^v1\|\d+\|\d+$/.test(s.itemId)) return null;
+  const ship = s.shippingOptions?.[0];
+  const currency = s.price?.currency ?? "USD";
+  const shipping = ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null;
+  const image = s.image?.imageUrl ?? s.thumbnailImages?.[0]?.imageUrl ?? null;
+  return {
+    item_id: s.itemId,
+    title: s.title.slice(0, 200),
+    price,
+    currency,
+    shipping,
+    price_usd: usd(price, currency),
+    shipping_usd: usd(shipping, currency),
+    auction: s.buyingOptions?.includes("AUCTION") ?? false,
+    best_offer: s.buyingOptions?.includes("BEST_OFFER") ?? false,
+    ends_at: s.itemEndDate ?? null,
+    listed_at: s.itemCreationDate ?? null,
+    country: /^[A-Z]{2}$/.test(s.itemLocation?.country ?? "") ? s.itemLocation!.country : null,
+    url,
+    image_url: image && image.startsWith("https://i.ebayimg.com/") ? image : null,
+    last_seen_at: seen,
+  };
+}
+
 function money(v?: string) {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
@@ -154,7 +198,7 @@ Deno.serve(async (req) => {
       for (const q of QUERIES) for (const s of await search(token, q, market)) if (!found.has(s.itemId)) found.set(s.itemId, s);
     }
     const rates = await usdRates();
-    const usd = (v: number | null, currency: string) => {
+    const usd: Usd = (v, currency) => {
       const r = rates.get(currency);
       return v === null || !r ? null : Math.round(v * r * 100) / 100;
     };
@@ -162,19 +206,12 @@ Deno.serve(async (req) => {
     const rows = [];
     for (const s of found.values()) {
       if (!/shard/i.test(s.title ?? "")) continue;
-      const price = money(s.price?.value);
-      if (price === null || !s.itemWebUrl) continue;
-      const page = new URL(s.itemWebUrl);
-      const url = `${page.origin}${page.pathname}`;
-      if (!ITEM_PAGE.test(url) || !/^v1\|\d+\|\d+$/.test(s.itemId)) continue;
-      const ship = s.shippingOptions?.[0];
-      const currency = s.price?.currency ?? "USD";
-      const shipping = ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null;
-      const image = s.image?.imageUrl ?? s.thumbnailImages?.[0]?.imageUrl ?? null;
+      const known = facts(s, usd, started);
+      if (!known) continue;
       const d = decided.get(s.itemId);
       const m = d ? null : match(s.title);
       rows.push({
-        item_id: s.itemId,
+        ...known,
         ...(d
           ? {
               shard_id: d.shard_id,
@@ -190,20 +227,6 @@ Deno.serve(async (req) => {
               lot_shard_ids: null,
               matched_by: m?.how ?? null,
             }),
-        title: s.title.slice(0, 200),
-        price,
-        currency,
-        shipping,
-        price_usd: usd(price, currency),
-        shipping_usd: usd(shipping, currency),
-        auction: s.buyingOptions?.includes("AUCTION") ?? false,
-        best_offer: s.buyingOptions?.includes("BEST_OFFER") ?? false,
-        ends_at: s.itemEndDate ?? null,
-        listed_at: s.itemCreationDate ?? null,
-        country: /^[A-Z]{2}$/.test(s.itemLocation?.country ?? "") ? s.itemLocation!.country : null,
-        url,
-        image_url: image && image.startsWith("https://i.ebayimg.com/") ? image : null,
-        last_seen_at: started,
       });
     }
     const matched = rows.filter((r) => r.matched_by).length;
@@ -224,6 +247,7 @@ Deno.serve(async (req) => {
           )
           .sort(),
         unmatched: rows.filter((r) => !r.matched_by).map((r) => r.title).sort(),
+        editions: await syncEditions(db, token, usd, started, true),
       });
     }
 
@@ -242,8 +266,17 @@ Deno.serve(async (req) => {
       if (error) throw new Error(`clean up: ${error.message}`);
       removed = count ?? 0;
     }
-    await logRun(db, { started_at: started, listings: rows.length, matched, removed });
-    return reply({ listings: rows.length, matched, removed });
+    const editions = await syncEditions(db, token, usd, started, false);
+    await logRun(db, {
+      started_at: started,
+      listings: rows.length,
+      matched,
+      removed,
+      ...(editions.error !== undefined
+        ? { edition_error: editions.error.slice(0, 2000) }
+        : { edition_listings: editions.listings, edition_matched: editions.matched }),
+    });
+    return reply({ listings: rows.length, matched, removed, editions });
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     if (!dryRun) await logRun(db, { started_at: started, error: error.slice(0, 2000) });
@@ -251,8 +284,79 @@ Deno.serve(async (req) => {
   }
 });
 
+// deno-lint-ignore no-explicit-any
+type Db = SupabaseClient<any, any, any>;
+
+/** The same for Limited Editions. Reports a failure rather than throwing it. */
+async function syncEditions(db: Db, token: string, usd: Usd, started: string, dryRun: boolean) {
+  try {
+    const [{ data: editions, error: e1 }, { data: aliases, error: e2 }, { data: manual, error: e3 }] = await Promise.all([
+      db
+        .from("editions")
+        .select("displate_id, title, display_name, maker_name, licensed, run_size")
+        .eq("hidden", false)
+        .neq("status", "upcoming"),
+      db.from("edition_aliases").select("displate_id, alias"),
+      db.from("edition_manual_matches").select("item_id, displate_id"),
+    ]);
+    if (e1 || e2 || e3) throw new Error(`editions: ${(e1 ?? e2 ?? e3)!.message}`);
+    const nick = new Map<number, string[]>();
+    for (const a of aliases ?? []) nick.set(a.displate_id, [...(nick.get(a.displate_id) ?? []), a.alias]);
+    const catalog = (editions ?? []).map((e) => ({ ...e, aliases: nick.get(e.displate_id) ?? [] })) as MatchEdition[];
+    const match = editionMatcher(catalog);
+    const decided = new Map((manual ?? []).map((m) => [m.item_id as string, m.displate_id as number | null]));
+
+    // Each country's searches run side by side.
+    const found = new Map<string, Summary>();
+    const lists = await Promise.all(
+      MARKETPLACES.map(async (market) => {
+        const local = LOCAL_LIMITED[market.id];
+        const out: Summary[] = [];
+        for (const q of local ? [...EDITION_QUERIES, local] : EDITION_QUERIES) out.push(...(await search(token, q, market)));
+        return out;
+      }),
+    );
+    for (const s of lists.flat()) if (!found.has(s.itemId)) found.set(s.itemId, s);
+
+    const rows = [];
+    for (const s of found.values()) {
+      const byHand = decided.has(s.itemId);
+      if (!byHand && !looksLikeEdition(s.title ?? "")) continue;
+      const known = facts(s, usd, started);
+      if (!known) continue;
+      const id = byHand ? decided.get(s.itemId)! : match(s.title);
+      rows.push({ ...known, displate_id: id, matched_by: id === null ? null : byHand ? "manual" : "name" });
+    }
+    const matched = rows.filter((r) => r.displate_id !== null).length;
+    if (dryRun) {
+      const names = new Map(catalog.map((e) => [e.displate_id, `${e.maker_name} / ${e.display_name ?? e.title} (/${e.run_size})`]));
+      return {
+        listings: rows.length,
+        matched,
+        matches: rows
+          .filter((r) => r.displate_id !== null)
+          .map((r) => `${names.get(r.displate_id!)}  <=  ${r.title}`)
+          .sort(),
+        unmatched: rows.filter((r) => r.displate_id === null).map((r) => r.title).sort(),
+      };
+    }
+
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await db.from("edition_listings").upsert(rows.slice(i, i + 500), { onConflict: "item_id" });
+      if (error) throw new Error(`save editions: ${error.message}`);
+    }
+    if (rows.length > 0) {
+      const { error } = await db.from("edition_listings").delete().lt("last_seen_at", started);
+      if (error) throw new Error(`clean up editions: ${error.message}`);
+    }
+    return { listings: rows.length, matched };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** Record a run for the admin page; a logging failure never fails the sync. */
-async function logRun(db: ReturnType<typeof createClient>, run: Record<string, unknown>) {
+async function logRun(db: Db, run: Record<string, unknown>) {
   try {
     await db.from("ebay_sync_runs").insert(run);
     await db

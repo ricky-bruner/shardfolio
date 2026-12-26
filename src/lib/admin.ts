@@ -386,6 +386,10 @@ export type SyncRun = {
   matched: number | null;
   removed: number | null;
   error: string | null;
+  /** Limited Editions, which can fail on their own. Missing before their migration. */
+  edition_listings?: number | null;
+  edition_matched?: number | null;
+  edition_error?: string | null;
 };
 export type SyncStatus = { runs: SyncRun[]; listings: number; matched: number; last_seen_at: string | null };
 

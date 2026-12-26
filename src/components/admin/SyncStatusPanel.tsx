@@ -40,8 +40,9 @@ export function SyncStatusPanel() {
   const refreshed = lastGood?.started_at ?? status.last_seen_at;
   const failing = !!last?.error;
   const stale = !refreshed || hoursSince(refreshed) > STALE_HOURS;
-  const tone = failing || stale ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50";
-  const dot = failing || stale ? "bg-red-500" : "bg-emerald-500";
+  const bad = failing || stale || !!last?.edition_error;
+  const tone = bad ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50";
+  const dot = bad ? "bg-red-500" : "bg-emerald-500";
 
   return (
     <div className={`mb-6 rounded-2xl border p-4 ${tone}`}>
@@ -57,8 +58,10 @@ export function SyncStatusPanel() {
               : `Synced ${ago(refreshed!)}`}
         </span>
         <span className="text-muted">
-          {status.listings} listings · {status.matched} matched
+          Shards: {status.listings} listings · {status.matched} matched
           {last && !last.error && last.removed != null && ` · ${last.removed} ended last run`}
+          {last?.edition_listings != null &&
+            ` · Limited Editions: ${last.edition_listings} listings · ${last.edition_matched} matched`}
         </span>
         {status.runs.length > 0 ? (
           <button
@@ -74,6 +77,11 @@ export function SyncStatusPanel() {
         )}
       </div>
       {failing && <p className="mt-2 font-mono text-xs break-words text-red-800">{last!.error}</p>}
+      {last?.edition_error && (
+        <p className="mt-2 text-xs break-words text-red-800">
+          Shards synced, but Limited Editions failed: <span className="font-mono">{last.edition_error}</span>
+        </p>
+      )}
       {stale && !failing && (
         <p className="mt-2 text-xs text-red-800">
           It should run every three hours. Check the ebay-sync schedule and function logs in Supabase.
@@ -88,6 +96,7 @@ export function SyncStatusPanel() {
               <th className="py-1 font-medium">Listings</th>
               <th className="py-1 font-medium">Matched</th>
               <th className="py-1 font-medium">Ended</th>
+              <th className="py-1 font-medium">Editions</th>
               <th className="py-1 font-medium">Result</th>
             </tr>
           </thead>
@@ -99,6 +108,9 @@ export function SyncStatusPanel() {
                 <td className="py-1">{r.listings ?? "—"}</td>
                 <td className="py-1">{r.matched ?? "—"}</td>
                 <td className="py-1">{r.removed ?? "—"}</td>
+                <td className={`py-1 ${r.edition_error ? "text-red-700" : ""}`} title={r.edition_error ?? undefined}>
+                  {r.edition_error ? "Failed" : r.edition_listings != null ? `${r.edition_matched} of ${r.edition_listings}` : "—"}
+                </td>
                 <td className={`py-1 ${r.error ? "text-red-700" : ""}`} title={r.error ?? undefined}>
                   {r.error ? `Failed: ${r.error.slice(0, 60)}${r.error.length > 60 ? "…" : ""}` : "OK"}
                 </td>

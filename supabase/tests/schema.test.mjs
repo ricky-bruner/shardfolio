@@ -16,7 +16,7 @@ const db = new PGlite();
 await db.exec(`
   create role anon nologin;
   create role authenticated nologin;
-  create role service_role nologin;
+  create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text, created_at timestamptz default now(),
     last_sign_in_at timestamptz, banned_until timestamptz);
@@ -1864,6 +1864,44 @@ await as('anon');
 ok('hidden editions have no value', !(await values()));
 await asOwner();
 await db.exec(`update public.editions set hidden = false where displate_id = ${ID}`);
+}
+
+console.log('\nlimited editions: eBay listings');
+{
+const ID = 7154557;
+const one = async (sql) => (await db.query(sql)).rows[0];
+const count = async (sql) => (await one(`select count(*)::int n from ${sql}`)).n;
+const row = (n, edition) => `('v1|${n}|0', ${edition ?? 'null'}, ${edition ? "'name'" : 'null'}, 'Displate Limited Edition ${n}', 200, 'https://www.ebay.com/itm/${n}')`;
+const add = (rows) => `insert into public.edition_listings (item_id, displate_id, matched_by, title, price, url) values ${rows}`;
+await as('service_role');
+await db.exec(add(`${row(111, ID)}, ${row(222)}`));
+await errs('only eBay links', add(row(333)).replace('www.ebay.com', 'evil.example'), 'check');
+await as('anon');
+ok('visitors only see matched listings', (await count('public.edition_listings')) === 1);
+await errs('and cannot add any', add(row(444)), 'permission');
+await errs('nor read nicknames', 'select * from public.edition_aliases', 'permission');
+await as('authenticated', ALICE);
+await errs('collectors cannot match', `select public.admin_match_edition_listing('v1|222|0', ${ID})`, 'admin');
+await errs('nor add nicknames', `insert into public.edition_aliases (displate_id, alias) values (${ID}, 'Fate')`, 'row-level');
+await as('authenticated', ADMIN);
+ok('admins see the rest', (await count('public.edition_listings')) === 2);
+await db.exec(`select public.admin_match_edition_listing('v1|222|0', ${ID}); select public.admin_match_edition_listing('v1|111|0');
+  insert into public.edition_aliases (displate_id, alias) values (${ID}, 'Third Fate')`);
+const by = async (n) => one(`select displate_id::int d, matched_by m from public.edition_listings where item_id = 'v1|${n}|0'`);
+ok('matching by hand', (await by(222)).d === ID && (await by(222)).m === 'manual');
+ok('and marking one as not an edition', (await by(111)).d === null && (await by(111)).m === null);
+await errs('the same nickname twice', `insert into public.edition_aliases (displate_id, alias) values (${ID}, 'third fate')`, 'duplicate');
+await db.exec(`select public.admin_clear_edition_match('v1|222|0')`);
+ok('forgetting a decision', (await by(222)).d === null && (await count('public.edition_manual_matches')) === 1);
+await as('service_role');
+ok('the sync reads decisions and nicknames', (await count('public.edition_manual_matches')) === 1 && (await count('public.edition_aliases')) >= 1);
+await db.exec(`delete from public.edition_listings`);
+await asOwner();
+ok('decisions go with their listing', (await count('public.edition_manual_matches')) === 0);
+await db.exec(`insert into public.ebay_sync_runs (started_at, listings, matched, edition_listings, edition_error) values (now(), 5, 3, 0, 'eBay said no')`);
+await as('authenticated', ADMIN);
+ok('the log keeps editions apart', (await one('select public.admin_ebay_sync_status() s')).s.runs[0].edition_error === 'eBay said no');
+await asOwner();
 }
 
 console.log('\nsign-up: deleting an account removes profile and collection');

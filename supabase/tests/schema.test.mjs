@@ -1720,6 +1720,26 @@ await db.exec(`update public.profiles set page_hidden_tabs = '{}', updated_at = 
   update public.profiles set page_hidden_tabs = '{}' where id = '${ALICE}'`);
 await as('authenticated', BOB);
 ok('marking an edition counts as active', (await one(`select last_active_at > now() - interval '1 day' a from public.collector_cards where username = 'bobby'`)).a);
+await asOwner();
+await db.exec(`update public.user_editions set offer = 'sale', asking_price = 500, listing_url = 'https://www.ebay.com/itm/123456789012', copy_no = 7, show_number = false
+  where id = (select min(id) from public.user_editions where user_id = '${BOB}')`);
+const adminCopy = Number((await one(`select min(id) id from public.user_editions where user_id = '${BOB}'`)).id);
+await as('authenticated', BOB);
+await errs('only admins take edition offers down', `select public.admin_remove('${ALICE}', 'edition_offer', ${adminCopy}, 'x')`, 'admin');
+await as('authenticated', ADMIN);
+const bobAdmin = (await one(`select public.admin_collector('${BOB}') d`)).d;
+const bobOffer = bobAdmin.edition_offers.find((o) => Number(o.id) === adminCopy);
+ok('admins see edition offers and copies', bobAdmin.counts.editions >= 1 && Number(bobOffer.asking_price) === 500 && !!bobOffer.listing_url);
+ok('but not a hidden number or the price paid', bobOffer.copy_no === null && !('price_paid' in bobOffer));
+await errs('an edition offer must be theirs', `select public.admin_remove('${ALICE}', 'edition_offer', ${adminCopy}, 'x')`, 'no such');
+await db.exec(`select public.admin_remove('${BOB}', 'edition_offer', ${adminCopy}, 'Scam link')`);
+await errs('nor taken down twice', `select public.admin_remove('${BOB}', 'edition_offer', ${adminCopy}, 'x')`, 'no such');
+await asOwner();
+const cleared = await one(`select offer, asking_price, listing_url, copy_no from public.user_editions where id = ${adminCopy}`);
+ok('the offer goes and the copy stays', cleared.offer === null && cleared.asking_price === null && cleared.listing_url === null && cleared.copy_no === 7);
+const lastLog = await one(`select details from public.moderation_actions where user_id = '${BOB}' and action = 'remove' order by id desc limit 1`);
+ok('and the log keeps what it was', lastLog.details.listing_url.includes('ebay') && !('price_paid' in lastLog.details));
+await as('authenticated', BOB);
 ok('the older card columns are still there', Array.isArray(card.spare_ids) && Array.isArray(card.wish_ids) && Array.isArray(card.showcase_ids));
 await errs('only the way it is offered', ping(c127, 'trade'), 'for sale only');
 await errs('not your own copy as someone else\'s', ping(bobCopy, 'trade'), 'offering');

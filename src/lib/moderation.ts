@@ -43,7 +43,8 @@ export type CollectorDetail = {
     suspended_at: string | null;
     was_public: boolean | null;
   };
-  counts: { shards: number; copies: number; misprints: number; reports_made: number };
+  /** `editions` and `edition_offers` are missing before their migration. */
+  counts: { shards: number; copies: number; editions?: number; misprints: number; reports_made: number };
   offers: {
     shard_id: number;
     item_code: string;
@@ -60,6 +61,16 @@ export type CollectorDetail = {
     offer: "trade" | "sale" | "either";
     quantity: number;
     price: number | null;
+  }[];
+  edition_offers?: {
+    id: number;
+    displate_id: number;
+    name: string;
+    /** Only if they show it. */
+    copy_no: number | null;
+    offer: "trade" | "sale" | "either";
+    asking_price: number | null;
+    listing_url: string | null;
   }[];
   contacts: Partial<Record<"ebay" | "mercari" | "reddit" | "discord" | "instagram" | "note", string | null>> | null;
   sales: {
@@ -87,6 +98,7 @@ export type RemoveKind =
   | "contacts"
   | "offer"
   | "set_offer"
+  | "edition_offer"
   | "sale"
   | "idea";
 
@@ -163,6 +175,8 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "collection", file: "collection.csv", what: "Every shard in your collection: copies owned, wishlist, favorites and offers." },
   { key: "notes", file: "notes.csv", what: "Private notes you wrote on shards." },
   { key: "misprints", file: "misprints.csv", what: "Misprints you own." },
+  { key: "limited_editions", file: "limited_editions.csv", what: "Each Limited Edition copy you own: number, condition, what you paid and any offer." },
+  { key: "edition_wishlist", file: "edition_wishlist.csv", what: "Limited Editions on your wishlist." },
   { key: "set_offers", file: "set_offers.csv", what: "Whole sets you offered for trade or sale." },
   { key: "contacts", file: "contacts.csv", what: "Contact handles and the contact note you added." },
   { key: "sale_reports", file: "sale_reports.csv", what: "Sales you reported." },
@@ -224,8 +238,8 @@ export function exportFiles(data: ExportData, username: string | null): ZipFile[
     "",
     ...(empty.length ? [`Nothing stored for: ${empty.join(", ")}.`, ""] : []),
     "The CSV files open in any spreadsheet app (Excel, Numbers, Google Sheets).",
-    "Shards are identified by their item code, such as CP-NF-C1-SD. Times are",
-    "in UTC.",
+    "Shards are identified by their item code, such as CP-NF-C1-SD, and Limited",
+    "Editions by their number on Displate. Times are in UTC.",
     "",
     "Not included: technical logs our providers keep for security (such as IP",
     "addresses and sign-in times at Supabase, and visit logs at GitHub Pages).",

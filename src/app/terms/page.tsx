@@ -23,7 +23,7 @@ export default function TermsPage() {
       other={{ href: "/privacy/", label: "Privacy Policy" }}
       changes={
         <>
-          Added backing plate ideas, Displate artist links and what happens when Displate removes a design.
+          Covered Limited Editions: offering and trading copies, and where their details come from.
         </>
       }
       sections={[
@@ -63,6 +63,7 @@ export default function TermsPage() {
                 <li>is illegal, hateful, harassing or sexually explicit;</li>
                 <li>infringes someone else&rsquo;s copyright, trademark or privacy;</li>
                 <li>is spam, a scam, or meant to mislead, including fake offers or false sale reports;</li>
+                <li>claims or offers a shard or Limited Edition copy you don&rsquo;t have;</li>
                 <li>shares someone else&rsquo;s personal information;</li>
                 <li>links a Displate artist page that isn&rsquo;t yours;</li>
                 <li>
@@ -84,8 +85,9 @@ export default function TermsPage() {
             <>
               <p>
                 Shardfolio is a meeting place, not a shop. It doesn&rsquo;t buy or sell anything, handle payments,
-                shipping or messages, hold money, or check who collectors are or what they&rsquo;re offering. Every
-                deal is between you and the other collector, and you take on its risk.
+                shipping or messages, hold money, or check who collectors are or what they&rsquo;re offering. That
+                includes a Limited Edition copy&rsquo;s number, condition, box and certificate: they&rsquo;re what the
+                collector entered. Every deal is between you and the other collector, and you take on its risk.
               </p>
               <p>
                 Shardfolio isn&rsquo;t responsible for deals that go wrong, including items that are lost, damaged,
@@ -139,7 +141,8 @@ export default function TermsPage() {
             <ul>
               <li>
                 Shard values come from sales collectors report and may be incomplete or wrong. They&rsquo;re a guide,
-                not an appraisal or an offer to buy.
+                not an appraisal or an offer to buy. Limited Editions have no value on Shardfolio: the prices shown are
+                Displate&rsquo;s store price and what collectors ask.
               </li>
               <li>Pull rates and box counts are estimates for comparison, not guarantees of what any box contains.</li>
               <li>
@@ -149,7 +152,15 @@ export default function TermsPage() {
                 The eBay listing helper writes a starting point. You&rsquo;re responsible for what you list: check it
                 describes your item accurately and follows eBay&rsquo;s rules.
               </li>
-              <li>The catalog is kept by hand and may have mistakes. Corrections are welcome.</li>
+              <li>
+                The shard catalog is kept by hand. Limited Edition details, including how many copies are left, are
+                read from Displate&rsquo;s public pages and can be out of date. Either may have mistakes, so check with
+                Displate before you buy. Corrections are welcome.
+              </li>
+              <li>
+                The shine, glow and other effects on Limited Edition art are simulated from the listed finishes. The
+                real one will look different.
+              </li>
               <li>
                 Achievements and page titles are for fun. They have no value, and can be corrected or taken back.
               </li>
@@ -164,7 +175,7 @@ export default function TermsPage() {
             <p>
               Shardfolio isn&rsquo;t affiliated with, endorsed by or sponsored by Displate, eBay, Mercari or any other
               site it links to. Their names and trademarks belong to their owners, and their own terms apply when you
-              use them. Shard artwork belongs to Displate and the respective rights holders; it&rsquo;s shown straight
+              use them. Shard and Limited Edition artwork belongs to Displate and the respective rights holders; it&rsquo;s shown straight
               from Displate&rsquo;s site, not copied here.
             </p>
             <p>
@@ -220,7 +231,7 @@ export default function TermsPage() {
               can end the site altogether.
             </p>
             <p>
-              A suspended account is signed out and can&rsquo;t sign in, its collection and offers go private, its
+              A suspended account is signed out and can&rsquo;t sign in, its collection (Limited Editions included) and offers go private, its
               set ideas, backing plate ideas, artist page link, sale reports and pings stop showing, and the collectors it exchanged pings with may be told
               it was suspended. If you think a suspension or removal was a mistake, contact{" "}
               <ContactEmail /> and it will be looked at again.

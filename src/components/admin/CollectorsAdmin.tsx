@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { formatMoney } from "@/lib/ebay";
+import { editionPath } from "@/lib/editions";
 import {
   ACTION_LABEL,
   addNote,
@@ -141,7 +142,10 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
               )}
             </p>
             <p className="mt-1 text-sm text-muted">
-              {d.counts.shards} shards ({d.counts.copies} copies) · {d.counts.misprints} misprints ·{" "}
+              {d.counts.shards} shards ({d.counts.copies} copies)
+              {d.counts.editions != null &&
+                ` · ${d.counts.editions} Limited Edition ${d.counts.editions === 1 ? "copy" : "copies"}`}{" "}
+              · {d.counts.misprints} misprints ·{" "}
               {d.counts.reports_made} {d.counts.reports_made === 1 ? "idea report" : "idea reports"} sent
             </p>
           </div>
@@ -335,6 +339,34 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
           <Empty>None.</Empty>
         )}
       </Section>
+
+      {d.edition_offers && (
+        <Section title={`Limited Edition offers (${d.edition_offers.length})`}>
+          {d.edition_offers.length ? (
+            <ul className="divide-y divide-line text-sm">
+              {d.edition_offers.map((o) => (
+                <Row key={o.id} onRemove={!isAdmin ? () => remove("edition_offer", o.id, `the offer of ${o.name}`) : undefined}>
+                  <Link href={editionPath(o.displate_id)} className="font-medium hover:underline">
+                    {o.name}
+                  </Link>
+                  {o.copy_no != null && ` no. ${o.copy_no}`} · {OFFER_LABEL[o.offer]}
+                  {o.asking_price != null && ` · ${formatMoney(Number(o.asking_price), "USD")}`}
+                  {o.listing_url && (
+                    <>
+                      {" · "}
+                      <a href={o.listing_url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                        listing ↗
+                      </a>
+                    </>
+                  )}
+                </Row>
+              ))}
+            </ul>
+          ) : (
+            <Empty>None.</Empty>
+          )}
+        </Section>
+      )}
 
       <Section title={`Sale reports (${d.sales.length})`}>
         {d.sales.length ? (

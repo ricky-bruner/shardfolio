@@ -24,7 +24,8 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Added the Limited Editions you own or want: what we store about each copy, and who can see it.
+          Covered Limited Editions: what we store about each copy you own, offer or want, and who can see it. Also
+          spelled out the country you ship from, what admins can see, and what hiding a tab does.
         </>
       }
       sections={[
@@ -49,7 +50,7 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Offers:</strong> shards, sets and Limited Editions you put up for trade or sale, with your asking prices
-                  and any listing links you add.
+                  and any listing links you add, and the country you ship from, if you set it.
                 </li>
                 <li>
                   <strong>Contact handles</strong> you choose to add (eBay, Mercari, Reddit, Discord, Instagram)
@@ -127,16 +128,20 @@ export default function PrivacyPage() {
                 <li>
                   <strong>Public:</strong> anyone can see your page: your username, display name and bio, the
                   shards you own, favorites, duplicates, wishlist and misprints, the Limited Editions you own (with
-                  condition, box and certificate) or want, what you&rsquo;ve offered, your achievements
-                  and your page settings. You&rsquo;re listed in Community.
+                  condition, box and certificate) or want, what you&rsquo;ve offered (with asking
+                  prices, listing links and the country you ship from), your achievements and your page settings.
+                  You&rsquo;re listed in Community, and your offers show in the Marketplace. Hiding a tab tidies your
+                  page, but what&rsquo;s in it is still public: it can show elsewhere, such as in trade matches.
                 </li>
                 <li>
-                  <strong>Private:</strong> nobody else sees your collection or your offers.
+                  <strong>Private:</strong> no other collector sees your collection or your offers.
+                  Shardfolio&rsquo;s admins can see what you offer when they review an account.
                 </li>
                 <li>
                   <strong>Always private:</strong> your email address, your notes, what you paid for a Limited Edition,
                   the number of any copy unless you choose to show it, your saved listing wording and who
-                  you follow. Nobody, including the collectors you follow, can see who follows them.
+                  you follow. Other collectors never see these, and nobody can see who follows them. Shardfolio&rsquo;s
+                  admins can look up your email address, and can export the rest to answer a request for your data.
                 </li>
                 <li>
                   <strong>Signed-in collectors only:</strong> your contact handles.
@@ -206,7 +211,7 @@ export default function PrivacyPage() {
                 </li>
               </ul>
               <p>
-                Shard art loads straight from Displate&rsquo;s servers, and eBay listing photos from eBay&rsquo;s, so
+                Shard and Limited Edition art loads straight from Displate&rsquo;s servers, and eBay listing photos from eBay&rsquo;s, so
                 your browser contacts them when you view those images. Links out to Displate, eBay, Mercari and
                 other sites follow those sites&rsquo; own privacy policies.
               </p>
@@ -255,7 +260,8 @@ export default function PrivacyPage() {
                 Pings stay until you or the other collector deletes their account. Reports you made about other
                 collectors are kept after you delete your account, without your name, so admins still have the record.
                 If an account is suspended or removed for breaking the Terms, a short record (the username, what
-                happened and why) is kept so repeat problems can be spotted.
+                happened and why) is kept so repeat problems can be spotted. If an admin removes something you added,
+                such as an offer, that record includes what it was.
               </p>
               <p>
                 You can also ask for a copy of your data, or for anything to be corrected or deleted, by contacting{" "}

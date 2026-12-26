@@ -497,7 +497,9 @@ which keeps the username and reason even after an account is deleted.
 Suspending sets Supabase Auth's `banned_until` and deletes the account's
 sessions, records the account in `account_suspensions`, and makes the
 collection private; set ideas and sale reports from suspended accounts drop
-out of the public views. Admins can't be moderated from the page.
+out of the public views. Admins can't be moderated from the page. They see an
+edition offer as other collectors do: never the price paid, nor a number its
+owner hides.
 
 **Achievements** are worked out in the browser from data the site already
 has (`src/lib/achievements.ts`, where every threshold lives in `TUNING`),

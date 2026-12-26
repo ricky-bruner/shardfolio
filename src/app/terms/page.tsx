@@ -23,7 +23,7 @@ export default function TermsPage() {
       other={{ href: "/privacy/", label: "Privacy Policy" }}
       changes={
         <>
-          Covered Limited Editions: offering and trading copies, and where their details come from.
+          Covered Limited Editions: offering and trading copies, their values, and where their details come from.
         </>
       }
       sections={[
@@ -140,9 +140,9 @@ export default function TermsPage() {
           body: (
             <ul>
               <li>
-                Shard values come from sales collectors report and may be incomplete or wrong. They&rsquo;re a guide,
-                not an appraisal or an offer to buy. Limited Editions have no value on Shardfolio: the prices shown are
-                Displate&rsquo;s store price and what collectors ask.
+                Shard and Limited Edition values come from sales collectors report and may be incomplete or wrong. They&rsquo;re a guide,
+                not an appraisal or an offer to buy. A Limited Edition&rsquo;s store price is what Displate charges, and an
+                asking price is only what a collector hopes to get.
               </li>
               <li>Pull rates and box counts are estimates for comparison, not guarantees of what any box contains.</li>
               <li>

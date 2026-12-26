@@ -393,6 +393,33 @@ function CollectorPanel({ id, onChanged, onDeleted }: { id: string; onChanged: (
         )}
       </Section>
 
+      {d.edition_sales && (
+        <Section title={`Limited Edition sale reports (${d.edition_sales.length})`}>
+          {d.edition_sales.length ? (
+            <ul className="divide-y divide-line text-sm">
+              {d.edition_sales.map((s) => (
+                <Row key={s.id} onRemove={!isAdmin ? () => remove("edition_sale", s.id, `the ${s.name} sale report`) : undefined}>
+                  <Link href={editionPath(s.displate_id)} className="font-medium hover:underline">
+                    {s.name}
+                  </Link>{" "}
+                  · <strong>{formatMoney(Number(s.price), "USD")}</strong> · {s.venue} · sold {shortDate(s.sold_on)}
+                  {s.listing_url && (
+                    <>
+                      {" · "}
+                      <a href={s.listing_url} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+                        link ↗
+                      </a>
+                    </>
+                  )}
+                </Row>
+              ))}
+            </ul>
+          ) : (
+            <Empty>None.</Empty>
+          )}
+        </Section>
+      )}
+
       <Section title={`Set ideas (${d.ideas.length})`}>
         {d.ideas.length ? (
           <ul className="divide-y divide-line text-sm">

@@ -257,8 +257,8 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
           <div>
             <h2 className="font-display text-2xl font-bold">Sale reports</h2>
             <p className="mt-1 max-w-2xl text-sm text-muted">
-              Reports from the last {days} days. A price at least double or half the shard&rsquo;s usual (from two or more
-              other reports) is flagged. Removing a report takes it out of the shard&rsquo;s value.
+              Reports from the last {days} days. A price at least double or half the usual (from two or more
+              other reports) is flagged. Removing a report takes it out of the value.
             </p>
           </div>
           <div className="flex items-center gap-3 text-sm">
@@ -288,7 +288,7 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
             <table className="w-full text-sm">
               <thead className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
                 <tr>
-                  <th className="px-4 py-2 font-semibold">Shard</th>
+                  <th className="px-4 py-2 font-semibold">Item</th>
                   <th className="px-4 py-2 text-right font-semibold">Price</th>
                   <th className="px-4 py-2 text-right font-semibold">Usual</th>
                   <th className="px-4 py-2 font-semibold">Sold</th>
@@ -298,7 +298,7 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
               </thead>
               <tbody className="divide-y divide-line">
                 {shownSales.map((s) => (
-                  <tr key={s.id} className={s.hidden ? "text-muted" : ""}>
+                  <tr key={`${s.kind}-${s.id}`} className={s.hidden ? "text-muted" : ""}>
                     <td className="px-4 py-2">
                       <span className="font-mono text-xs text-muted">{s.item_code}</span> {s.name}
                     </td>
@@ -338,12 +338,12 @@ export function ReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string
                         className={SMALL_BTN}
                         onClick={() =>
                           setPending({
-                            title: `Remove the ${s.item_code} report`,
-                            blurb: `Deletes this ${formatMoney(s.price, "USD")} report and takes it out of the shard's value. It's kept in the reporter's moderation log.`,
+                            title: `Remove the report on ${s.name}`,
+                            blurb: `Deletes this ${formatMoney(s.price, "USD")} report and takes it out of the value. It's kept in the reporter's moderation log.`,
                             confirmLabel: "Remove report",
                             danger: true,
                             placeholder: "For example: price is a typo, or not a real sale.",
-                            run: (why) => removeContent(s.reporter_id, "sale", s.id, why),
+                            run: (why) => removeContent(s.reporter_id, s.kind, s.id, why),
                           })
                         }
                       >

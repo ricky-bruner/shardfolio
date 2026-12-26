@@ -9,6 +9,7 @@ import { formatUsd } from "@/lib/market";
 import { copySummary, type SharedCopy, useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { accentVars, pageBackgroundCss } from "@/lib/pageStyle";
 import { TabButton } from "../CollectionView";
+import { copiesWorth, useEditionValues } from "@/lib/editionSales";
 import { BandStat, PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
 import { EditionFan, pickEditions } from "./EditionFan";
@@ -27,6 +28,8 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
   const owned = newestFirst(editions, copies.map((c) => c.displate_id));
   const wished = newestFirst(editions, [...wishes]);
   const offered = copies.filter((c) => c.offer);
+  const values = useEditionValues();
+  const worth = values ? copiesWorth(copies, values) : 0;
   const paid = copies.reduce((sum, c) => sum + (c.price_paid ?? 0), 0);
   const name = profile?.username ?? user?.email ?? "You";
   const loading = <p className="py-16 text-center text-muted">{failed ? "Couldn't load your editions. Try refreshing the page." : "Loading…"}</p>;
@@ -61,6 +64,7 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
             <BandStat value={copies.length} label="Copies" />
             <BandStat value={editions ? owned.filter((e) => e.tier === "ultra").length : "–"} label="Ultra Limited" short="Ultra" />
             <BandStat value={wishes.size} label="Wishlist" />
+            {worth > 0 && <BandStat value={formatUsd(worth)} label="Est. value" short="Value" />}
             {paid > 0 && <BandStat value={formatUsd(paid)} label="Paid (only you see this)" short="You paid" />}
           </dl>
         </div>

@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { editionLights } from "@/lib/edition-finishes";
+import { useEditionValues } from "@/lib/editionSales";
 import { type Edition, editionImage, editionName, editionPath, editionStatus, editionYear, TIER_LABEL, TIER_SHORT } from "@/lib/editions";
+import { formatUsd } from "@/lib/market";
 import { EditionTileControls } from "./EditionControls";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
@@ -22,6 +24,7 @@ export function EditionTile({
   note?: string;
 }) {
   const name = editionName(e);
+  const value = useEditionValues()?.get(e.displate_id)?.value;
   return (
     <div className="flex flex-col rounded-2xl border border-line bg-surface transition-shadow hover:shadow-lg">
       <Link href={editionPath(e.displate_id)} className={`group flex flex-col ${footer ? "" : "flex-1"}`} {...plateTilt}>
@@ -62,6 +65,12 @@ export function EditionTile({
           {!footer && (
             <p className={`mt-0.5 text-xs font-medium ${e.status === "active" ? "text-emerald-700" : "text-muted"}`}>
               {editionStatus(e)}
+              {value !== undefined && (
+                <span className="text-muted">
+                  {" · "}
+                  <span title="Median of its last five reported sales">sells for {formatUsd(value)}</span>
+                </span>
+              )}
             </p>
           )}
           {note && <p className="mt-0.5 text-xs font-medium text-accent">{note}</p>}

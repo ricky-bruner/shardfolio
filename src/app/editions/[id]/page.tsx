@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditionPageControls } from "@/components/editions/EditionControls";
 import { EditionArt } from "@/components/editions/EditionArt";
+import { EditionMarket } from "@/components/editions/EditionMarket";
 import { EditionOffers } from "@/components/editions/EditionOffers";
 import { EditionSale } from "@/components/editions/EditionSale";
 import { EditionTile } from "@/components/editions/EditionTile";
@@ -139,7 +140,10 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
         </div>
       </PageBand>
       <div className="mx-auto max-w-7xl space-y-10 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-        <EditionOffers edition={e} />
+        <div className="grid items-start gap-10 lg:grid-cols-2">
+          <EditionMarket edition={e} />
+          <EditionOffers edition={e} />
+        </div>
         <Row title={`More from ${e.series?.name ?? "this series"}`} editions={series} />
         <Row title={`More from ${e.maker_name}`} editions={more} />
       </div>

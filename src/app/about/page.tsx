@@ -9,7 +9,7 @@ import { contactHref, SUBJECTS } from "@/lib/site";
 export const metadata: Metadata = {
   title: "About",
   description:
-    "What Shardfolio is, how shard values are worked out, the kinds of Displate Shard drops, your privacy, and staying safe when you trade.",
+    "What Shardfolio is, how values are worked out, the kinds of Displate Shard drops, your privacy, and staying safe when you trade.",
 };
 
 const SECTIONS = [
@@ -188,6 +188,10 @@ export default async function AboutPage() {
                 Alongside that, Shardfolio checks eBay for shards listed for sale and matches each listing to
                 the exact shard it&rsquo;s selling, by item code where the seller gives one. Shards with only a
                 few sales show a note to treat the value as a rough guide.
+              </p>
+              <p>
+                Limited Editions work the same way: report a sale from an edition&rsquo;s page. Only sales between
+                collectors count, not buying one new from Displate.
               </p>
             </div>
           </section>

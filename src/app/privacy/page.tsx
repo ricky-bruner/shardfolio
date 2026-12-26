@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Covered Limited Editions: what we store about each copy you own, offer or want, and who can see it. Also
+          Covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
           spelled out the country you ship from, what admins can see, and what hiding a tab does.
         </>
       }
@@ -57,8 +57,8 @@ export default function PrivacyPage() {
                   and a short contact note.
                 </li>
                 <li>
-                  <strong>Sales you report:</strong> the shard, price, date, where it sold, how it sold (auction, Buy It Now or
-                  offer) and an optional link. If an admin makes you a sales logger, that too, and since when.
+                  <strong>Sales you report:</strong> the shard or Limited Edition, price, date, where it sold, how it sold
+                  (auction, Buy It Now or offer), a Limited Edition&rsquo;s condition if you add it, and an optional link. If an admin makes you a sales logger, that too, and since when.
                 </li>
                 <li>
                   <strong>Set ideas</strong> you make, the ideas you like, and ideas you report.
@@ -159,7 +159,7 @@ export default function PrivacyPage() {
                   the last 90 days may be told they were suspended, by username, with no reason given.
                 </li>
                 <li>
-                  <strong>Sale reports</strong> feed shard values and recent-sales lists. Set ideas and backing plate
+                  <strong>Sale reports</strong> feed shard and Limited Edition values and recent-sales lists, without your name. Set ideas and backing plate
                   ideas you publish are public, with your username. Who liked a plate is private; only the count
                   shows.
                 </li>

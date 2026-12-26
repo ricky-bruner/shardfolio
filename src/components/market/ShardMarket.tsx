@@ -936,7 +936,7 @@ function ReportForm({ shard, onReported }: { shard: CatalogShard; onReported: ()
   );
 }
 
-function shortDate(iso: string, withYear = false) {
+export function shortDate(iso: string, withYear = false) {
   return new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",

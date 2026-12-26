@@ -148,10 +148,10 @@ export async function deleteSale(id: number) {
   await refreshValues();
 }
 
-function saleError(e: { code?: string; message: string }) {
+export function saleError(e: { code?: string; message: string }) {
   if (e.code === "23505") return "That sale is already on record.";
   if (e.code === "23514") return "Check the price, date and link.";
-  // Messages raised by the check_shard_sale trigger are written for people.
+  // Messages raised by the sale check triggers are written for people.
   return e.message;
 }
 

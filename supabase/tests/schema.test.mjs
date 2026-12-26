@@ -1794,6 +1794,78 @@ ok('nor are private collections', await n(`select count(*)::int n from public.ed
 await asOwner();
 }
 
+console.log('\nlimited editions: sale reports and values');
+{
+const ID = 7154557;
+const BOB = '00000000-0000-0000-0000-0000000000b9';
+const one = async (sql) => (await db.query(sql)).rows[0];
+await asOwner();
+await db.exec(`delete from public.sales_loggers; delete from public.account_suspensions where user_id = '${BOB}';
+  delete from public.shard_sales where reporter_id in ('${ALICE}', '${BOB}');
+  update public.editions set released_at = '2024-03-04T23:00:00Z', status = 'sold_out', hidden = false where displate_id = ${ID}`);
+const sale = (who, price, on, extra = {}) => {
+  const row = { displate_id: ID, reporter_id: who, price, sold_on: on, venue: 'ebay', ...extra };
+  return `insert into public.edition_sales (${Object.keys(row).join(', ')}) values (${Object.values(row).map((v) => `'${v}'`).join(', ')})`;
+};
+await as('anon');
+await errs('signed-out visitors cannot report', sale(ALICE, 100, '2026-01-01'), 'permission');
+await as('authenticated', ALICE);
+await errs('nor report as someone else', sale(BOB, 100, '2026-01-01'), 'row-level');
+await errs('no free sales', sale(ALICE, 0, '2026-01-01'), 'check');
+await errs('no future sales', sale(ALICE, 100, '2999-01-01'), 'future');
+await errs('none before release', sale(ALICE, 100, '2024-03-04'), 'out yet');
+await errs('no plain http links', sale(ALICE, 100, '2026-01-01', { listing_url: 'http://x.example/1' }), 'check');
+await errs('no made-up conditions', sale(ALICE, 100, '2026-01-01', { condition: 'mint' }), 'check');
+await db.exec(sale(ALICE, 300, '2024-03-05')); // release day in Poland
+await errs('the same report twice', sale(ALICE, 300, '2024-03-05'), 'duplicate');
+const link = 'https://www.ebay.com/itm/123456789012';
+await db.exec(sale(ALICE, 500, '2026-01-02', { listing_url: link, condition: 'sealed', sale_format: 'auction' }));
+await as('authenticated', BOB);
+await errs('a listing counts once, whoever reports it', sale(BOB, 510, '2026-01-02', { listing_url: link }), 'duplicate');
+for (const [p, d] of [[200, '2026-01-03'], [220, '2026-01-04'], [240, '2026-01-05'], [9000, '2026-01-06']]) await db.exec(sale(BOB, p, d));
+ok('reporters only read their own', (await one('select count(*)::int n from public.edition_sales')).n === 4);
+const values = () => one(`select value::float, sales, low::float, high::float from public.edition_values where displate_id = ${ID}`);
+await as('anon');
+let v = await values();
+ok('value is the median of the last five', v.value === 240 && v.sales === 6 && v.low === 200 && v.high === 9000, JSON.stringify(v));
+await errs('nobody sees who reported', 'select reporter_id from public.edition_sales_public', 'does not exist');
+ok('sales show their condition', (await one(`select condition c from public.edition_sales_public where listing_url = '${link}'`)).c === 'sealed');
+await as('authenticated', BOB);
+ok('your own are marked', (await one('select count(*) filter (where is_mine)::int n from public.edition_sales_public')).n === 4);
+await db.exec('delete from public.edition_sales where price = 500');
+await errs('only admins review reports', 'select * from public.admin_recent_edition_sales(365)', 'admin');
+await as('authenticated', ADMIN);
+ok('you cannot delete someone else\'s', (await one('select count(*)::int n from public.edition_sales where price = 500')).n === 1);
+const odd = await one('select * from public.admin_recent_edition_sales(365) where price = 9000');
+ok('admins see it against the usual price', Number(odd.typical) === 240 && odd.others === 5 && !!odd.name);
+const seen = (await one(`select public.admin_collector('${BOB}') d`)).d.edition_sales;
+ok('and on the collector', seen.length === 4);
+await errs('a report must be theirs', `select public.admin_remove('${ALICE}', 'edition_sale', ${odd.id}, 'x')`, 'no such');
+await db.exec(`select public.admin_remove('${BOB}', 'edition_sale', ${odd.id}, 'Typo')`);
+v = await values();
+ok('removing one changes the value', v.sales === 5 && v.high === 500 && v.value === 240, JSON.stringify(v));
+ok('exports include them', (await one(`select public.admin_export_collector('${BOB}') d`)).d.edition_sale_reports.length === 3);
+await db.exec(`select public.admin_set_suspended('${BOB}', true, 'test')`);
+await as('anon');
+ok('a suspended reporter\'s sales do not count', (await values()).sales === 2);
+await as('authenticated', ADMIN);
+await db.exec(`select public.admin_set_suspended('${BOB}', false, 'test')`);
+// The daily limit covers shards and editions together.
+await asOwner();
+const shard = (await one(`select shard_id from public.shard_sales_public limit 1`))?.shard_id
+  ?? (await one(`select sh.id shard_id from public.shards sh where sh.status not in ('teased', 'announced') limit 1`)).shard_id;
+await as('authenticated', ALICE);
+for (let i = 1; i <= 28; i++) await db.exec(sale(ALICE, i, '2026-02-01'));
+await errs('thirty a day', sale(ALICE, 77, '2026-02-02'), 'most sales');
+await errs('shards included', `insert into public.shard_sales (shard_id, reporter_id, price, sold_on, venue) values (${shard}, '${ALICE}', 5, '2026-02-02', 'ebay')`, 'most sales');
+await asOwner();
+await db.exec(`update public.editions set hidden = true where displate_id = ${ID}`);
+await as('anon');
+ok('hidden editions have no value', !(await values()));
+await asOwner();
+await db.exec(`update public.editions set hidden = false where displate_id = ${ID}`);
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,
@@ -1806,6 +1878,7 @@ const goneToo = (await db.query(`select (select count(*) from public.backing_pla
 ok('and their backing plates, artist link and notices', goneToo.b + goneToo.l + goneToo.n === 0, JSON.stringify(goneToo));
 
 ok('and their editions and edition wishlist', (await db.query(`select (select count(*) from public.user_editions where user_id = '${ALICE}')::int
+  + (select count(*) from public.edition_sales where reporter_id = '${ALICE}')::int
   + (select count(*) from public.edition_wishes where user_id = '${ALICE}')::int n`)).rows[0].n === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);

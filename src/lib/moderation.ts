@@ -72,6 +72,15 @@ export type CollectorDetail = {
     asking_price: number | null;
     listing_url: string | null;
   }[];
+  edition_sales?: {
+    id: number;
+    displate_id: number;
+    name: string;
+    price: number;
+    sold_on: string;
+    venue: string;
+    listing_url: string | null;
+  }[];
   contacts: Partial<Record<"ebay" | "mercari" | "reddit" | "discord" | "instagram" | "note", string | null>> | null;
   sales: {
     id: number;
@@ -100,6 +109,7 @@ export type RemoveKind =
   | "set_offer"
   | "edition_offer"
   | "sale"
+  | "edition_sale"
   | "idea";
 
 export type IdeaReport = {
@@ -113,9 +123,11 @@ export type IdeaReport = {
   last_reported_at: string;
 };
 
+/** A shard's or a Limited Edition's sale report. */
 export type RecentSale = {
+  kind: "sale" | "edition_sale";
   id: number;
-  shard_id: number;
+  /** "LE" for a Limited Edition. */
   item_code: string;
   name: string;
   price: number;
@@ -179,7 +191,8 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "edition_wishlist", file: "edition_wishlist.csv", what: "Limited Editions on your wishlist." },
   { key: "set_offers", file: "set_offers.csv", what: "Whole sets you offered for trade or sale." },
   { key: "contacts", file: "contacts.csv", what: "Contact handles and the contact note you added." },
-  { key: "sale_reports", file: "sale_reports.csv", what: "Sales you reported." },
+  { key: "sale_reports", file: "sale_reports.csv", what: "Shard sales you reported." },
+  { key: "edition_sale_reports", file: "edition_sale_reports.csv", what: "Limited Edition sales you reported." },
   { key: "sales_logger", file: "sales_logger.csv", what: "Since when you've been a sales logger, if you are one." },
   { key: "set_ideas", file: "set_ideas.csv", what: "Set ideas you made, with their slots." },
   { key: "ideas_liked", file: "ideas_liked.csv", what: "Set ideas you liked." },
@@ -296,16 +309,28 @@ export async function dismissIdeaReports(ideaId: number, why: string): Promise<s
 }
 
 export async function loadRecentSales(days: number): Promise<RecentSale[]> {
-  const { data, error } = await supabase.rpc("admin_recent_sales", { within_days: days });
-  if (error) throw new Error(error.message);
-  return (data as RecentSale[]).map((s) => ({
-    ...s,
-    price: Number(s.price),
-    typical: s.typical == null ? null : Number(s.typical),
-  }));
+  const [shards, editions] = await Promise.all([
+    supabase.rpc("admin_recent_sales", { within_days: days }),
+    supabase.rpc("admin_recent_edition_sales", { within_days: days }),
+  ]);
+  if (shards.error) throw new Error(shards.error.message);
+  // PGRST202: the edition sales migration hasn't been run yet, so there are none.
+  if (editions.error && editions.error.code !== "PGRST202") throw new Error(editions.error.message);
+  return [
+    ...(shards.data as RecentSale[]).map((s) => ({ ...s, kind: "sale" as const })),
+    ...((editions.data ?? []) as RecentSale[]).map((s) => ({
+      ...s,
+      kind: "edition_sale" as const,
+      item_code: "LE",
+      quantity: 1,
+      hidden: false,
+    })),
+  ]
+    .map((s) => ({ ...s, price: Number(s.price), typical: s.typical == null ? null : Number(s.typical) }))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** A price at least twice, or at most half, the shard's usual. */
+/** A price at least twice, or at most half, the usual for it. */
 export function isOutlier(s: RecentSale): boolean {
   if (s.typical == null || s.others < 2) return false;
   const ratio = s.price / s.typical;

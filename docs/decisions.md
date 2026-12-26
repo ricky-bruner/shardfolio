@@ -165,6 +165,7 @@ collections.
 | `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
 | `shard_sales_public` (view) | Every visible report without who made it, plus whether it's yours (so you can remove it). |
 | `shard_values` (view) | Per shard: value (median of the last five sales), number of sales, low, high, last sale. |
+| `edition_sales`, `edition_sales_public` (view), `edition_values` (view) | The same three for Limited Editions, with one copy per report and an optional condition. |
 | `shard_offers` (view) | Who has a shard up for trade or sale: public collectors only, with offer type, copies, asking price and where they ship from. Runs with the caller's rights. |
 
 **Set structures differ by drop type:**
@@ -342,6 +343,14 @@ totals, progress and trade matching.
   edition every 30 days however many copies are offered. A trade can put in
   shards and editions, ten in all. Editions put in are named without saying
   which copy, and senders aren't told the number of the copy they asked about.
+- **Values** (`edition_sales`, `edition_values`) follow the shard rules: the
+  median of the last five sales collectors report, no reporter shown, a
+  listing counted once. Each report is one copy, with its condition if known,
+  since a sealed one sells for more. Store purchases don't count, and neither
+  do sales dated before release. The daily limit covers shards and editions
+  together (`sales_reported_today`). A report without a link is refused if you
+  already made the same one; with links, two copies at one price on one day
+  are two sales. Wrong reports are deleted by an admin, not hidden.
 
 ## Market
 

@@ -104,8 +104,8 @@ export function EditionOffers({ edition: e }: { edition: Edition }) {
   const mine = copiesOf(e.displate_id);
   if (!offers || e.status === "upcoming") return null;
   return (
-    <section className="max-w-3xl">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section>
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-2xl font-bold tracking-tight">Collectors offering this</h2>
         {canOffer && mine.length > 0 && (
           <button

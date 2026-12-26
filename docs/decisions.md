@@ -333,7 +333,8 @@ totals, progress and trade matching.
 - **Offers** sit on the copy (`user_editions.offer`, `asking_price`,
   `listing_url`), since each copy has its own condition and price. Public ones
   are read through the `edition_offers` view, which hides an unshown number
-  like `collector_editions` does.
+  like `collector_editions` does. "Offer several" on My
+  Collection sets many copies at once, with a price each.
 - **Matching** counts a copy as spare only when it's offered for trade: a
   second numbered copy isn't a duplicate the way a shard is. Shard and edition
   matches are counted together, because they can go in the same trade.

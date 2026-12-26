@@ -14,6 +14,7 @@ import { Avatar } from "../UserMenu";
 import { EditionFan, pickEditions } from "./EditionFan";
 import { offerText } from "./EditionOffers";
 import { EditionTile } from "./EditionTile";
+import { OfferSeveral } from "./OfferSeveral";
 
 /** The Limited Editions side of My Collection. */
 export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
@@ -67,18 +68,21 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
       </PageBand>
 
       <section className="mx-auto max-w-7xl px-4 pt-4 pb-12 sm:px-6">
-        <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface p-0.5">
-          <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={editions ? owned.length : undefined}>
-            Owned
-          </TabButton>
-          {canOffer && (
-            <TabButton active={tab === "offering"} onClick={() => setTab("offering")} count={offered.length}>
-              Offering
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface p-0.5">
+            <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={editions ? owned.length : undefined}>
+              Owned
             </TabButton>
-          )}
-          <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={editions ? wished.length : undefined}>
-            Wishlist
-          </TabButton>
+            {canOffer && (
+              <TabButton active={tab === "offering"} onClick={() => setTab("offering")} count={offered.length}>
+                Offering
+              </TabButton>
+            )}
+            <TabButton active={tab === "wishlist"} onClick={() => setTab("wishlist")} count={editions ? wished.length : undefined}>
+              Wishlist
+            </TabButton>
+          </div>
+          {canOffer && editions && copies.length > 1 && tab !== "wishlist" && <OfferSeveral editions={editions} />}
         </div>
         <div className="mt-5 sm:mt-8">
           {!editions ? (
@@ -115,7 +119,7 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
                 empty={
                   <>
                     You&rsquo;re not offering any yet. Press <strong>Offer</strong> on one you own to put it up for trade or
-                    sale.
+                    sale{copies.length > 1 && <>, or <strong>Offer several</strong> to do them together</>}.
                   </>
                 }
               />

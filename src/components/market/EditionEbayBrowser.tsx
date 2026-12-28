@@ -10,6 +10,7 @@ import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { Chip } from "../CatalogBrowser";
 import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { EbayCard } from "./EbayBrowser";
+import { isFrom, ShipsFromSelect, useShipsFrom } from "./ShipsFrom";
 
 type Sort = "newest" | "low" | "high" | "ending";
 const TIERS: { value: EditionTier | "all"; label: string }[] = [
@@ -28,6 +29,7 @@ export function EditionEbayBrowser({ list }: { list: EditionListing[] }) {
   const [q, setQ] = useState("");
   const [tier, setTier] = useState<EditionTier | "all">("all");
   const [wishOnly, setWishOnly] = useState(false);
+  const from = useShipsFrom();
   const [sort, setSort] = useState<Sort>("newest");
   const [limit, setLimit] = useState(PAGE);
 
@@ -43,6 +45,7 @@ export function EditionEbayBrowser({ list }: { list: EditionListing[] }) {
     ({ listing: l, edition: e }) =>
       (tier === "all" || e.tier === tier) &&
       (!wishOnly || wishes.has(e.displate_id)) &&
+      isFrom(l.country, from) &&
       (sort !== "ending" || l.auction) &&
       [l.title, editionName(e), e.maker_name].some((v) => v.toLowerCase().includes(needle)),
   );
@@ -92,6 +95,7 @@ export function EditionEbayBrowser({ list }: { list: EditionListing[] }) {
             </div>
           </>
         )}
+        {all.length > 0 && <ShipsFromSelect list={all.map((x) => x.listing)} onChange={() => setLimit(PAGE)} />}
         <div className={`${HALF_ON_PHONE} sm:ml-auto`}>
           <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Sort eBay listings" className={SELECT}>
             <option value="newest">Newest</option>

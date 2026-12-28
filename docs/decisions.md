@@ -429,6 +429,9 @@ less than a wrong one. Matched listings show in each shard's market panel,
 cheapest with shipping first, and the Marketplace has an "On eBay" tab
 (`/market/#ebay`) with every current listing, newest on eBay first
 (`listed_at`, eBay's listing date), matched ones linking to their shard.
+Its "Ships from" filter (`ShipsFrom.tsx`, shared with the Limited Editions tab
+and remembered on the device) goes by eBay's item country: where it is, not
+where the seller will ship.
 Shardfolio stores nothing about sellers, which
 is why the app is exempt from eBay's account-deletion notifications; photos
 are eBay's links, never re-hosted.

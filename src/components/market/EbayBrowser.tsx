@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { Chip } from "../CatalogBrowser";
 import { CHIPS_FROM_SM, HALF_ON_PHONE, PhoneSelect, SELECT } from "../Filters";
 import { openMarket } from "./ShardMarket";
+import { isFrom, ShipsFromSelect, useShipsFrom } from "./ShipsFrom";
 
 type Sort = "newest" | "low" | "high" | "ending";
 const SORTS: { value: Sort; label: string }[] = [
@@ -43,6 +44,7 @@ export function EbayBrowser({
   const [matchedOnly, setMatchedOnly] = useState(false);
   const [rarity, setRarity] = useState<RarityCode | null>(null);
   const [wishOnly, setWishOnly] = useState(false);
+  const from = useShipsFrom();
   const [sort, setSort] = useState<Sort>("newest");
   const [limit, setLimit] = useState(PAGE);
 
@@ -75,6 +77,7 @@ export function EbayBrowser({
             : (set?.shards ?? []).filter((x) => !l.set_rarity || x.rarity_code === l.set_rarity);
         if (!covered.some((x) => mine.get(x.shard_id).on_wishlist)) return false;
       }
+      if (!isFrom(l.country, from)) return false;
       if (sort === "ending" && !l.auction) return false;
       if (
         needle &&
@@ -96,7 +99,7 @@ export function EbayBrowser({
     if (sort === "high") return [...out].sort((a, b) => (total(b) === Infinity ? -1 : total(b)) - (total(a) === Infinity ? -1 : total(a)));
     if (sort === "ending") return [...out].sort((a, b) => (a.ends_at ?? "").localeCompare(b.ends_at ?? ""));
     return out; // already newest first
-  }, [list, byId, bySet, q, matchedOnly, rarity, wishOnly, sort, mine]);
+  }, [list, byId, bySet, q, matchedOnly, rarity, wishOnly, from, sort, mine]);
 
   const checked = (list ?? []).reduce((a, l) => (l.last_seen_at > a ? l.last_seen_at : a), "");
   const matched = (list ?? []).filter(
@@ -184,6 +187,7 @@ export function EbayBrowser({
             </Chip>
           </div>
         )}
+        {list && list.length > 0 && <ShipsFromSelect list={list} onChange={reset} />}
         <div className={`${HALF_ON_PHONE} sm:ml-auto`}>
         <select
           value={sort}

@@ -5,8 +5,8 @@
 //   - First run: queue every edition in Displate's public limited-edition
 //     sitemaps. The next runs read BATCH pages each until none are waiting.
 //   - After that: once a day, look for new editions and read the ones on sale
-//     or coming up again for their stock. Sold out ones are left alone, except
-//     that each is read once for its photos.
+//     or coming up again for their stock. The rest are looked at monthly, to
+//     notice when Displate takes a page down; the edition stays here.
 //   - When new editions are in and none are waiting: rebuild the site, so
 //     each gets its page.
 // Facts only: art stays on Displate's CDN. If pages stop looking as expected

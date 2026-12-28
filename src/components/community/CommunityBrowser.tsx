@@ -12,7 +12,8 @@ import { cardBackgroundCss } from "@/lib/cardBackgrounds";
 import { type CollectorCard, collectorHref, loadCollectorCards } from "@/lib/collector";
 import { useCollection } from "@/lib/collection";
 import { timeAgo } from "@/lib/ideas";
-import { type Edition, editionImage } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition } from "@/lib/editions";
 import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { editionSpares, matchCounts, NO_MATCH, type TradeMatch, tradeLists, tradeMatch, tradeScore } from "@/lib/trades";
 import { TradeIcon } from "../TradeIcon";
@@ -380,21 +381,16 @@ function MiniEditions({ editions }: { editions: Edition[] }) {
   return (
     <div className="relative flex h-full items-center justify-center" aria-hidden="true">
       {editions.map((e, i) => (
-        // Plain <img>: the art stays on Displate's CDN.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <span
           key={e.displate_id}
-          src={editionImage(e, "small")}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          className="h-36 shadow-[0_6px_18px_rgb(0_0_0/0.45)]"
+          className="shadow-[0_6px_18px_rgb(0_0_0/0.45)]"
           style={{
             marginLeft: i ? "-1.75rem" : 0,
             transform: `rotate(${(i - (editions.length - 1) / 2) * 7}deg)`,
           }}
-        />
+        >
+          <EditionImg edition={e} size="small" className="block h-36" />
+        </span>
       ))}
     </div>
   );

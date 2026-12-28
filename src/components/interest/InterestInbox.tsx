@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { unreleased, type CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
-import { type Edition, editionImage, editionName, editionPath, TIER_SHORT } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition, editionName, editionPath, TIER_SHORT } from "@/lib/editions";
 import { copySummary, useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { platePath } from "@/lib/plates";
 import {
@@ -243,9 +244,7 @@ type About = (p: {
 function EditionThumb({ edition: e }: { edition: Edition }) {
   return (
     <Link href={editionPath(e.displate_id)} className="block transition hover:-translate-y-0.5" aria-label={editionName(e)}>
-      {/* Plain <img>: the art stays on Displate's CDN. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={editionImage(e, "small")} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full" />
+      <EditionImg edition={e} size="small" className="w-full" />
     </Link>
   );
 }

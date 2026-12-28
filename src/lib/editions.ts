@@ -4,7 +4,8 @@ import { supabase } from "./supabase";
 /**
  * Limited and Ultra Limited Edition Displates: numbered runs, apart from
  * shards. The `edition-sync` function reads the facts from Displate's public
- * pages; admins only correct names, series and hiding.
+ * pages; admins only correct names, series and hiding, and add the ones whose
+ * page Displate has taken down. Those are still owned, wanted and traded.
  */
 export type EditionTier = "standard" | "ultra";
 export type EditionStatus = "upcoming" | "active" | "sold_out" | "ended";
@@ -28,7 +29,14 @@ export type Edition = {
   price_cents: number | null;
   currency: string | null;
   features: string[];
-  image_url: string;
+  /** Null for one whose page was gone and whose picture nobody has found. */
+  image_url: string | null;
+  /** Displate no longer has a page for it. */
+  page_gone: boolean;
+  /** An admin typed in its facts. */
+  by_hand: boolean;
+  /** How much of released_at is known. */
+  released_to: "day" | "month" | "year";
   /** Displate's photos of it. Only loaded for admins; null until its page is read for them. */
   photos?: string[] | null;
   /** The photo showing it glow, or under a blacklight. "" = an admin says it doesn't. */
@@ -44,9 +52,9 @@ export type Edition = {
 const BASIC_COLUMNS =
   "displate_id, title, display_name, tier, maker_name, maker_nick, licensed, run_size, amount_left, status, released_at, " +
   "ends_at, long_cm, short_cm, orientation, price_cents, currency, features, image_url, series_id, series_no, hidden, " +
-  "checked_at, series:edition_series(name)";
+  "checked_at, glow_photo, uv_photo, series:edition_series(name)";
 
-const COLUMNS = `${BASIC_COLUMNS}, glow_photo, uv_photo`;
+const COLUMNS = `${BASIC_COLUMNS}, page_gone, by_hand, released_to`;
 
 export const TIER_LABEL: Record<EditionTier, string> = { standard: "Limited Edition", ultra: "Ultra Limited Edition" };
 /** Short enough for a tag on the art. */
@@ -61,8 +69,15 @@ export const editionName = (e: Pick<Edition, "title" | "display_name">) => e.dis
 // Drops open at midnight in Poland, so dates and years are read there:
 // anywhere else would move some to the day before.
 const DROP_ZONE = "Europe/Warsaw";
-export const editionDate = (iso: string) =>
-  new Date(iso).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: DROP_ZONE });
+export const editionDate = (iso: string, to: Edition["released_to"] = "day") =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: to === "year" ? undefined : "long",
+    day: to === "day" ? "numeric" : undefined,
+    timeZone: DROP_ZONE,
+  });
+/** "2024-01-04", for a date box. */
+export const editionDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: DROP_ZONE });
 export const editionYear = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { year: "numeric", timeZone: DROP_ZONE });
 
@@ -98,17 +113,19 @@ export function editionStatus(e: Pick<Edition, "status" | "amount_left" | "run_s
 
 /**
  * Displate keeps edition art in a few fixed sizes only: 280 and 560 wide,
- * and the full-size original.
+ * and the full-size original. Null when there's no art to link to: show it
+ * with EditionImg, which has a stand-in.
  */
 export const editionImage = (e: Pick<Edition, "image_url">, size: "small" | "medium" | "full" = "medium") =>
-  size === "medium"
+  size === "medium" || !e.image_url
     ? e.image_url
     : e.image_url.replace(/(static\.displate\.com\/)\d+x\d+\//, `$1${size === "small" ? "280x392" : "2880x4032"}/`);
 
 /** Art for a link preview, straight from Displate's CDN (never re-hosted). */
-export const editionPreview = (e: Edition): NonNullable<Metadata["openGraph"]>["images"] => [
-  { url: e.image_url, alt: `${editionName(e)}, a Displate ${TIER_LABEL[e.tier]}`, width: 560, height: 784 },
-];
+export const editionPreview = (e: Edition): NonNullable<Metadata["openGraph"]>["images"] | null =>
+  e.image_url
+    ? [{ url: e.image_url, alt: `${editionName(e)}, a Displate ${TIER_LABEL[e.tier]}`, width: 560, height: 784 }]
+    : null;
 
 /** Every edition that isn't hidden, newest first. Runs at build time. */
 export async function getEditions(): Promise<Edition[]> {
@@ -121,7 +138,7 @@ export async function getEditions(): Promise<Edition[]> {
       .order("displate_id", { ascending: false })
       .range(0, 4999);
   let { data, error } = await load(COLUMNS);
-  // 42703: the edition photos migration hasn't been run yet. Build without them.
+  // 42703: the migration for editions off Displate hasn't been run yet. Build without it.
   if (error?.code === "42703") ({ data, error } = await load(BASIC_COLUMNS));
   if (error) {
     // PGRST205: the editions migration hasn't been run yet. Build without them.
@@ -241,6 +258,25 @@ export function parseEditionLink(input: string): number | null {
     /^(?:https?:\/\/)?(?:www\.)?displate\.com\/(?:[a-z-]+\/)?limited-edition\/displate\/(\d{1,12})(?:[/?#].*)?$/i.exec(input.trim()) ??
     /^(\d{1,12})$/.exec(input.trim());
   return m ? Number(m[1]) : null;
+}
+
+/** A picture on Displate's CDN, in the size we keep. Null when it's anywhere else. */
+export function parseEditionArt(input: string): string | null {
+  const m = /^https:\/\/(?:cdn\.displate\.com\/)?static\.displate\.com\/\d+x\d+\/limited\/([A-Za-z0-9_/-]+)\.jpg(?:\?.*)?$/.exec(input.trim());
+  return m ? `https://cdn.displate.com/static.displate.com/560x784/limited/${m[1]}.jpg` : null;
+}
+
+/** What an admin types in for an edition Displate has taken down. */
+export type EditionByHandFacts = Pick<
+  Edition,
+  "title" | "maker_name" | "licensed" | "tier" | "released_to" | "orientation" | "image_url"
+> & { run_size: number | null; released: string; sold_out: boolean; displate_id?: number | null };
+
+/** Add an edition Displate no longer lists, or change the one with this id. */
+export async function saveEditionByHand(facts: EditionByHandFacts, id: number | null = null): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_save_edition", { e: facts, id });
+  if (error?.code === "PGRST202") return "Run the latest editions migration in Supabase first.";
+  return error?.message ?? null;
 }
 
 export async function queueEdition(id: number): Promise<string | null> {

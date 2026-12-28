@@ -303,12 +303,24 @@ totals, progress and trade matching.
 - **Source:** Displate's public sitemaps and edition pages, read by the
   `edition-sync` Edge Function every hour (`edition_queue` holds what's left to
   read; `edition_sync_runs` is the log). Current drops are read once a day,
-  sold out ones never again. New drops are found from what every edition
+  sold out ones once a month. New drops are found from what every edition
   page lists as on sale or coming up, and from the last twelve sitemaps (a
   drop is filed under the month its art was uploaded, often months earlier).
 - **Facts only** (`editions`): name, maker, tier, run, dates, size, price and
   finishes. No Displate descriptions or images are copied; art is linked from
   their CDN, which has editions at 280x392, 560x784 and 2880x4032 only.
+- **Editions outlive their Displate page.** People still own them and hunt for
+  them, which is what the site is for, so nothing is removed when a page goes:
+  it's marked `page_gone` and its link to Displate is dropped. Ones whose page
+  was gone before the first sync (Tail of the Past, most of Jonna Hyttinen's)
+  are marked `by_hand`, and the sync leaves them alone. Twenty came from the
+  Internet Archive's copies of Displate's own pages and list
+  (`20270210000000_removed_editions.sql`); others are typed in by an admin
+  (`admin_save_edition`). Pictures mostly outlive their page on Displate's CDN,
+  so those are linked like any other. Without one, or when it stops loading,
+  `EditionImg` shows a plain plate with the name: we don't link to copies
+  elsewhere. Without a known Displate number they
+  get one from 9000000001 up. `released_to` says how much of the date is known.
 - **Admins correct, never edit facts:** `display_name`, series, hiding and the
   picked photos are the only columns they can write. The sync leaves those
   alone, except to clear a picked photo that Displate has taken down.

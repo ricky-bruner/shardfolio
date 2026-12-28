@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { displateImage } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
-import { type Edition, editionImage, editionName, TIER_SHORT } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition, editionName, TIER_SHORT } from "@/lib/editions";
 import { loadOwnShards, MAX_OFFERING, type Offering, type OwnShard } from "@/lib/interest";
 import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 
@@ -184,17 +185,7 @@ export function TradePicker({ picked, onChange }: { picked: Offering; onChange: 
 
 /** A small thumbnail of an edition, in the same box as a shard's. */
 function EditionThumb({ e }: { e: Edition }) {
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={editionImage(e, "small")}
-      alt=""
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-      className="h-[45px] w-8 shrink-0 object-cover"
-    />
-  );
+  return <EditionImg edition={e} size="small" className="h-[45px] w-8 shrink-0 object-cover" />;
 }
 
 /** A small thumbnail of a shard's art (plain <img>: the CDN resizes it). */

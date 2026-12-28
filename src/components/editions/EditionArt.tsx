@@ -3,6 +3,7 @@
 import { type CSSProperties, useEffect, useState } from "react";
 import { editionLamps, editionLights, glowTint, type Lamp } from "@/lib/edition-finishes";
 import { type Edition, editionImage, editionName } from "@/lib/editions";
+import { EditionImg } from "./EditionImg";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 const LAMP_LABEL: Record<Lamp, string> = { glow: "Lights off", uv: "Blacklight" };
@@ -15,6 +16,7 @@ const LAMP_LABEL: Record<Lamp, string> = { glow: "Lights off", uv: "Blacklight" 
  */
 export function EditionArt({ edition: e }: { edition: Edition }) {
   const [lamp, setLamp] = useState<Lamp | null>(null);
+  const [missing, setMissing] = useState(!e.image_url);
   const name = editionName(e);
   const { glow, uv } = editionLamps(e);
   const lamps: Lamp[] = [...(glow ? (["glow"] as const) : []), ...(uv ? (["uv"] as const) : [])];
@@ -30,6 +32,21 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [lamp]);
 
+  if (missing) {
+    return (
+      <div className="mx-auto w-full max-w-sm">
+        <div className="group" {...plateTilt}>
+          <div className={`relative shadow-[0_20px_60px_rgb(0_0_0/0.5)] outline outline-1 outline-white/15 ${PLATE_LEAN}`}>
+            <EditionImg edition={{ ...e, image_url: null }} alt={name} className="w-full" />
+          </div>
+        </div>
+        <p className="mt-3 text-center text-xs text-white/50">
+          {e.page_gone ? "No picture: Displate has taken its page down." : "Its picture isn't available right now."}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto w-full max-w-sm">
       {/* The dark room. Clicking anywhere in it brings the lights back. */}
@@ -40,7 +57,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
       />
       <div className={`relative ${lamp ? "z-50" : ""}`}>
         <a
-          href={editionImage(e, "full")}
+          href={editionImage(e, "full") ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${name}: see the art full size`}
@@ -48,7 +65,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
           {...plateTilt}
         >
           <div className={`relative shadow-[0_20px_60px_rgb(0_0_0/0.5)] ${PLATE_LEAN}`}>
-            <Art edition={e} alt={name} />
+            <EditionImg edition={e} alt={name} eager onMissing={() => setMissing(true)} className="block w-full" />
             <PlateLights lights={editionLights(e.features, 4)} />
             {glow && (
               <div aria-hidden="true" className="edition-lamp" data-lamp="glow" data-on={lamp === "glow"} style={{ "--tint": glowTint(e.features) } as CSSProperties}>
@@ -85,9 +102,11 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
             ))}
           </div>
         )}
-        <p className="mt-3 text-center text-xs text-white/50">
-          Simulated from the listed finishes. The real one will differ.
-        </p>
+        {e.features.length > 0 && (
+          <p className="mt-3 text-center text-xs text-white/50">
+            Simulated from the listed finishes. The real one will differ.
+          </p>
+        )}
         {photo && (
           // Beside the art where there's room, over the darkened facts.
           <figure className="mt-6 bg-black pb-3 md:absolute md:top-0 md:left-full md:mt-0 md:ml-12 md:w-[min(30rem,calc(100vw-32rem))]">
@@ -106,10 +125,11 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
   );
 }
 
-function Art({ edition, alt = "" }: { edition: Edition; alt?: string }) {
+/** The same picture again, for the glow and blacklight layers over it. */
+function Art({ edition }: { edition: Edition }) {
   return (
     // Plain <img>: the art stays on Displate's CDN.
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={editionImage(edition)} alt={alt} referrerPolicy="no-referrer" className="block w-full" />
+    <img src={editionImage(edition) ?? undefined} alt="" referrerPolicy="no-referrer" className="block w-full" />
   );
 }

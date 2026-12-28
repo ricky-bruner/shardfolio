@@ -9,7 +9,8 @@ import { type ActivityItem, loadActivity } from "@/lib/activity";
 import { useFollowing } from "@/lib/follows";
 import type { CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
-import { type Edition, editionImage, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
 import { timeAgo } from "@/lib/ideas";
 import { useEditionsById } from "@/lib/myEditions";
 
@@ -190,8 +191,7 @@ function Line({
             <div className="mt-2 flex items-center gap-1.5">
               {art.map((e) => (
                 <Link key={e.displate_id} href={editionPath(e.displate_id)} className="w-9 shrink-0" title={editionName(e)}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={editionImage(e, "small")} alt={editionName(e)} loading="lazy" className="aspect-[5/7] w-full object-cover" />
+                  <EditionImg edition={e} size="small" alt={editionName(e)} className="aspect-[5/7] w-full object-cover" />
                 </Link>
               ))}
               {n > THUMBS && <span className="text-xs font-semibold text-muted">+{n - THUMBS}</span>}

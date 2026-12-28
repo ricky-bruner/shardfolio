@@ -8,7 +8,6 @@ import {
   type Edition,
   type EditionCorrection,
   type EditionSeries,
-  editionImage,
   editionName,
   editionStatus,
   editionYear,
@@ -20,6 +19,8 @@ import {
   suggestSeries,
 } from "@/lib/editions";
 import { shortDate } from "@/lib/moderation";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { EditionByHand } from "./EditionByHand";
 import { EditionPhotos } from "./EditionPhotos";
 
 const SMALL_BTN =
@@ -33,7 +34,7 @@ type Data = Awaited<ReturnType<typeof loadEditionsAdmin>>;
 /**
  * Limited Editions: how the sync with Displate is going, series waiting for a
  * name, and corrections to single editions. The facts themselves come from
- * Displate and aren't edited here.
+ * Displate and aren't edited here, except for editions it has taken down.
  */
 export function EditionsAdmin() {
   const [data, setData] = useState<Data | null>(null);
@@ -50,6 +51,7 @@ export function EditionsAdmin() {
   }, []);
   useEffect(reload, [reload]);
 
+  const makers = useMemo(() => [...new Set((data?.editions ?? []).map((e) => e.maker_name))].sort(), [data]);
   const suggestions = useMemo(() => suggestSeries(data?.editions ?? []), [data]);
   const found = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -72,7 +74,7 @@ export function EditionsAdmin() {
         <h2 className="font-display text-2xl font-bold">Limited Editions</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted">
           Read from Displate every hour: new editions as they appear, and current drops once a day for their stock. New
-          ones rebuild the site by themselves.
+          ones rebuild the site by themselves. Editions stay here when Displate takes their page down.
         </p>
         <p className="mt-3 text-sm">
           {data.editions.length} edition{data.editions.length === 1 ? "" : "s"}
@@ -103,7 +105,7 @@ export function EditionsAdmin() {
             </ul>
           </details>
         )}
-        <AddEdition onDone={reload} />
+        <AddEdition makers={makers} onDone={reload} />
         {sync.given_up.length > 0 && (
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer font-medium text-muted">
@@ -181,7 +183,7 @@ export function EditionsAdmin() {
         />
         <ul className="mt-4 divide-y divide-line rounded-2xl border border-line bg-surface">
           {found.slice(0, SHOWN).map((e) => (
-            <EditionRow key={e.displate_id} edition={e} series={series} onDone={reload} />
+            <EditionRow key={e.displate_id} edition={e} series={series} makers={makers} onDone={reload} />
           ))}
           {found.length === 0 && <li className="p-4 text-sm text-muted">No editions found.</li>}
         </ul>
@@ -193,43 +195,61 @@ export function EditionsAdmin() {
   );
 }
 
-function AddEdition({ onDone }: { onDone: () => void }) {
+function AddEdition({ makers, onDone }: { makers: string[]; onDone: () => void }) {
+  const [byHand, setByHand] = useState(false);
   const [link, setLink] = useState("");
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   return (
-    <form
-      className="mt-4 flex flex-wrap items-center gap-2"
-      onSubmit={async (ev) => {
-        ev.preventDefault();
-        const id = parseEditionLink(link);
-        if (!id) return setNote({ ok: false, text: "Paste a displate.com/limited-edition/displate/… link." });
-        setBusy(true);
-        const err = await queueEdition(id);
-        setBusy(false);
-        setNote(err ? { ok: false, text: err } : { ok: true, text: "Added to the list. The next hourly run reads it." });
-        if (!err) {
-          setLink("");
-          onDone();
-        }
-      }}
-    >
-      <input
-        value={link}
-        onChange={(e) => setLink(e.target.value)}
-        placeholder="Missing one? Paste its Displate link"
-        aria-label="Displate edition link"
-        className={`${INPUT} w-full max-w-md`}
-      />
-      <button type="submit" disabled={busy || !link.trim()} className={SMALL_BTN}>
-        Add
-      </button>
-      {note && (
-        <p role="status" className={`w-full text-sm ${note.ok ? "text-emerald-700" : "text-red-700"}`}>
-          {note.text}
-        </p>
+    <>
+      <form
+        className="mt-4 flex flex-wrap items-center gap-2"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const id = parseEditionLink(link);
+          if (!id) return setNote({ ok: false, text: "Paste a displate.com/limited-edition/displate/… link." });
+          setBusy(true);
+          const err = await queueEdition(id);
+          setBusy(false);
+          setNote(err ? { ok: false, text: err } : { ok: true, text: "Added to the list. The next hourly run reads it." });
+          if (!err) {
+            setLink("");
+            onDone();
+          }
+        }}
+      >
+        <input
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="Missing one? Paste its Displate link"
+          aria-label="Displate edition link"
+          className={`${INPUT} w-full max-w-md`}
+        />
+        <button type="submit" disabled={busy || !link.trim()} className={SMALL_BTN}>
+          Add
+        </button>
+        {note && (
+          <p role="status" className={`w-full text-sm ${note.ok ? "text-emerald-700" : "text-red-700"}`}>
+            {note.text}
+          </p>
+        )}
+      </form>
+      {byHand ? (
+        <EditionByHand
+          makers={makers}
+          onCancel={() => setByHand(false)}
+          onSaved={() => {
+            setByHand(false);
+            setNote({ ok: true, text: "Added. Its page appears after the next hourly run rebuilds the site." });
+            onDone();
+          }}
+        />
+      ) : (
+        <button type="button" onClick={() => setByHand(true)} className="mt-2 text-sm font-medium text-accent hover:underline">
+          Displate took its page down? Add it by hand
+        </button>
       )}
-    </form>
+    </>
   );
 }
 
@@ -242,8 +262,7 @@ function SuggestedSeries({ of, editions, onDone }: { of: number; editions: Editi
       <div className="flex flex-wrap gap-3">
         {editions.map((e) => (
           <div key={e.displate_id} className="flex w-44 items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={editionImage(e, "small")} alt="" referrerPolicy="no-referrer" className="h-16" />
+            <EditionImg edition={e} size="small" className="h-16 shrink-0" />
             <p className="min-w-0 text-xs">{e.title}</p>
           </div>
         ))}
@@ -305,7 +324,18 @@ function SeriesRow({ name, parts, onDelete }: { name: string; parts: Edition[]; 
   );
 }
 
-function EditionRow({ edition: e, series, onDone }: { edition: Edition; series: EditionSeries[]; onDone: () => void }) {
+function EditionRow({
+  edition: e,
+  series,
+  makers,
+  onDone,
+}: {
+  edition: Edition;
+  series: EditionSeries[];
+  makers: string[];
+  onDone: () => void;
+}) {
+  const [facts, setFacts] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(e.display_name ?? "");
   const [seriesId, setSeriesId] = useState(e.series_id);
@@ -324,14 +354,7 @@ function EditionRow({ edition: e, series, onDone }: { edition: Edition; series: 
   };
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={editionImage(e, "small")}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        className={`h-14 ${e.hidden ? "opacity-40" : ""}`}
-      />
+      <EditionImg edition={e} size="small" className={`h-14 ${e.hidden ? "opacity-40" : ""}`} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">
           {editionName(e)}
@@ -339,9 +362,10 @@ function EditionRow({ edition: e, series, onDone }: { edition: Edition; series: 
         </p>
         <p className="truncate text-xs text-muted">
           {e.maker_name} · {editionYear(e.released_at)} · {e.tier === "ultra" ? "Ultra" : "Limited"} ·{" "}
-          {e.run_size.toLocaleString("en-US")} made · {editionStatus(e)} · checked {shortDate(e.checked_at)}
+          {e.run_size.toLocaleString("en-US")} made · {editionStatus(e)} ·{" "}
+          {e.by_hand ? "added by hand" : `${e.page_gone ? "page gone from Displate" : "checked"} ${shortDate(e.checked_at)}`}
         </p>
-        {e.display_name && <p className="truncate text-xs text-muted">On Displate: {e.title}</p>}
+        {e.display_name && <p className="truncate text-xs text-muted">{e.by_hand ? "Added as" : "On Displate"}: {e.title}</p>}
         {error && <p className="text-sm text-red-700">{error}</p>}
       </div>
       {editing ? (
@@ -400,12 +424,30 @@ function EditionRow({ edition: e, series, onDone }: { edition: Edition; series: 
         </form>
       ) : (
         <div className="flex gap-2">
+          {e.by_hand && (
+            <button type="button" className={SMALL_BTN} aria-expanded={facts} onClick={() => setFacts(!facts)}>
+              Details
+            </button>
+          )}
           <button type="button" className={SMALL_BTN} onClick={() => setEditing(true)}>
             Edit
           </button>
           <button type="button" disabled={busy} className={SMALL_BTN} onClick={() => save({ hidden: !e.hidden })}>
             {e.hidden ? "Show" : "Hide"}
           </button>
+        </div>
+      )}
+      {facts && (
+        <div className="w-full">
+          <EditionByHand
+            edition={e}
+            makers={makers}
+            onCancel={() => setFacts(false)}
+            onSaved={() => {
+              setFacts(false);
+              onDone();
+            }}
+          />
         </div>
       )}
     </li>

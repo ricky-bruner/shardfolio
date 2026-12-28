@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { type Edition, editionImage, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
 import { useAuth } from "@/lib/auth";
 import type { Offer } from "@/lib/collection";
 import { OFFER_LABEL, tidyListingUrl } from "@/lib/market";
@@ -72,9 +73,7 @@ function Copies({ edition: e, onClose }: { edition: Edition; onClose: () => void
   return (
     <div className="p-5 sm:p-6">
       <div className="flex items-start gap-4">
-        {/* Plain <img>: the art stays on Displate's CDN. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={editionImage(e, "small")} alt="" referrerPolicy="no-referrer" className="h-20 shrink-0" />
+        <EditionImg edition={e} size="small" eager className="h-20 shrink-0" />
         <div className="min-w-0 flex-1">
           <h2 id="copies-title" className="font-display text-2xl font-bold tracking-tight">
             <Link href={editionPath(e.displate_id)} className="hover:text-accent">

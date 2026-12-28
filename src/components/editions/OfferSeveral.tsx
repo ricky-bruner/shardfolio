@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import type { Offer } from "@/lib/collection";
-import { type Edition, editionImage, editionName } from "@/lib/editions";
+import { EditionImg } from "@/components/editions/EditionImg";
+import { type Edition, editionName } from "@/lib/editions";
 import { OFFER_LABEL } from "@/lib/market";
 import { type Copy, copySummary, useMyEditions } from "@/lib/myEditions";
 import { newestFirst } from "./EditionCollection";
@@ -187,15 +188,9 @@ function Several({ editions, onClose }: { editions: Map<number, Edition>; onClos
                     onChange={(ev) => tick([c.id], ev.target.checked)}
                     className="h-4 w-4 shrink-0 accent-[var(--color-accent)]"
                   />
-                  {/* Plain <img>: the art stays on Displate's CDN. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={editionImage(e, "small")}
-                    alt=""
-                    loading="lazy"
-                    referrerPolicy="no-referrer"
-                    className="h-14 w-14 shrink-0 object-contain"
-                  />
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center">
+                    <EditionImg edition={e} size="small" className={e.orientation === "landscape" ? "w-14" : "h-14"} />
+                  </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{editionName(e)}</span>
                     <span className="block text-xs text-muted">{about || e.maker_name}</span>

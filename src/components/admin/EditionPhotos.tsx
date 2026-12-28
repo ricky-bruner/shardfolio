@@ -106,7 +106,7 @@ export function EditionPhotos({ editions, onSaved }: { editions: Edition[]; onSa
           <li key={e.displate_id} className="rounded-2xl border border-line bg-surface p-4">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={editionImage(e, "small")} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-14" />
+              <img src={editionImage(e, "small") ?? undefined} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-14" />
               <div className="min-w-0">
                 <a
                   href={displateEditionUrl(e.displate_id)}

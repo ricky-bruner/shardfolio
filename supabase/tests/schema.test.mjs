@@ -1516,6 +1516,13 @@ const ED = { displate_id: 7154557, title: 'Atropos (3 out of 3)', tier: 'ultra',
 const saveEd = async (o = {}) => (await db.query(`select public.save_edition($1::jsonb) r`, [JSON.stringify({ ...ED, ...o })])).rows[0].r;
 const plan = async () => (await db.query(`select * from public.edition_sync_plan()`)).rows[0];
 const due = async () => (await db.query(`select array_agg(displate_id::int) ids from public.editions_to_read(30)`)).rows[0].ids ?? [];
+{
+  const r = (await db.query(`select * from public.editions order by released_at, displate_id`)).rows;
+  const tail = r.find((e) => e.title === 'Tail of the Past');
+  ok('the removed editions are in, with their art', r.length === 20 && r.every((e) => e.by_hand && e.page_gone && e.image_url && e.size_code === (e.tier === 'ultra' ? 'L' : 'M')));
+  ok('released at midnight in Poland', tail.run_size === 500 && new Date(tail.released_at).toISOString() === '2024-01-03T23:00:00.000Z' && r[0].photos.length === 8, JSON.stringify(tail));
+}
+await db.exec(`delete from public.editions`);
 await as('service_role');
 ok('the first run fills and looks for editions', JSON.stringify(await plan()) === '{"fill":true,"discover":true,"rebuild":false}');
 ok('found editions are queued once', (await db.query(`select public.queue_editions(array[7154557, 7154557, 5, 9]) n`)).rows[0].n === 3
@@ -1600,6 +1607,73 @@ await as('service_role');
 await saveEd({ ...lit, displate_id: 7000003, features: ['Blacklight effect'] });
 await db.exec(`select public.miss_edition(7000003, '404', true)`);
 ok('a missing page is not asked again for photos', !(await due()).includes(7000003));
+
+// Editions outlive their Displate page.
+const one = async (id) => (await asOwner(), await db.query(`select * from public.editions where displate_id = ${id}`)).rows[0];
+const aged = async (id, days) => { await asOwner(); await db.exec(`update public.editions set checked_at = now() - interval '${days} days' where displate_id = ${id}`); await as('service_role'); };
+const built = async () => { await as('service_role'); await db.exec(`select public.log_edition_sync_run(now(), true, 0, 0, 0, true, null)`); await db.exec(`select pg_sleep(0.01)`); };
+ok('a taken down page is remembered, and the edition stays', (await one(7000003)).page_gone === true && (await one(7000003)).status === 'sold_out');
+await asOwner();
+await db.exec(`delete from public.edition_queue where tries < 3`);
+await built();
+ok('nothing to rebuild', (await plan()).rebuild === false);
+await aged(7000001, 29);
+ok('a sold out page is left alone for a month', !(await due()).includes(7000001));
+await aged(7000001, 31);
+ok('then looked at again', (await due()).includes(7000001));
+await db.exec(`select public.miss_edition(7000001, 'x', false)`);
+ok('an unreadable page is not a gone one', (await one(7000001)).page_gone === false);
+await as('service_role');
+ok('and needs no rebuild', (await plan()).rebuild === false);
+await db.exec(`select public.miss_edition(7000001, '404', true)`);
+ok('a page newly gone is due a rebuild', (await plan()).rebuild === true && (await one(7000001)).page_gone === true);
+await built();
+await aged(7000001, 8);
+ok('a gone page is looked for weekly', (await due()).includes(7000001));
+await db.exec(`select public.miss_edition(7000001, '404', true)`);
+ok('still gone is no news', (await plan()).rebuild === false);
+await saveEd({ ...lit, features: [] });
+ok('one that comes back is listed again', (await plan()).rebuild === true && (await one(7000001)).page_gone === false);
+
+const TAIL = { title: ' Tail of the Past ', tier: 'standard', maker_name: 'Jonna Hyttinen', licensed: false, run_size: 500, released: '2024-01-17', released_to: 'month', sold_out: true };
+const hand = async (o = {}, id = null) => Number((await db.query(`select public.admin_save_edition($1::jsonb, $2::bigint) id`, [JSON.stringify({ ...TAIL, ...o }), id])).rows[0].id);
+const handErr = (label, o, what, id = 'null') => errs(label, `select public.admin_save_edition('${JSON.stringify({ ...TAIL, ...o })}'::jsonb, ${id})`, what);
+await as('anon');
+await handErr('visitors cannot add editions', {}, 'permission');
+await as('authenticated', ALICE);
+await handErr('nor can collectors', {}, 'admins');
+await built();
+await as('authenticated', ADMIN);
+const tail = await hand();
+ok('an admin adds one Displate no longer lists', tail === 9000000001);
+const tr = await one(tail);
+ok('with its facts, no art, and a month for a date', tr.title === 'Tail of the Past' && tr.image_url === null && tr.page_gone && tr.by_hand && tr.status === 'sold_out'
+  && Number(tr.long_cm) === 45 && tr.released_to === 'month' && new Date(tr.released_at).toISOString() === '2023-12-31T23:00:00.000Z', JSON.stringify(tr));
+await as('service_role');
+ok('it is due a rebuild', (await plan()).rebuild === true);
+await aged(tail, 400);
+ok('the sync never looks for its page', !(await due()).includes(tail));
+await db.exec(`select public.miss_edition(${tail}, '404', true); select public.queue_editions(array[4591243])`);
+await as('authenticated', ADMIN);
+await handErr('not twice', { title: 'tail of the past' }, 'already');
+await handErr('nor from the future', { title: 'Later', released: '2999-01-01' }, 'future');
+await handErr('nor without a run', { title: 'Later', run_size: null }, 'how many');
+await handErr('nor under a number already here', { title: 'Later', displate_id: 7000001 }, 'already');
+ok('a known Displate number is kept', (await hand({ title: 'Tiger Dreams', displate_id: 4591243 })) === 4591243);
+ok('the next without one follows on', (await hand({ title: 'The Phoenix', tier: 'ultra' })) === 9000000002 && Number((await one(9000000002)).long_cm) === 67.5);
+await as('service_role');
+ok('and it is no longer waiting to be read', !(await due()).includes(4591243));
+await as('authenticated', ADMIN);
+await hand({ run_size: 400, released_to: 'day' }, tail);
+ok('an admin can put it right', (await one(tail)).run_size === 400 && (await one(tail)).released_to === 'day');
+await as('authenticated', ADMIN);
+await handErr("but not change Displate's facts", { title: 'Other' }, 'by hand', 7000001);
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_editions (user_id, displate_id) values ('${ALICE}', ${tail}); insert into public.edition_wishes (user_id, displate_id) values ('${ALICE}', 9000000002)`);
+ok('collectors can own and want them like any other', (await db.query(`select count(*)::int n from public.user_editions where displate_id = ${tail}`)).rows[0].n === 1);
+await asOwner();
+await errs('only ones added by hand go without art', `update public.editions set image_url = null where displate_id = 7000001`, 'check');
+await db.exec(`delete from public.user_editions where displate_id = ${tail}; delete from public.edition_wishes where displate_id = 9000000002; delete from public.editions where by_hand`);
 await asOwner();
 }
 

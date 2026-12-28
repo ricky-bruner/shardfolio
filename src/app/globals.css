@@ -402,6 +402,42 @@ body {
   margin-top: 0.35rem;
 }
 
+/* A plain plate for an edition without a picture. Its text grows with the
+   plate, and is left out of thumbnails too small to read it on. */
+.edition-standin {
+  display: block;
+  container-type: size;
+  overflow: hidden;
+  background: linear-gradient(155deg, #3a3350, #1d1929 60%, #14111d);
+  color: #fff;
+}
+.edition-standin > span {
+  display: none;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqmin;
+  padding: 9cqmin;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@container (min-width: 5rem) {
+  .edition-standin > span {
+    display: flex;
+  }
+}
+.edition-standin b {
+  font-size: 11cqmin;
+  line-height: 1.12;
+  font-weight: 800;
+}
+.edition-standin i {
+  font-size: 6.5cqmin;
+  font-style: normal;
+  color: rgb(255 255 255 / 0.65);
+}
+
 /* Small rarity tag in the plate's top-left corner. */
 .rarity-tag {
   position: absolute;

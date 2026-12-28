@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { editionLights } from "@/lib/edition-finishes";
 import { useEditionValues } from "@/lib/editionSales";
-import { type Edition, editionImage, editionName, editionPath, editionStatus, editionYear, TIER_LABEL, TIER_SHORT } from "@/lib/editions";
+import { type Edition, editionName, editionPath, editionStatus, editionYear, TIER_LABEL, TIER_SHORT } from "@/lib/editions";
 import { formatUsd } from "@/lib/market";
 import { EditionTileControls } from "./EditionControls";
+import { EditionImg } from "./EditionImg";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 /** An edition in the gallery: its art, who made it, its run and its sale; then
@@ -35,16 +36,7 @@ export function EditionTile({
           <div
             className={`relative w-full ${e.orientation === "landscape" ? "aspect-[7/5]" : "aspect-[5/7]"} bg-night shadow-[0_4px_14px_rgb(23_21_28/0.25)] group-hover:shadow-[0_10px_24px_rgb(23_21_28/0.35)] motion-safe:group-hover:scale-[1.07] ${PLATE_LEAN}`}
           >
-            {/* Plain <img>: the art stays on Displate's CDN. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={editionImage(e)}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
+            <EditionImg edition={e} className="size-full object-cover" />
             <PlateLights lights={editionLights(e.features)} />
             {/* The shards' rarity tag: dark like a common, gold like an ultra-rare. */}
             <span className="rarity-tag" data-rarity={e.tier === "ultra" ? "U" : "C"} title={TIER_LABEL[e.tier]}>

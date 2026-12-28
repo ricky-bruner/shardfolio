@@ -44,7 +44,7 @@ export async function generateMetadata(props: PageProps<"/editions/[id]">, paren
   if (!e) return {};
   return shareMetadata(
     `${editionName(e)} · ${e.maker_name}`,
-    `Displate ${TIER_LABEL[e.tier]}, ${e.run_size.toLocaleString("en-US")} made, released ${editionDate(e.released_at)}.`,
+    `Displate ${TIER_LABEL[e.tier]}, ${e.run_size.toLocaleString("en-US")} made, released ${editionDate(e.released_at, e.released_to)}.`,
     editionPreview(e),
     (await parent).openGraph?.images,
   );
@@ -66,7 +66,7 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
   const facts: [string, React.ReactNode][] = [
     ["Tier", TIER_LABEL[e.tier]],
     ["Run", `${e.run_size.toLocaleString("en-US")} numbered copies`],
-    ["Released", editionDate(e.released_at)],
+    ["Released", editionDate(e.released_at, e.released_to)],
     ["Size", editionSize(e)],
     ["Store price", editionPrice(e)],
     ["Series", e.series && (e.series_no ? `${e.series.name}, no. ${e.series_no}` : e.series.name)],
@@ -127,16 +127,23 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
               </>
             )}
             <div className="mt-8 flex flex-wrap gap-3">
-              <a
-                href={displateEditionUrl(e.displate_id)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
-              >
-                See it on Displate ↗
-              </a>
+              {!e.page_gone && (
+                <a
+                  href={displateEditionUrl(e.displate_id)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 items-center rounded-full bg-white px-6 font-semibold text-ink hover:bg-white/90"
+                >
+                  See it on Displate ↗
+                </a>
+              )}
               <EditionPageControls edition={e} />
             </div>
+            {e.page_gone && (
+              <p className="mt-4 max-w-lg text-sm text-white/60">
+                Displate no longer has a page for this one, but collectors still own and trade it.
+              </p>
+            )}
           </div>
         </div>
       </PageBand>

@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { type Edition, editionImage, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
+import { EditionImg } from "./EditionImg";
+import { type Edition, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
 
 const LAYOUT = [
   "-translate-x-[106%] -translate-y-[46%] -rotate-8 z-1",
@@ -21,15 +22,7 @@ export function EditionFan({ editions, className = "" }: { editions: Edition[]; 
             title={`${e.maker_name} · ${editionName(e)}`}
             className={`absolute top-1/2 left-1/2 aspect-[5/7] w-28 bg-night shadow-[0_10px_30px_rgb(0_0_0/0.5)] sm:w-36 ${place}`}
           >
-            {/* Plain <img>: the art stays on Displate's CDN. */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={editionImage(e)}
-              alt={`${editionName(e)} (${TIER_LABEL[e.tier]})`}
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
+            <EditionImg edition={e} alt={`${editionName(e)} (${TIER_LABEL[e.tier]})`} eager className="size-full object-cover" />
           </Link>
         );
       })}
@@ -42,6 +35,6 @@ export function pickEditions(editions: Edition[]): Edition[] {
   const makers = new Set<string>();
   return [...editions]
     .sort((a, b) => Number(b.tier === "ultra") - Number(a.tier === "ultra"))
-    .filter((e) => e.orientation === "portrait" && !makers.has(e.maker_name) && makers.add(e.maker_name))
+    .filter((e) => e.image_url && e.orientation === "portrait" && !makers.has(e.maker_name) && makers.add(e.maker_name))
     .slice(0, 3);
 }

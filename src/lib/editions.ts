@@ -139,6 +139,23 @@ export async function loadEditionsByIds(ids: number[]): Promise<Edition[]> {
   return data as unknown as Edition[];
 }
 
+/** The released, visible editions in each of these series. */
+export async function loadSeriesParts(seriesIds: number[]): Promise<Map<number, number[]>> {
+  const parts = new Map<number, number[]>();
+  if (seriesIds.length === 0) return parts;
+  const { data, error } = await supabase
+    .from("editions")
+    .select("displate_id, series_id")
+    .eq("hidden", false)
+    .neq("status", "upcoming")
+    .in("series_id", seriesIds);
+  if (error) throw new Error(error.message);
+  for (const e of data as { displate_id: number; series_id: number }[]) {
+    parts.set(e.series_id, [...(parts.get(e.series_id) ?? []), e.displate_id]);
+  }
+  return parts;
+}
+
 /** What changes between site builds. */
 export type EditionStock = Pick<Edition, "displate_id" | "amount_left" | "status" | "checked_at">;
 

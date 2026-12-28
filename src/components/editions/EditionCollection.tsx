@@ -49,14 +49,18 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--band-accent)]">My Collection</p>
               <h1 className="font-display mt-1 truncate text-3xl font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
-              {profile?.is_public && profile.username && (
-                <Link
-                  href={`${collectorHref(profile.username)}#editions`}
-                  className="mt-1 inline-block text-sm font-medium text-[var(--band-accent)] hover:underline"
-                >
-                  See them on your public page →
-                </Link>
-              )}
+              <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-[var(--band-accent)]">
+                {profile?.is_public && profile.username && (
+                  <Link href={`${collectorHref(profile.username)}#editions`} className="hover:underline">
+                    See them on your public page →
+                  </Link>
+                )}
+                {profile && (
+                  <a href="#achievements" className="hover:underline">
+                    Achievements →
+                  </a>
+                )}
+              </p>
             </div>
           </div>
           <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">

@@ -9,13 +9,15 @@ import { type ActivityItem, loadActivity } from "@/lib/activity";
 import { useFollowing } from "@/lib/follows";
 import type { CatalogShard } from "@/lib/catalog";
 import { collectorHref } from "@/lib/collector";
+import { type Edition, editionImage, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
 import { timeAgo } from "@/lib/ideas";
+import { useEditionsById } from "@/lib/myEditions";
 
 const PAGE = 12;
 const THUMBS = 5;
 
 /**
- * What's been happening lately: shards added, sets completed, collectors
+ * What's been happening lately: shards and Limited Editions added, sets completed, collectors
  * joining and set ideas published, newest first.
  */
 export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogShard> }) {
@@ -40,6 +42,12 @@ export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogSh
   }, [key]);
 
   const items = loaded && loaded.key === key ? loaded.items : null;
+
+  const editionIds = useMemo(
+    () => (items ?? []).slice(0, shown).flatMap((i) => (i.kind === "edition" ? i.editionIds.slice(0, THUMBS) : [])),
+    [items, shown],
+  );
+  const { editions } = useEditionsById(editionIds);
 
   const setsById = useMemo(() => {
     const m = new Map<number, { name: string; slug: string }>();
@@ -88,7 +96,7 @@ export function ActivityFeed({ shardsById }: { shardsById: Map<number, CatalogSh
               <li key={`${item.kind}-${item.username}-${item.at}-${i}`} className="flex gap-3">
                 <Avatar name={item.name.replace(/^@/, "")} size={32} />
                 <div className="min-w-0 flex-1 text-sm leading-snug">
-                  <Line item={item} shardsById={shardsById} setsById={setsById} />
+                  <Line item={item} shardsById={shardsById} setsById={setsById} editions={editions} />
                   <p className="mt-0.5 text-xs text-muted">{timeAgo(item.at)}</p>
                 </div>
               </li>
@@ -113,10 +121,12 @@ function Line({
   item,
   shardsById,
   setsById,
+  editions,
 }: {
   item: ActivityItem;
   shardsById: Map<number, CatalogShard>;
   setsById: Map<number, { name: string; slug: string }>;
+  editions: Map<number, Edition> | null;
 }) {
   const who = (
     <Link href={collectorHref(item.username)} className="font-semibold hover:text-accent">
@@ -152,6 +162,41 @@ function Line({
               <span className="text-xs font-semibold text-muted">+{shards.length - THUMBS}</span>
             )}
           </div>
+        </>
+      );
+    }
+    case "edition": {
+      const n = item.editionIds.length;
+      const art = item.editionIds.slice(0, THUMBS).flatMap((id) => editions?.get(id) ?? []);
+      const one = n === 1 ? art[0] : null;
+      return (
+        <>
+          <p>
+            {who} added{" "}
+            {one ? (
+              <>
+                the {TIER_LABEL[one.tier]}{" "}
+                <Link href={editionPath(one.displate_id)} className={strong}>
+                  {editionName(one)}
+                </Link>
+              </>
+            ) : n === 1 ? (
+              "a Limited Edition"
+            ) : (
+              `${n} Limited Editions`
+            )}
+          </p>
+          {art.length > 0 && (
+            <div className="mt-2 flex items-center gap-1.5">
+              {art.map((e) => (
+                <Link key={e.displate_id} href={editionPath(e.displate_id)} className="w-9 shrink-0" title={editionName(e)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={editionImage(e, "small")} alt={editionName(e)} loading="lazy" className="aspect-[5/7] w-full object-cover" />
+                </Link>
+              ))}
+              {n > THUMBS && <span className="text-xs font-semibold text-muted">+{n - THUMBS}</span>}
+            </div>
+          )}
         </>
       );
     }

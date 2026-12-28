@@ -1,5 +1,7 @@
 import { unreleased, type CatalogSet, type CatalogShard } from "./catalog";
 import type { Holding } from "./collection";
+import type { Edition } from "./editions";
+import type { SharedCopy } from "./myEditions";
 import { rarityTiers, setProgress } from "./progress";
 import { tradeLists, tradeMatch } from "./trades";
 
@@ -84,6 +86,25 @@ export const TUNING = {
     { code: "WH", brand: "Warhammer", tiers: [[2, "Battle-Brother"], [4, "For the Emperor!"]] },
     { code: "WOW", brand: "World of Warcraft", tiers: [[1, "Ready Check"]] },
   ],
+  /** Different Limited Editions owned, Ultra ones included, and each tier's name. */
+  editionTiers: [
+    [1, "Off the Press"],
+    [5, "Wall to Wall"],
+    [10, "Running Out of Walls"],
+    [25, "Private Gallery"],
+    [50, "Museum Wing"],
+  ],
+  /** Different Ultra Limited Editions owned, and each tier's name. */
+  ultraTiers: [
+    [1, "Going Ultra"],
+    [5, "Few and Far Between"],
+  ],
+  /** Brands or artists to own Limited Editions from, for Mixed Company. */
+  editionBrands: 5,
+  /** The largest run that counts for One of the Few. */
+  smallRun: 200,
+  /** The highest copy number that counts for Front of the Line. */
+  lowNumber: 10,
   /** Different collectors liking one idea, for Crowd Pleaser. */
   ideaLikes: 10,
   /** Collectors you have trade matches with, for Matchmaker. */
@@ -105,6 +126,7 @@ export type AchievementGroup =
   | "Brands"
   | "Rarity and variety"
   | "Drops"
+  | "Limited Editions"
   | "Oddities"
   | "Community"
   | "Special";
@@ -125,12 +147,22 @@ export type AchievementDef = {
   awarded?: boolean;
 };
 
+/** A collector's Limited Editions, as anyone may see them: a number they hide isn't here. */
+export type EditionInput = {
+  editions: Pick<Edition, "displate_id" | "tier" | "maker_name" | "run_size" | "series_id">[];
+  copies: Pick<SharedCopy, "displate_id" | "copy_no" | "has_box" | "has_certificate" | "offer">[];
+  /** Every released part of each series they have something from. */
+  series: Map<number, number[]>;
+};
+
 /** Everything an achievement check can look at. Missing parts just mean "not earned". */
 export type AchievementInput = {
   shards: CatalogShard[];
   sets: CatalogSet[];
   holdings: Map<number, Holding>;
   misprints: number;
+  /** Null if they couldn't be loaded. */
+  editions: EditionInput | null;
   profile: { createdAt: string; bio: string | null; cardStyle: string | null; isPublic: boolean };
   /** Whole-set offers they have up. */
   setOffers: number;
@@ -245,6 +277,61 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     group: "Drops",
   },
 
+  ...TUNING.editionTiers.map(([k, name]) => ({
+    code: `editions_${k}`,
+    name,
+    description: k === 1 ? "Add your first Limited Edition." : `Own ${n(k)} different Limited Editions.`,
+    group: "Limited Editions" as const,
+  })),
+  ...TUNING.ultraTiers.map(([k, name]) => ({
+    code: `ultras_${k}`,
+    name,
+    description: k === 1 ? "Own an Ultra Limited Edition." : `Own ${n(k)} different Ultra Limited Editions.`,
+    group: "Limited Editions" as const,
+  })),
+  {
+    code: "edition_brands",
+    name: "Mixed Company",
+    description: `Own Limited Editions from ${n(TUNING.editionBrands)} different brands or artists.`,
+    group: "Limited Editions",
+  },
+  {
+    code: "edition_series",
+    name: "The Full Story",
+    description: "Own every Limited Edition in a series.",
+    group: "Limited Editions",
+  },
+  {
+    code: "small_run",
+    name: "One of the Few",
+    description: `Own a Limited Edition with ${n(TUNING.smallRun)} or fewer made.`,
+    group: "Limited Editions",
+  },
+  {
+    code: "low_number",
+    name: "Front of the Line",
+    description: `Own a copy numbered ${n(TUNING.lowNumber)} or lower, and show its number on your page.`,
+    group: "Limited Editions",
+  },
+  {
+    code: "number_one",
+    name: "First of Its Name",
+    description: "Own copy No. 1 of a Limited Edition, and show its number on your page.",
+    group: "Limited Editions",
+  },
+  {
+    code: "whole_package",
+    name: "The Whole Package",
+    description: "Own a Limited Edition with both its box and certificate.",
+    group: "Limited Editions",
+  },
+  {
+    code: "best_of_both",
+    name: "Best of Both",
+    description: "Own a shard and a Limited Edition.",
+    group: "Limited Editions",
+  },
+
   ...TUNING.misprintTiers.map(([k, name]) => ({
     code: `misprints_${k}`,
     name,
@@ -266,7 +353,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: `Have an idea liked by ${n(TUNING.ideaLikes)} collectors.`,
     group: "Community",
   },
-  { code: "open_for_trades", name: "Open for Trades", description: "Put a shard or set on offer.", group: "Community" },
+  { code: "open_for_trades", name: "Open for Trades", description: "Put a shard, set or Limited Edition on offer.", group: "Community" },
   {
     code: "matchmaker",
     name: "Matchmaker",
@@ -418,6 +505,27 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
     earned: artist.length > 0 && unique > 0 && new Date(input.profile.createdAt).getTime() <= cutoff,
   });
 
+  // Limited Editions
+  const editions = input.editions?.editions ?? [];
+  const copies = input.editions?.copies ?? [];
+  const ultras = editions.filter((e) => e.tier === "ultra").length;
+  for (const [k] of TUNING.editionTiers) out.set(`editions_${k}`, { earned: editions.length >= k, have: editions.length, need: k });
+  for (const [k] of TUNING.ultraTiers) out.set(`ultras_${k}`, { earned: ultras >= k, have: ultras, need: k });
+  const makers = new Set(editions.map((e) => e.maker_name)).size;
+  out.set("edition_brands", { earned: makers >= TUNING.editionBrands, have: makers, need: TUNING.editionBrands });
+  const myEditionIds = new Set(editions.map((e) => e.displate_id));
+  // Progress: the series they're closest to finishing. One part isn't a series yet.
+  const series = [...(input.editions?.series.values() ?? [])]
+    .filter((parts) => parts.length > 1)
+    .map((parts) => ({ have: parts.filter((id) => myEditionIds.has(id)).length, need: parts.length }))
+    .sort((a, b) => b.have / b.need - a.have / a.need)[0];
+  out.set("edition_series", { earned: !!series && series.have === series.need, have: series?.have, need: series?.need });
+  out.set("small_run", { earned: editions.some((e) => e.run_size <= TUNING.smallRun) });
+  out.set("low_number", { earned: copies.some((c) => c.copy_no !== null && c.copy_no <= TUNING.lowNumber) });
+  out.set("number_one", { earned: copies.some((c) => c.copy_no === 1) });
+  out.set("whole_package", { earned: copies.some((c) => c.has_box === true && c.has_certificate === true) });
+  out.set("best_of_both", { earned: unique > 0 && editions.length > 0 });
+
   // Oddities
   for (const [k] of TUNING.misprintTiers) out.set(`misprints_${k}`, { earned: input.misprints >= k, have: input.misprints, need: k });
 
@@ -430,7 +538,7 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
   out.set("ideas_person", { earned: input.ideaLikes.length > 0 });
   const bestIdea = Math.max(0, ...input.ideaLikes);
   out.set("crowd_pleaser", { earned: bestIdea >= TUNING.ideaLikes, have: bestIdea, need: TUNING.ideaLikes });
-  out.set("open_for_trades", { earned: holdings.some((h) => h.offer) || input.setOffers > 0 });
+  out.set("open_for_trades", { earned: holdings.some((h) => h.offer) || input.setOffers > 0 || copies.some((c) => c.offer) });
   if (input.others) {
     const me = { spares: new Set(tradeLists(input.holdings).spares), get };
     const matches = input.others.filter((o) => {

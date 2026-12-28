@@ -2,7 +2,7 @@ import { supabase } from "./supabase";
 
 /** One row of the community_activity view. */
 type ActivityRow = {
-  kind: "added" | "completed" | "joined" | "idea" | "achievement";
+  kind: "added" | "completed" | "joined" | "idea" | "achievement" | "edition";
   username: string;
   display_name: string | null;
   shard_id: number | null;
@@ -10,20 +10,23 @@ type ActivityRow = {
   idea_id: number | null;
   title: string | null;
   at: string;
+  /** Missing before its migration. */
+  displate_id?: number | null;
 };
 
 type Who = { username: string; name: string };
 
-/** What the feed shows. Shards added close together are grouped. */
+/** What the feed shows. Shards, and Limited Editions, added close together are grouped. */
 export type ActivityItem = Who & { at: string } & (
     | { kind: "added"; shardIds: number[] }
+    | { kind: "edition"; editionIds: number[] }
     | { kind: "completed"; setId: number }
     | { kind: "joined" }
     | { kind: "idea"; ideaId: number; title: string }
     | { kind: "achievement"; codes: string[] }
   );
 
-/** Shards one collector adds within this long of each other become one item. */
+/** Shards (or Limited Editions) one collector adds within this long of each other become one item. */
 const GROUP_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 /** Everyone's recent activity, or only these collectors' (the ones you follow). */
@@ -41,6 +44,7 @@ export function groupActivity(rows: ActivityRow[]): ActivityItem[] {
   const items: ActivityItem[] = [];
   // Each collector's most recent "added" group still open for more shards.
   const open = new Map<string, { item: Extract<ActivityItem, { kind: "added" }>; oldest: number }>();
+  const openEd = new Map<string, { item: Extract<ActivityItem, { kind: "edition" }>; oldest: number }>();
   // Achievements earned close together (a big batch of shards added) group too.
   const openAch = new Map<string, { item: Extract<ActivityItem, { kind: "achievement" }>; oldest: number }>();
   for (const r of rows) {
@@ -55,6 +59,17 @@ export function groupActivity(rows: ActivityRow[]): ActivityItem[] {
       }
       const item = { ...who, at: r.at, kind: "added" as const, shardIds: [Number(r.shard_id)] };
       open.set(r.username, { item, oldest: t });
+      items.push(item);
+    } else if (r.kind === "edition" && r.displate_id != null) {
+      const t = new Date(r.at).getTime();
+      const group = openEd.get(r.username);
+      if (group && group.oldest - t <= GROUP_WINDOW_MS) {
+        group.item.editionIds.push(Number(r.displate_id));
+        group.oldest = t;
+        continue;
+      }
+      const item = { ...who, at: r.at, kind: "edition" as const, editionIds: [Number(r.displate_id)] };
+      openEd.set(r.username, { item, oldest: t });
       items.push(item);
     } else if (r.kind === "completed" && r.set_id != null) {
       items.push({ ...who, at: r.at, kind: "completed", setId: Number(r.set_id) });

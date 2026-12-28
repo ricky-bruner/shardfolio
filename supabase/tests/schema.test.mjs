@@ -1904,6 +1904,41 @@ ok('the log keeps editions apart', (await one('select public.admin_ebay_sync_sta
 await asOwner();
 }
 
+console.log('\nlimited editions: community feed');
+{
+const ID = 7154557;
+const CAROL = '00000000-0000-0000-0000-0000000000c7';
+const feed = async () => {
+  await as('anon');
+  const { rows } = await db.query(`select * from public.community_activity where kind = 'edition' and username = 'carol_le'`);
+  await asOwner();
+  return rows;
+};
+const add = (no) => db.exec(`insert into public.user_editions (user_id, displate_id, copy_no, price_paid) values ('${CAROL}', ${ID}, ${no}, 99)`);
+await asOwner();
+await db.exec(`insert into auth.users (id) values ('${CAROL}');
+  update public.profiles set username = 'carol_le', is_public = false where id = '${CAROL}';
+  update public.editions set hidden = false where displate_id = ${ID}`);
+await add(41);
+ok('a private collection stays out of the feed', (await feed()).length === 0);
+await db.exec(`update public.profiles set is_public = true where id = '${CAROL}'`);
+await add(42);
+const rows = await feed();
+ok('an added edition shows once, however many copies', rows.length === 1 && Number(rows[0].displate_id) === ID);
+ok('without its number or price', !/\b(41|42|99)\b/.test(JSON.stringify({ ...rows[0], at: null })), JSON.stringify(rows[0]));
+await as('anon');
+ok('the rest of the feed still works', (await db.query(`select count(*)::int n from public.community_activity where kind = 'joined' and displate_id is null`)).rows[0].n > 0);
+await asOwner();
+await db.exec(`update public.editions set hidden = true where displate_id = ${ID}`);
+ok('hidden editions stay out', (await feed()).length === 0);
+await db.exec(`update public.editions set hidden = false where displate_id = ${ID};
+  update public.user_editions set created_at = now() - interval '61 days' where user_id = '${CAROL}' and copy_no = 41`);
+ok('another copy later is not news', (await feed()).length === 0);
+await db.exec(`delete from public.user_editions where user_id = '${CAROL}'`);
+ok('and a removed copy leaves the feed', (await feed()).length === 0);
+await db.exec(`delete from auth.users where id = '${CAROL}'`);
+}
+
 console.log('\nsign-up: deleting an account removes profile and collection');
 await db.exec(`delete from auth.users where id = '${ALICE}'`);
 const gone = (await db.query(`select (select count(*) from public.profiles where id = '${ALICE}')::int p,

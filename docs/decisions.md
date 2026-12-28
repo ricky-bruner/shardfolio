@@ -159,7 +159,7 @@ collections.
 | `set_idea_likes` / `set_idea_reports` | "Want this" votes and reports on published ideas. |
 | `collector_cards` (view) | One row per public collector with a username: counts (released shards owned, duplicates, sets complete, wishlist, published ideas), last active, up to six shard ids for their tile, and their spare and wishlist shard ids (for trade matching). The same for Limited Editions: how many they own and up to three to show off (both left empty if they hide that tab), and the ones they would trade or want. Private profiles never appear. |
 | `collector_events` | Log of shards added (owned for the first time, or again after removal) and sets completed, written only by a trigger on `user_shards`. Not readable directly. |
-| `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards added, sets completed, joining, and set ideas published. |
+| `community_activity` (view) | The last 60 days of activity for the Community feed, from public collectors only: shards and Limited Editions added, sets completed, joining, achievements, and set ideas published. |
 | `ebay_listings` | Live eBay listings from the `ebay-sync` job: title, price, shipping, auction or buy now, listing and end dates, item country, link and eBay's photo link, and the shard it matched (if any). No seller details. Public; only the job writes it. |
 | `design_aliases` | Nicknames sellers use for a design ("Nuka Orange"), used to match listings. Public; admins edit them. |
 | `shard_sales` | Sales collectors report: shard, price in US dollars (without shipping), date, where (eBay, Mercari, private, other), optional listing link. Readable only by the reporter and admins; deleted with the reporter's account. |
@@ -269,7 +269,9 @@ matches; collectors arrange trades themselves. `qty_for_trade` isn't used yet.
 **Activity feed:** a "Recent activity" panel beside the directory. Shards one
 collector adds within 12 hours of each other show as one item. A set counts
 as completed the first time it's complete (same rule as everywhere else);
-completions from before the log started aren't known.
+completions from before the log started aren't known. Limited Editions are read
+from `user_editions` itself, so a removed copy leaves the feed; another copy of
+an edition isn't news, and prices and copy numbers never show.
 
 Following has shipped (see below). Messaging was decided against: interest
 pings hand over a Discord username instead. Held for later: profile comments.
@@ -530,7 +532,10 @@ so they're retroactive and changing one needs no migration. The owner's own
 browser records the date each is first earned in `collector_achievements`;
 ones already earned when achievements launched are marked `at_launch` and
 stay out of the Community feed. Awarded ones (Catalog Helper) are given only
-by an admin. Achievements once earned stay earned. Sale reports, follows and
+by an admin. Achievements once earned stay earned. Limited Edition ones look
+only at what others can see (`collector_editions`), even on your own page: what's
+earned is public, so "Front of the Line" and "First of Its Name" (No. 1)
+mustn't give away a hidden number. Sale reports, follows and
 offer counts are deliberately not rewarded.
 
 **Collector page customization** (`profiles.page_*`, edited on My

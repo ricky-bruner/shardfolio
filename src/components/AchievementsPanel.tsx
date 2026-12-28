@@ -9,6 +9,7 @@ const GROUPS: AchievementGroup[] = [
   "Brands",
   "Rarity and variety",
   "Drops",
+  "Limited Editions",
   "Oddities",
   "Community",
   "Special",

@@ -6,10 +6,13 @@ import {
   ACHIEVEMENTS_LAUNCH,
   evaluateAchievements,
   type AchievementStatus,
+  type EditionInput,
 } from "./achievements";
 import type { CatalogSet, CatalogShard } from "./catalog";
 import type { Holding } from "./collection";
 import { loadCollectorCards } from "./collector";
+import { loadEditionsByIds, loadSeriesParts } from "./editions";
+import { loadCollectorEditions } from "./myEditions";
 import { supabase } from "./supabase";
 
 /** An achievement's stored record: when it was earned, or who awarded it. */
@@ -23,10 +26,19 @@ type Extras = {
   cardStyle: string | null;
   setOffers: number;
   completedAt: Map<number, string> | null;
+  editions: EditionInput | null;
 };
 
+/** Their Limited Editions as others see them, even on your own page: what's earned is public. */
+async function loadEditionInput(userId: string): Promise<EditionInput> {
+  const { copies } = await loadCollectorEditions(userId);
+  const editions = await loadEditionsByIds([...new Set(copies.map((c) => c.displate_id))]);
+  const series = await loadSeriesParts([...new Set(editions.flatMap((e) => e.series_id ?? []))]);
+  return { copies, editions, series };
+}
+
 async function loadExtras(userId: string, username: string | null, own: boolean): Promise<Extras> {
-  const [earnedRes, ideasRes, cards, setOffersRes, completions] = await Promise.all([
+  const [earnedRes, ideasRes, cards, setOffersRes, completions, editions] = await Promise.all([
     supabase.from("collector_achievements").select("code, earned_at, at_launch, awarded_by, note").eq("user_id", userId),
     username
       ? supabase.from("set_idea_cards").select("like_count, hidden").eq("author_username", username).eq("status", "published")
@@ -34,6 +46,7 @@ async function loadExtras(userId: string, username: string | null, own: boolean)
     loadCollectorCards().catch(() => null),
     supabase.from("set_offers").select("id", { count: "exact", head: true }).eq("user_id", userId),
     own ? supabase.rpc("my_set_completions") : Promise.resolve({ data: null }),
+    loadEditionInput(userId).catch(() => null),
   ]);
 
   const earned = new Map<string, Earned>();
@@ -66,6 +79,7 @@ async function loadExtras(userId: string, username: string | null, own: boolean)
     cardStyle: self?.card_style ?? null,
     setOffers: setOffersRes.count ?? 0,
     completedAt,
+    editions,
   };
 }
 
@@ -141,6 +155,7 @@ export function useAchievements({
       sets,
       holdings,
       misprints,
+      editions: extras.editions,
       profile: { ...profile, cardStyle: profile.cardStyle ?? extras.cardStyle },
       setOffers: extras.setOffers,
       ideaLikes: extras.ideaLikes,

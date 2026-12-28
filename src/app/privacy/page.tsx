@@ -101,8 +101,9 @@ export default function PrivacyPage() {
                   <strong>Your listing wording</strong> if you save it in the eBay listing helper.
                 </li>
                 <li>
-                  <strong>A record of collection milestones</strong> (shards added, sets completed), used for the
-                  activity shown in Community when your collection is public.
+                  <strong>A record of collection milestones</strong> (shards added, sets completed). When your
+                  collection is public, Community shows these as recent activity, along with Limited Editions you add
+                  (never what you paid, or a copy&rsquo;s number).
                 </li>
               </ul>
               <p>

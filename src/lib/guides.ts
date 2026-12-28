@@ -17,7 +17,10 @@ export type GuideId =
   | "tip-interested"
   | "tip-your-page"
   | "tip-your-card"
-  | "tip-idea-builder";
+  | "tip-idea-builder"
+  | "tip-editions"
+  | "tip-edition-page"
+  | "tip-edition-copies";
 
 const LOCAL_KEY = "shardfolio:guides-seen";
 

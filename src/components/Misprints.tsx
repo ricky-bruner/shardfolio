@@ -105,7 +105,7 @@ export function MisprintOwnControl({ misprint, name }: { misprint: Misprint; nam
           type="button"
           onClick={() => setMisprintQty(misprint.id, 1)}
           className="h-8 rounded-full border border-ink/15 bg-surface px-3 text-xs font-semibold hover:border-ink hover:bg-ink hover:text-white"
-          aria-label={`Mark ${what} as owned`}
+          aria-label={`I have this: mark ${what} as owned`}
         >
           I have this
         </button>

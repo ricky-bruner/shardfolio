@@ -51,7 +51,7 @@ export function OwnControls({
           type="button"
           onClick={() => update(shardId, { qty_owned: 1 })}
           className={`${btn} ${stacked ? "w-full" : "w-full sm:w-auto"} rounded-full border border-ink/15 bg-surface px-3 font-semibold hover:border-ink hover:bg-ink hover:text-white`}
-          aria-label={`Mark ${name} as owned`}
+          aria-label={`Own: mark ${name} as owned`}
         >
           + Own
         </button>

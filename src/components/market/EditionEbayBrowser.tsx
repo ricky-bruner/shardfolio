@@ -73,7 +73,7 @@ export function EditionEbayBrowser({ list }: { list: EditionListing[] }) {
         <PhoneSelect label="Tier" value={tier} onChange={setTier} options={TIERS} />
         <div className={GROUP}>
           {TIERS.map((t) => (
-            <Chip key={t.value} active={tier === t.value} onClick={() => setTier(t.value)}>
+            <Chip key={t.value} ariaPressed active={tier === t.value} onClick={() => setTier(t.value)}>
               {t.value === "all" ? t.label : <span title={TIER_LABEL[t.value]}>{t.label}</span>}
             </Chip>
           ))}

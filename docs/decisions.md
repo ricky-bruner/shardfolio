@@ -322,7 +322,7 @@ totals, progress and trade matching.
   elsewhere. Without a known Displate number they
   get one from 9000000001 up. `released_to` says how much of the date is known.
 - **Luminos** (tier `lumino`) are Displate's light-up plates from 2023 and
-  2024. All 15 came from the Internet Archive's copies of their pages
+  2024, since discontinued. All 15 came from the Internet Archive's copies of their pages
   (`20270211000000_luminos_and_exclusives.sql`), since Displate no longer has
   any. They're the only tier whose `run_size` may be empty: Displate gave a
   number for two of them, and we don't guess the rest. They sit with the

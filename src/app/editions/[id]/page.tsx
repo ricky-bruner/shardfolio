@@ -8,6 +8,7 @@ import { EditionMarket } from "@/components/editions/EditionMarket";
 import { EditionOffers } from "@/components/editions/EditionOffers";
 import { EditionSale } from "@/components/editions/EditionSale";
 import { EditionTile } from "@/components/editions/EditionTile";
+import { Tip } from "@/components/guides/Tip";
 import { PageBand } from "@/components/PageBand";
 import { displateArtistUrl } from "@/lib/artists";
 import {
@@ -144,13 +145,21 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
             </div>
             {e.page_gone && (
               <p className="mt-4 max-w-lg text-sm text-white/60">
-                Displate no longer has a page for this one, but collectors still own and trade it.
+                {e.tier === "lumino"
+                  ? "Displate no longer makes Luminos, but collectors still own and trade them."
+                  : "Displate no longer has a page for this one, but collectors still own and trade it."}
               </p>
             )}
           </div>
         </div>
       </PageBand>
       <div className="mx-auto max-w-7xl space-y-10 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <Tip id="tip-edition-page" title="Have this one, or want it?" signedIn={false}>
+          <Link href="/signin/" className="font-medium text-accent hover:underline">
+            Sign in
+          </Link>{" "}
+          to keep track of your copy&rsquo;s number and condition, add it to your wishlist, or offer it for trade or sale.
+        </Tip>
         <div className="grid items-start gap-10 lg:grid-cols-2">
           <EditionMarket edition={e} />
           <div className="space-y-10">

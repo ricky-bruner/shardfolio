@@ -28,7 +28,7 @@ const STEPS: Step[] = [
         On the <strong>Shards</strong> page, press <strong>+ Own</strong> on each shard you have, then <strong>+</strong> and{" "}
         <strong>−</strong> to count duplicates. The heart makes a favorite (they lead your showcase) and the
         list button adds it to your wishlist. Click any shard&rsquo;s art for its values, eBay listings and who
-        has one on offer. <strong>Limited Editions</strong> have the same buttons.
+        has one on offer.
       </>
     ),
     link: { href: "/shards/", label: "Open Shards" },
@@ -44,6 +44,18 @@ const STEPS: Step[] = [
       </>
     ),
     link: { href: "/collection/#sets", label: "See your sets" },
+  },
+  {
+    title: "Log your Limited Editions",
+    icon: icon("M5 3h14v18H5zM8 6h8v8H8zM8 17.5h5"),
+    body: (
+      <>
+        The numbered, full-size Displates have their own page, <strong>Limited Editions</strong>. Press{" "}
+        <strong>+ Own</strong> on yours, then <strong>✓ Owned</strong> to add each copy&rsquo;s number, condition, box and
+        certificate. Others only see your number if you choose to show it, and never what you paid.
+      </>
+    ),
+    link: { href: "/editions/", label: "Open Limited Editions" },
   },
   {
     title: "Offer spares and get pinged",

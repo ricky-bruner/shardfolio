@@ -10,6 +10,7 @@ import { copySummary, type SharedCopy, useEditionsById, useMyEditions } from "@/
 import { accentVars, pageBackgroundCss } from "@/lib/pageStyle";
 import { TabButton } from "../CollectionView";
 import { copiesWorth, useEditionValues } from "@/lib/editionSales";
+import { Tip } from "../guides/Tip";
 import { BandStat, PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
 import { EditionFan, pickEditions } from "./EditionFan";
@@ -93,6 +94,14 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
           {canOffer && editions && copies.length > 1 && tab !== "wishlist" && <OfferSeveral editions={editions} />}
         </div>
         <div className="mt-5 sm:mt-8">
+          <h2 className="sr-only">{tab === "owned" ? "Owned" : tab === "offering" ? "Offering" : "Wishlist"}</h2>
+          {tab === "owned" && canOffer && owned.length > 0 && (
+            <Tip id="tip-edition-copies" title="Each copy is its own entry" className="mb-6">
+              Press <strong>✓ Owned</strong> to add a copy&rsquo;s number, condition, box and certificate, or{" "}
+              <strong>Offer</strong> to put it up for trade or sale on the Marketplace. Others only see its number if you
+              choose to show it, and never what you paid.
+            </Tip>
+          )}
           {!editions ? (
             loading
           ) : tab === "owned" ? (

@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
+import { Tip } from "@/components/guides/Tip";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { type Edition, type EditionTier, editionName, editionYear, runOrder } from "@/lib/editions";
 import { loadEditionOffers } from "@/lib/editionOffers";
 import { timeAgo } from "@/lib/ideas";
 import { formatUsd } from "@/lib/market";
 import { EditionTile } from "./EditionTile";
+import { TierGuide } from "./TierGuide";
 import { useLiveEditions } from "./useLiveEditions";
 
 type Sort = "new" | "old" | "small";
@@ -106,8 +108,8 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       <PageBand className="py-6 sm:py-10 md:py-14">
         <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
         <p className="mt-3 max-w-xl text-white/60">
-          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos. Each is
-          sold as a numbered run with special finishes.
+          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos, now
+          discontinued. Each is a numbered run with special finishes.
         </p>
         <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
           <BandStat value={editions.length} label="Editions" />
@@ -125,6 +127,11 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
+        <Tip id="tip-editions" title="Mark the ones you own" className="mb-8">
+          Press <strong>+ Own</strong> on each one you have, then <strong>✓ Owned</strong> to add your copy&rsquo;s number,
+          condition, box and certificate. The list button adds one to your wishlist, and clicking the art shows its
+          finishes, values and who has one on offer.
+        </Tip>
         {editions.length === 0 && (
           <p className="py-16 text-center text-muted">The list of editions is still being filled in. Check back soon.</p>
         )}
@@ -224,16 +231,16 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
                 </select>
               </div>
               <div role="group" aria-label="Tier" className="flex gap-1 rounded-full border border-line bg-surface p-1">
-                <Chip active={tier === null} onClick={() => setTier(null)}>
+                <Chip ariaPressed active={tier === null} onClick={() => setTier(null)}>
                   All
                 </Chip>
-                <Chip active={tier === "standard"} onClick={() => setTier("standard")}>
+                <Chip ariaPressed active={tier === "standard"} onClick={() => setTier("standard")}>
                   Limited
                 </Chip>
-                <Chip active={tier === "ultra"} onClick={() => setTier("ultra")}>
+                <Chip ariaPressed active={tier === "ultra"} onClick={() => setTier("ultra")}>
                   Ultra
                 </Chip>
-                <Chip active={tier === "lumino"} onClick={() => setTier("lumino")}>
+                <Chip ariaPressed active={tier === "lumino"} onClick={() => setTier("lumino")}>
                   Lumino
                 </Chip>
               </div>
@@ -244,6 +251,9 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
               )}
             </div>
 
+            <div className="mt-4">
+              <TierGuide />
+            </div>
             <p className="mt-4 text-sm text-muted" aria-live="polite">
               {shown.length} edition{shown.length === 1 ? "" : "s"}
             </p>

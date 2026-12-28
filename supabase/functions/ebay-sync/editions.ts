@@ -16,7 +16,9 @@ export type MatchEdition = {
   display_name: string | null;
   maker_name: string;
   licensed: boolean;
-  run_size: number;
+  /** Unknown for most Luminos. */
+  run_size: number | null;
+  tier?: string;
   /** Extra names sellers use (edition_aliases). */
   aliases?: string[];
 };
@@ -49,6 +51,7 @@ const SMALL = new Set(["the", "a", "an", "and"]);
 const FILLER = new Set(
   (
     "displate displates limited ultra edition editions le ule metal poster posters print prints plate plates art artwork wall " +
+    "lumino oled led light lights lighted lit illuminated backlit glowing " +
     "decor sign picture magnetic magnet magnets mount mounted steel tin " +
     "new brand sealed unopened opened unused used mint condition excellent perfect great good like box boxed boxes original " +
     "packaging package factory official genuine authentic licensed certified rare super very htf sold out retired exclusive " +
@@ -63,9 +66,10 @@ const FILLER = new Set(
 
 const IS_LIMITED = /limited|limitiert|limit[ée]e|limitata|limitada/i;
 const IS_LIMITED_SHORT = /\bU?LE\b/;
+const IS_LUMINO = /\blumino\b/i;
 /** Other Displate products, and things that aren't the plate itself. */
 const NOT_A_PLATE =
-  /\bshards?\b|\blumino\b|\btextra\b|\b(box|frame|certificate|magnets?|hologram|coa) only\b|\bempty box\b|\b(custom|replica|proxy|fan ?made|inspired|style)\b/i;
+  /\bshards?\b|\btextra\b|\b(box|frame|certificate|magnets?|hologram|coa) only\b|\bempty box\b|\b(custom|replica|proxy|fan ?made|inspired|style)\b/i;
 /** More than one plate, or one you can't see. */
 const NOT_ONE =
   /\b(lot|lots|joblot|bundle|sets?|trio|pair|duo|collection|assortment|assorted|various|multiple|choose|choice|pick|select|random|mystery|konvolut|x ?[2-9]|[2-9] ?x(?!\s*\/)|[2-9] (displates|posters|plates|pcs|pieces))\b/i;
@@ -147,13 +151,26 @@ export function looksLikeEdition(title: string): boolean {
   return (
     /displate/i.test(title) &&
     !NOT_A_PLATE.test(title) &&
-    (IS_LIMITED.test(title) || IS_LIMITED_SHORT.test(title) || /[\dx?]\s*\/\s*\d{3,4}\b/i.test(title))
+    (IS_LIMITED.test(title) || IS_LUMINO.test(title) || IS_LIMITED_SHORT.test(title) || /[\dx?]\s*\/\s*\d{3,4}\b/i.test(title))
   );
 }
 
-/** Builds the matcher once per run. Returns an edition's displate_id. */
+/**
+ * Builds the matcher once per run. Returns an edition's displate_id. Luminos
+ * are matched apart: a title that says "Lumino" is one of them, and any other
+ * title never is, but one that could be either stays unmatched.
+ */
 export function editionMatcher(catalog: MatchEdition[]) {
-  const runs = new Set(catalog.map((e) => e.run_size));
+  const lumino = matcherFor(catalog.filter((e) => e.tier === "lumino"));
+  const rest = matcherFor(catalog.filter((e) => e.tier !== "lumino"));
+  return (title: string): number | null => {
+    if (IS_LUMINO.test(title)) return lumino(title);
+    return lumino(title) === null ? rest(title) : null;
+  };
+}
+
+function matcherFor(catalog: MatchEdition[]) {
+  const runs = new Set(catalog.map((e) => e.run_size).filter((n) => n !== null));
 
   // Displate files some brands under two names ("Fallout", "Fallout Series"):
   // the shortest form of the name brings them together.
@@ -217,16 +234,17 @@ export function editionMatcher(catalog: MatchEdition[]) {
 
     const hits: { p: Prepared; phrase: string[]; named: boolean }[] = [];
     for (const p of prepared) {
-      if (stated.size && !stated.has(p.edition.run_size)) continue;
+      const run = p.edition.run_size;
+      if (stated.size && run !== null && !stated.has(run)) continue;
       const isNamed = named.has(p.brand);
       const rest = restOf.get(p.brand) ?? ws;
       const phrase = p.phrases.filter((ph) => joined.includes(ph.join("")) && has(rest, ph)).sort(longest)[0];
-      const runFits = stated.has(p.edition.run_size) || bare.has(p.edition.run_size);
+      const runFits = run !== null && (stated.has(run) || bare.has(run));
 
       if (!phrase) {
         // Only the brand's name: it's this one if none of the brand's others fit.
         if (!p.generic || !isNamed) continue;
-        const others = p.brand.editions.filter((e) => e !== p.edition && (!stated.size || stated.has(e.run_size)));
+        const others = p.brand.editions.filter((e) => e !== p.edition && (!stated.size || e.run_size === null || stated.has(e.run_size)));
         if (others.length === 0 && spare(ws, p.brand, []).length === 0) hits.push({ p, phrase: [], named: true });
         continue;
       }

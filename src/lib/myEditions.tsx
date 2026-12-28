@@ -37,10 +37,10 @@ export type CopyDetails = Omit<Copy, "id" | "displate_id">;
 /** "No. 127 of 1,000 · Sealed · Box · Certificate": what's known about a copy. */
 export function copySummary(
   c: Pick<SharedCopy, "copy_no" | "condition" | "has_box" | "has_certificate">,
-  runSize: number,
+  runSize: number | null,
 ): string {
   return [
-    c.copy_no && `No. ${c.copy_no.toLocaleString("en-US")} of ${runSize.toLocaleString("en-US")}`,
+    c.copy_no && `No. ${c.copy_no.toLocaleString("en-US")}${runSize ? ` of ${runSize.toLocaleString("en-US")}` : ""}`,
     c.condition && CONDITION_LABEL[c.condition],
     c.has_box === true && "Box",
     c.has_box === false && "No box",

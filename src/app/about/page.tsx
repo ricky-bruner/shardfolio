@@ -133,8 +133,8 @@ export default async function AboutPage() {
                 trading.
               </p>
               <p>
-                It covers Displate&rsquo;s Limited and Ultra Limited Editions too: full-size Displates sold as numbered
-                runs. They have their own page, apart from the shards.
+                It covers Displate&rsquo;s Limited and Ultra Limited Editions too, and the light-up Luminos: full-size
+                Displates sold as numbered runs. They have their own page, apart from the shards.
               </p>
               <p>
                 It&rsquo;s free, and it never sells anything: deals happen between collectors, on their terms.

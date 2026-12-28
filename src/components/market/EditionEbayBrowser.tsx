@@ -14,9 +14,10 @@ import { isFrom, ShipsFromSelect, useShipsFrom } from "./ShipsFrom";
 
 type Sort = "newest" | "low" | "high" | "ending";
 const TIERS: { value: EditionTier | "all"; label: string }[] = [
-  { value: "all", label: "LE & ULE" },
+  { value: "all", label: "All" },
   { value: "standard", label: TIER_SHORT.standard },
   { value: "ultra", label: TIER_SHORT.ultra },
+  { value: "lumino", label: TIER_SHORT.lumino },
 ];
 const GROUP = `${CHIPS_FROM_SM} max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-surface p-1 [scrollbar-width:none]`;
 const PAGE = 60;

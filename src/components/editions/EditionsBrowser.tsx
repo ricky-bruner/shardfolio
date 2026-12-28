@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
 import { BandStat, PageBand } from "@/components/PageBand";
-import { type Edition, type EditionTier, editionName, editionYear } from "@/lib/editions";
+import { type Edition, type EditionTier, editionName, editionYear, runOrder } from "@/lib/editions";
 import { loadEditionOffers } from "@/lib/editionOffers";
 import { timeAgo } from "@/lib/ideas";
 import { formatUsd } from "@/lib/market";
@@ -85,7 +85,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
     const by: Record<Sort, (a: Edition, b: Edition) => number> = {
       new: (a, b) => b.released_at.localeCompare(a.released_at),
       old: (a, b) => a.released_at.localeCompare(b.released_at),
-      small: (a, b) => a.run_size - b.run_size || b.released_at.localeCompare(a.released_at),
+      small: (a, b) => runOrder(a) - runOrder(b) || b.released_at.localeCompare(a.released_at),
     };
     return list.sort(by[sort]);
   }, [editions, q, tier, maker, year, sale, sort, offers]);
@@ -106,8 +106,8 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       <PageBand className="py-6 sm:py-10 md:py-14">
         <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
         <p className="mt-3 max-w-xl text-white/60">
-          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of. Each is sold as a numbered run
-          with special finishes.
+          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos. Each is
+          sold as a numbered run with special finishes.
         </p>
         <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
           <BandStat value={editions.length} label="Editions" />
@@ -232,6 +232,9 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
                 </Chip>
                 <Chip active={tier === "ultra"} onClick={() => setTier("ultra")}>
                   Ultra
+                </Chip>
+                <Chip active={tier === "lumino"} onClick={() => setTier("lumino")}>
+                  Lumino
                 </Chip>
               </div>
               {filtered && (

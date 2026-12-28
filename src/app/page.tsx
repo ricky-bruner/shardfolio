@@ -18,7 +18,7 @@ export default async function HomePage() {
   const out = sets.filter((s) => !s.unreleased);
   const coming = sets.filter((s) => s.unreleased);
   const drops = new Map(out.map((s) => [s.dropTypeCode, s.dropType]));
-  const ultra = editions.filter((e) => e.tier === "ultra").length;
+  const tiers = (t: Edition["tier"]) => editions.filter((e) => e.tier === t).length;
 
   return (
     <main>
@@ -57,7 +57,7 @@ export default async function HomePage() {
           <Door
             title="Limited Editions"
             text="Full-size Displates sold as numbered runs, with special finishes like 3D print, foil and glow in the dark."
-            count={`${editions.length - ultra} Limited and ${ultra} Ultra Limited`}
+            count={`${tiers("standard")} Limited, ${tiers("ultra")} Ultra Limited and ${tiers("lumino")} Lumino`}
             href={EDITIONS_PATH}
             action="Browse Limited Editions"
             art={<EditionFan editions={pickEditions(editions)} className="h-56 sm:h-72" />}

@@ -11,7 +11,7 @@ import {
   matchEditionListing,
   removeEditionAlias,
 } from "@/lib/editionListings";
-import { type Edition, editionName, getEditions } from "@/lib/editions";
+import { type Edition, editionName, editionRun, getEditions } from "@/lib/editions";
 import { EbayReview } from "./EbayReview";
 import { SyncStatusPanel } from "./SyncStatusPanel";
 
@@ -24,7 +24,7 @@ const pill = (on: boolean) =>
 
 const viewOf = (l: EditionReviewListing): Exclude<View, "nicknames"> =>
   l.displate_id !== null ? "matched" : l.decided ? "ignored" : "unmatched";
-const label = (e: Edition) => `${e.maker_name} · ${editionName(e)} (${e.run_size.toLocaleString("en-US")} made)`;
+const label = (e: Edition) => `${e.maker_name} · ${editionName(e)} (${editionRun(e)})`;
 
 /** The admin page's eBay tab: how the sync is doing, then its matches for shards or for Limited Editions. */
 export function EbayAdmin() {

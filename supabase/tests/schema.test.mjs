@@ -1519,12 +1519,25 @@ const due = async () => (await db.query(`select array_agg(displate_id::int) ids 
 {
   const r = (await db.query(`select * from public.editions order by released_at, displate_id`)).rows;
   const tail = r.find((e) => e.title === 'Tail of the Past');
-  ok('the removed editions are in, with their art', r.length === 20 && r.every((e) => e.by_hand && e.page_gone && e.image_url && e.size_code === (e.tier === 'ultra' ? 'L' : 'M')));
+  const gone = r.filter((e) => e.by_hand && e.tier !== 'lumino');
+  const lum = r.filter((e) => e.tier === 'lumino');
+  const fair = r.filter((e) => e.event);
+  ok('the removed editions are in, with their art', gone.length === 20 && gone.every((e) => e.page_gone && e.image_url && e.size_code === (e.tier === 'ultra' ? 'L' : 'M')));
   ok('released at midnight in Poland', tail.run_size === 500 && new Date(tail.released_at).toISOString() === '2024-01-03T23:00:00.000Z' && r[0].photos.length === 8, JSON.stringify(tail));
+  ok('the 15 Luminos too, two with a run', r.length === 40 && lum.length === 15 && lum.every((e) => e.by_hand && e.page_gone && e.photos.length === 6 && e.glow_photo === e.photos[0] && !e.features.some((f) => /cop(y|ies)/.test(f)))
+    && lum.filter((e) => e.run_size).map((e) => e.run_size).sort().join() === '1111,500', JSON.stringify(lum.map((e) => [e.title, e.run_size])));
+  ok('and the event exclusives, for the sync to look after', fair.length === 4 && fair.every((e) => e.tier === 'standard' && !e.by_hand && !e.page_gone && e.run_size === 1000));
+  ok('a new database still fills itself', (await plan()).fill === true);
 }
 await db.exec(`delete from public.editions`);
 await as('service_role');
 ok('the first run fills and looks for editions', JSON.stringify(await plan()) === '{"fill":true,"discover":true,"rebuild":false}');
+await saveEd({ displate_id: 7000009, event: 'Anime Expo 2025' });
+await saveEd({ displate_id: 7000009, event: null });
+await asOwner();
+ok('the event stays with it', (await db.query(`select event from public.editions where displate_id = 7000009`)).rows[0].event === 'Anime Expo 2025');
+await db.exec(`delete from public.editions`);
+await as('service_role');
 ok('found editions are queued once', (await db.query(`select public.queue_editions(array[7154557, 7154557, 5, 9]) n`)).rows[0].n === 3
   && (await db.query(`select public.queue_editions(array[5]) n`)).rows[0].n === 0);
 ok('newest waiting first', JSON.stringify(await due()) === '[7154557,9,5]', JSON.stringify(await due()));
@@ -1658,6 +1671,18 @@ await as('authenticated', ADMIN);
 await handErr('not twice', { title: 'tail of the past' }, 'already');
 await handErr('nor from the future', { title: 'Later', released: '2999-01-01' }, 'future');
 await handErr('nor without a run', { title: 'Later', run_size: null }, 'how many');
+await handErr('nor of an unknown kind', { title: 'Later', tier: 'mega' }, 'Lumino');
+{
+  const lumArt = 'https://cdn.displate.com/static.displate.com/560x784/lumino/2024-10-18/a_b.jpg';
+  const id = await hand({ title: 'Order 66', tier: 'lumino', run_size: null, image_url: lumArt });
+  const l = await one(id);
+  ok('but a Lumino may have none', l.run_size === null && l.size_code === 'M' && l.image_url === lumArt);
+  await db.exec(`insert into public.user_editions (user_id, displate_id, copy_no) values ('${ADMIN}', ${id}, 1500)`);
+  ok('and any copy number', true);
+  await asOwner();
+  await db.exec(`delete from public.user_editions where displate_id = ${id}; delete from public.editions where displate_id = ${id}`);
+  await as('authenticated', ADMIN);
+}
 await handErr('nor under a number already here', { title: 'Later', displate_id: 7000001 }, 'already');
 ok('a known Displate number is kept', (await hand({ title: 'Tiger Dreams', displate_id: 4591243 })) === 4591243);
 ok('the next without one follows on', (await hand({ title: 'The Phoenix', tier: 'ultra' })) === 9000000002 && Number((await one(9000000002)).long_cm) === 67.5);

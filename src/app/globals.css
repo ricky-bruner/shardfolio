@@ -377,19 +377,19 @@ body {
   mix-blend-mode: multiply;
   background: var(--tint);
 }
-.edition-lamp[data-lamp="glow"] > img {
+.edition-lamp[data-lamp="glow"] > :not(div) {
   filter: brightness(0.2) saturate(0.5);
 }
-.edition-lamp[data-lamp="glow"] > div > img {
+.edition-lamp[data-lamp="glow"] > div > * {
   filter: grayscale(1) brightness(0.85) contrast(1.75) brightness(0.9);
 }
 .edition-lamp[data-lamp="uv"] {
   --tint: #d9b8ff;
 }
-.edition-lamp[data-lamp="uv"] > img {
+.edition-lamp[data-lamp="uv"] > :not(div) {
   filter: grayscale(0.6) brightness(0.5) sepia(1) hue-rotate(215deg) saturate(4);
 }
-.edition-lamp[data-lamp="uv"] > div > img {
+.edition-lamp[data-lamp="uv"] > div > * {
   filter: contrast(1.7) saturate(3.5) brightness(0.8);
 }
 

@@ -20,10 +20,15 @@ export type Edition = {
   orientation: "portrait" | "landscape";
   price_cents: number | null;
   currency: string | null;
+  /** Where it was sold, when it wasn't sold online: "Anime Expo 2025". */
+  event: string | null;
   features: string[];
   image_url: string;
   photos: string[];
 };
+
+// Conventions Displate has sold editions at, or might, as its texts name them.
+const EVENTS = /san diego comic[- ]con|new york comic con|anime expo|star wars celebration|dreamhack|gamescom|twitchcon|mcm comic con|pax (?:east|west)/i;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
@@ -45,7 +50,9 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
 
   const title = text(g.title, 200);
   if (!title) throw new Error("no title");
-  const tier = g.type;
+  // An event exclusive is a Limited Edition sold at a convention instead of online.
+  const atEvent = g.type === "event_exclusive";
+  const tier = atEvent ? "standard" : g.type;
   if (tier !== "standard" && tier !== "ultra") throw new Error(`unknown type "${text(g.type, 40)}"`);
   const run = whole(g.size);
   if (!run || run < 1) throw new Error("no run size");
@@ -54,6 +61,8 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
   const released = when(g.startDate);
   if (!released) throw new Error("no release date");
   const ends = when(g.endDate);
+  const where = atEvent ? EVENTS.exec(text(obj(g.texts).main, 2000))?.[0] : null;
+  const event = atEvent ? (where ? `${where} ${new Date(released).getUTCFullYear()}` : "an event") : null;
 
   const author = obj(g.author);
   const maker = text(author.name, 160) || text(author.nick, 80);
@@ -116,6 +125,7 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
       orientation: g.orientation === "horizontal" ? "landscape" : "portrait",
       price_cents: priced ? cents : null,
       currency: priced ? currency : null,
+      event,
       features: list(obj(g.texts).features)
         .map((f) => text(f, 80))
         .filter(Boolean)

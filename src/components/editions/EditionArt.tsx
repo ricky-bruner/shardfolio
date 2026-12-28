@@ -2,7 +2,7 @@
 
 import { type CSSProperties, useEffect, useState } from "react";
 import { editionLamps, editionLights, glowTint, type Lamp } from "@/lib/edition-finishes";
-import { type Edition, editionImage, editionName } from "@/lib/editions";
+import { type Edition, editionImage, editionName, photoArt } from "@/lib/editions";
 import { EditionImg } from "./EditionImg";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
@@ -19,6 +19,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
   const [missing, setMissing] = useState(!e.image_url);
   const name = editionName(e);
   const { glow, uv } = editionLamps(e);
+  const lumino = e.tier === "lumino";
   const lamps: Lamp[] = [...(glow ? (["glow"] as const) : []), ...(uv ? (["uv"] as const) : [])];
 
   const photo = lamp && (lamp === "glow" ? e.glow_photo : e.uv_photo);
@@ -57,7 +58,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
       />
       <div className={`relative ${lamp ? "z-50" : ""}`}>
         <a
-          href={editionImage(e, "full") ?? undefined}
+          href={photoArt(e)?.url ?? editionImage(e, "full") ?? undefined}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${name}: see the art full size`}
@@ -67,7 +68,8 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
           <div className={`relative shadow-[0_20px_60px_rgb(0_0_0/0.5)] ${PLATE_LEAN}`}>
             <EditionImg edition={e} alt={name} eager onMissing={() => setMissing(true)} className="block w-full" />
             <PlateLights lights={editionLights(e.features, 4)} />
-            {glow && (
+            {/* Glow ink. A Lumino has lights: its art just stays bright in the dark. */}
+            {glow && !lumino && (
               <div aria-hidden="true" className="edition-lamp" data-lamp="glow" data-on={lamp === "glow"} style={{ "--tint": glowTint(e.features) } as CSSProperties}>
                 <Art edition={e} />
                 <div>
@@ -97,7 +99,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
                   lamp === l ? "border-white bg-white text-ink" : "border-white/30 text-white hover:border-white/60"
                 }`}
               >
-                {LAMP_LABEL[l]}
+                {lumino && l === "glow" ? "Lit up" : LAMP_LABEL[l]}
               </button>
             ))}
           </div>
@@ -113,7 +115,7 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={photo}
-              alt={`${name} ${lamp === "glow" ? "glowing in the dark" : "under a blacklight"}`}
+              alt={`${name} ${lamp !== "glow" ? "under a blacklight" : lumino ? "with its lights on" : "glowing in the dark"}`}
               referrerPolicy="no-referrer"
               className="block aspect-square w-full object-contain"
             />
@@ -126,10 +128,4 @@ export function EditionArt({ edition: e }: { edition: Edition }) {
 }
 
 /** The same picture again, for the glow and blacklight layers over it. */
-function Art({ edition }: { edition: Edition }) {
-  return (
-    // Plain <img>: the art stays on Displate's CDN.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={editionImage(edition) ?? undefined} alt="" referrerPolicy="no-referrer" className="block w-full" />
-  );
-}
+const Art = ({ edition }: { edition: Edition }) => <EditionImg edition={edition} eager className="block w-full" />;

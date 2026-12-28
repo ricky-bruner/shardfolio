@@ -8,6 +8,7 @@ import type { CatalogShard } from "@/lib/catalog";
 import { byFavoriteRank, type Holding } from "@/lib/collection";
 import { SHOWCASE_SIZE } from "@/lib/collectionStats";
 import type { CollectorCard } from "@/lib/collector";
+import { runOrder } from "@/lib/editions";
 import { useEditionsById, useMyEditions } from "@/lib/myEditions";
 import { supabase } from "@/lib/supabase";
 import { CollectorTile } from "./community/CommunityBrowser";
@@ -99,7 +100,7 @@ export function CollectorCardEditor({
     edition_count: editions.length,
     edition_showcase_ids: editions
       .flatMap((id) => editionsById?.get(id) ?? [])
-      .sort((a, b) => Number(b.tier === "ultra") - Number(a.tier === "ultra") || a.run_size - b.run_size)
+      .sort((a, b) => Number(b.tier === "ultra") - Number(a.tier === "ultra") || runOrder(a) - runOrder(b))
       .slice(0, 3)
       .map((e) => e.displate_id),
   };

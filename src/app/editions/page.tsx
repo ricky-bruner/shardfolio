@@ -5,7 +5,7 @@ import { getEditions } from "@/lib/editions";
 export const metadata: Metadata = {
   title: "Limited Editions",
   description:
-    "Every Limited and Ultra Limited Edition Displate: run sizes, release dates, special finishes and what's on sale now.",
+    "Every Limited and Ultra Limited Edition Displate, and every Lumino: run sizes, release dates, special finishes and what's on sale now.",
 };
 
 export default async function EditionsPage() {

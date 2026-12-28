@@ -45,6 +45,9 @@ ok('other current drops', JSON.stringify(read({}, { active: [{ artworkId: 5 }, {
 throws('a page without data', () => parseEditionPage('<html></html>', 42), /no page data/);
 throws('another edition', () => parseEditionPage(page(), 43), /no edition/);
 throws('an unknown type', () => read({ type: 'mega' }), /unknown type "mega"/);
+const fair = (main) => read({ type: 'event_exclusive', texts: { main } }).edition;
+ok('an event exclusive is an LE, with its event', fair('Available in our booth SH1008, Anime Expo, 3-6 July').tier === 'standard' && fair('At Anime Expo, 3-6 July').event === 'Anime Expo 2026'
+  && fair('From the Outer Rim to San Diego Comic-Con 2025').event === 'San Diego Comic-Con 2026' && fair('Come see us').event === 'an event' && e.event === null);
 throws('no run size', () => read({ size: null }), /run size/);
 throws('an odd image path', () => read({ images: { artwork: { coreUrl: '../x?y' } } }), /image/);
 ok('sitemaps', parseSitemapIndex('<loc>https://sitemaps.displate.com/sitemap-products-limited-2021-01-1.xml</loc><loc>https://sitemaps.displate.com/sitemap-products-limited-2020-04-1.xml</loc><loc>https://evil.example/a.xml</loc>').join().endsWith('2021-01-1.xml')

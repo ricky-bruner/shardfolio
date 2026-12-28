@@ -296,8 +296,8 @@ Limited Editions, My Collection, Community, Marketplace.
 
 ## Limited Editions
 
-Limited and Ultra Limited Edition Displates are kept apart from shards: they
-are numbered runs with no rarity or sets, and mixing them in would muddy
+Limited and Ultra Limited Edition Displates, and Luminos, are kept apart from
+shards: they are numbered runs with no rarity or sets, and mixing them in would muddy
 totals, progress and trade matching.
 
 - **Source:** Displate's public sitemaps and edition pages, read by the
@@ -321,6 +321,17 @@ totals, progress and trade matching.
   `EditionImg` shows a plain plate with the name: we don't link to copies
   elsewhere. Without a known Displate number they
   get one from 9000000001 up. `released_to` says how much of the date is known.
+- **Luminos** (tier `lumino`) are Displate's light-up plates from 2023 and
+  2024. All 15 came from the Internet Archive's copies of their pages
+  (`20270211000000_luminos_and_exclusives.sql`), since Displate no longer has
+  any. They're the only tier whose `run_size` may be empty: Displate gave a
+  number for two of them, and we don't guess the rest. They sit with the
+  Limited Editions, but don't count toward LE or ULE totals or achievements.
+  The eBay matcher keeps them apart: only a title saying "Lumino" is one.
+- **Event exclusives** are LEs sold at a convention instead of online, named in
+  `event`. Displate still has their pages, so the sync reads them. Its art for
+  the 2025 ones is blurred, so `photoArt` shows the plate out of its first
+  photo instead.
 - **Admins correct, never edit facts:** `display_name`, series, hiding and the
   picked photos are the only columns they can write. The sync leaves those
   alone, except to clear a picked photo that Displate has taken down.

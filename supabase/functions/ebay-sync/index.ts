@@ -24,7 +24,7 @@ import { editionMatcher, looksLikeEdition, type MatchEdition } from "./editions.
 import { matcher, type MatchShard } from "./match.ts";
 
 const QUERIES = ["displate shard", "displate shards"];
-const EDITION_QUERIES = ["displate limited"];
+const EDITION_QUERIES = ["displate limited", "displate lumino"];
 /** How else sellers there say "limited". */
 const LOCAL_LIMITED: Record<string, string> = {
   EBAY_DE: "displate limitiert",
@@ -293,7 +293,7 @@ async function syncEditions(db: Db, token: string, usd: Usd, started: string, dr
     const [{ data: editions, error: e1 }, { data: aliases, error: e2 }, { data: manual, error: e3 }] = await Promise.all([
       db
         .from("editions")
-        .select("displate_id, title, display_name, maker_name, licensed, run_size")
+        .select("displate_id, title, display_name, tier, maker_name, licensed, run_size")
         .eq("hidden", false)
         .neq("status", "upcoming"),
       db.from("edition_aliases").select("displate_id, alias"),
@@ -329,7 +329,7 @@ async function syncEditions(db: Db, token: string, usd: Usd, started: string, dr
     }
     const matched = rows.filter((r) => r.displate_id !== null).length;
     if (dryRun) {
-      const names = new Map(catalog.map((e) => [e.displate_id, `${e.maker_name} / ${e.display_name ?? e.title} (/${e.run_size})`]));
+      const names = new Map(catalog.map((e) => [e.displate_id, `${e.maker_name} / ${e.display_name ?? e.title} (/${e.run_size ?? "?"})`]));
       return {
         listings: rows.length,
         matched,

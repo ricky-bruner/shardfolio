@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import { supabase } from "./supabase";
 
 /**
- * Limited and Ultra Limited Edition Displates: numbered runs, apart from
- * shards. The `edition-sync` function reads the facts from Displate's public
+ * Limited and Ultra Limited Edition Displates, and Luminos (the light-up
+ * ones): numbered runs, apart from shards. The `edition-sync` function reads the facts from Displate's public
  * pages; admins only correct names, series and hiding, and add the ones whose
  * page Displate has taken down. Those are still owned, wanted and traded.
  */
-export type EditionTier = "standard" | "ultra";
+export type EditionTier = "standard" | "ultra" | "lumino";
 export type EditionStatus = "upcoming" | "active" | "sold_out" | "ended";
 
 export type Edition = {
@@ -18,7 +18,8 @@ export type Edition = {
   maker_name: string;
   maker_nick: string | null;
   licensed: boolean;
-  run_size: number;
+  /** Null for most Luminos: Displate rarely said how many it made. */
+  run_size: number | null;
   amount_left: number;
   status: EditionStatus;
   released_at: string;
@@ -37,6 +38,8 @@ export type Edition = {
   by_hand: boolean;
   /** How much of released_at is known. */
   released_to: "day" | "month" | "year";
+  /** The convention it was sold at, for one not sold online ("an event" when unnamed). */
+  event: string | null;
   /** Displate's photos of it. Only loaded for admins; null until its page is read for them. */
   photos?: string[] | null;
   /** The photo showing it glow, or under a blacklight. "" = an admin says it doesn't. */
@@ -52,13 +55,25 @@ export type Edition = {
 const BASIC_COLUMNS =
   "displate_id, title, display_name, tier, maker_name, maker_nick, licensed, run_size, amount_left, status, released_at, " +
   "ends_at, long_cm, short_cm, orientation, price_cents, currency, features, image_url, series_id, series_no, hidden, " +
-  "checked_at, glow_photo, uv_photo, series:edition_series(name)";
+  "checked_at, glow_photo, uv_photo, page_gone, by_hand, released_to, series:edition_series(name)";
 
-const COLUMNS = `${BASIC_COLUMNS}, page_gone, by_hand, released_to`;
+const COLUMNS = `${BASIC_COLUMNS}, event`;
 
-export const TIER_LABEL: Record<EditionTier, string> = { standard: "Limited Edition", ultra: "Ultra Limited Edition" };
+export const TIER_LABEL: Record<EditionTier, string> = {
+  standard: "Limited Edition",
+  ultra: "Ultra Limited Edition",
+  lumino: "Lumino",
+};
 /** Short enough for a tag on the art. */
-export const TIER_SHORT: Record<EditionTier, string> = { standard: "LE", ultra: "ULE" };
+export const TIER_SHORT: Record<EditionTier, string> = { standard: "LE", ultra: "ULE", lumino: "Lumino" };
+/** The shards' rarity tag to borrow: dark like a common, gold like an ultra-rare, bright like a rare. */
+export const TIER_TAG: Record<EditionTier, string> = { standard: "C", ultra: "U", lumino: "R" };
+
+/** "500 made", or that nobody but Displate knows. */
+export const editionRun = (e: Pick<Edition, "run_size">) =>
+  e.run_size ? `${e.run_size.toLocaleString("en-US")} made` : "run not published";
+/** For sorting by run: unknown ones last. */
+export const runOrder = (e: Pick<Edition, "run_size">) => e.run_size ?? 1e9;
 
 export const EDITIONS_PATH = "/editions/";
 export const editionPath = (id: number) => `/editions/${id}/`;
@@ -103,7 +118,7 @@ export function editionStatus(e: Pick<Edition, "status" | "amount_left" | "run_s
     case "upcoming":
       return `Coming ${editionDate(e.released_at)}`;
     case "active":
-      return `${e.amount_left.toLocaleString("en-US")} of ${e.run_size.toLocaleString("en-US")} left`;
+      return `${e.amount_left.toLocaleString("en-US")} of ${e.run_size?.toLocaleString("en-US") ?? "?"} left`;
     case "sold_out":
       return "Sold out";
     case "ended":
@@ -121,11 +136,52 @@ export const editionImage = (e: Pick<Edition, "image_url">, size: "small" | "med
     ? e.image_url
     : e.image_url.replace(/(static\.displate\.com\/)\d+x\d+\//, `$1${size === "small" ? "280x392" : "2880x4032"}/`);
 
+/**
+ * Displate only ever published a blurred "Event exclusive" picture as these
+ * ones' art, but its first photo of each shows the plate straight on. So the
+ * part of that photo with the plate on it stands in: where it is, in the
+ * photo's 1200 pixels.
+ */
+const PHOTO_ART: Record<number, { photo: string; x: number; y: number; w: number; h: number }> = {
+  // Majin Vegeta
+  8132725: {
+    photo: "limited/2025-06-25/ad2559883584aa0e48e7e701cb0e789a_99e1e0bd1df86093962095905f321172",
+    x: 274, y: 62, w: 653, h: 914,
+  },
+  // The Legend of Goku
+  8132817: {
+    photo: "limited/2025-06-26/d928e94431b366a66985325c0b13cf14_3458da007378d2a6ddfc58f6206a4700",
+    x: 274, y: 62, w: 653, h: 914,
+  },
+  // Flames of Marineford
+  8132825: {
+    photo: "limited/2025-06-26/9ec639241e5709fe3a4bc43ba4fe44bd_6e87af2c22124602c67d728cb192624c",
+    x: 153, y: 281, w: 894, h: 639,
+  },
+  // The Mandalorian
+  8132834: {
+    photo: "limited/2025-07-11/d57419b586a627542c3b93a147ae5abd_651c690ef8c37268661a7f1e4033be33",
+    x: 295, y: 66, w: 610, h: 851,
+  },
+};
+export function photoArt(e: Pick<Edition, "displate_id">) {
+  const p = PHOTO_ART[e.displate_id];
+  if (!p) return null;
+  const pct = (n: number) => `${(n * 100).toFixed(3)}%`;
+  return {
+    url: `https://cdn.displate.com/static.displate.com/1200x1200/${p.photo}.jpg`,
+    /** Places the whole photo so that only the plate shows in its box. */
+    style: { width: pct(1200 / p.w), height: pct(1200 / p.h), left: pct(-p.x / p.w), top: pct(-p.y / p.h) },
+  };
+}
+
 /** Art for a link preview, straight from Displate's CDN (never re-hosted). */
-export const editionPreview = (e: Edition): NonNullable<Metadata["openGraph"]>["images"] | null =>
-  e.image_url
-    ? [{ url: e.image_url, alt: `${editionName(e)}, a Displate ${TIER_LABEL[e.tier]}`, width: 560, height: 784 }]
-    : null;
+export const editionPreview = (e: Edition): NonNullable<Metadata["openGraph"]>["images"] | null => {
+  const alt = `${editionName(e)}, a Displate ${TIER_LABEL[e.tier]}`;
+  const photo = photoArt(e);
+  if (photo) return [{ url: photo.url, alt, width: 1200, height: 1200 }];
+  return e.image_url ? [{ url: e.image_url, alt, width: 560, height: 784 }] : null;
+};
 
 /** Every edition that isn't hidden, newest first. Runs at build time. */
 export async function getEditions(): Promise<Edition[]> {
@@ -138,7 +194,7 @@ export async function getEditions(): Promise<Edition[]> {
       .order("displate_id", { ascending: false })
       .range(0, 4999);
   let { data, error } = await load(COLUMNS);
-  // 42703: the migration for editions off Displate hasn't been run yet. Build without it.
+  // 42703: the migration for event exclusives hasn't been run yet. Build without it.
   if (error?.code === "42703") ({ data, error } = await load(BASIC_COLUMNS));
   if (error) {
     // PGRST205: the editions migration hasn't been run yet. Build without them.
@@ -255,22 +311,22 @@ export async function deleteEditionSeries(id: number): Promise<string | null> {
 /** The number in a Displate edition link (or the bare number). Null when it isn't one. */
 export function parseEditionLink(input: string): number | null {
   const m =
-    /^(?:https?:\/\/)?(?:www\.)?displate\.com\/(?:[a-z-]+\/)?limited-edition\/displate\/(\d{1,12})(?:[/?#].*)?$/i.exec(input.trim()) ??
+    /^(?:https?:\/\/)?(?:www\.)?displate\.com\/(?:[a-z-]+\/)?(?:limited-edition\/displate|lumino)\/(\d{1,12})(?:[/?#].*)?$/i.exec(input.trim()) ??
     /^(\d{1,12})$/.exec(input.trim());
   return m ? Number(m[1]) : null;
 }
 
 /** A picture on Displate's CDN, in the size we keep. Null when it's anywhere else. */
 export function parseEditionArt(input: string): string | null {
-  const m = /^https:\/\/(?:cdn\.displate\.com\/)?static\.displate\.com\/\d+x\d+\/limited\/([A-Za-z0-9_/-]+)\.jpg(?:\?.*)?$/.exec(input.trim());
-  return m ? `https://cdn.displate.com/static.displate.com/560x784/limited/${m[1]}.jpg` : null;
+  const m = /^https:\/\/(?:cdn\.displate\.com\/)?static\.displate\.com\/\d+x\d+\/((?:limited|lumino)\/[A-Za-z0-9_/-]+)\.jpg(?:\?.*)?$/.exec(input.trim());
+  return m ? `https://cdn.displate.com/static.displate.com/560x784/${m[1]}.jpg` : null;
 }
 
 /** What an admin types in for an edition Displate has taken down. */
 export type EditionByHandFacts = Pick<
   Edition,
-  "title" | "maker_name" | "licensed" | "tier" | "released_to" | "orientation" | "image_url"
-> & { run_size: number | null; released: string; sold_out: boolean; displate_id?: number | null };
+  "title" | "maker_name" | "licensed" | "tier" | "run_size" | "released_to" | "orientation" | "image_url"
+> & { released: string; sold_out: boolean; displate_id?: number | null };
 
 /** Add an edition Displate no longer lists, or change the one with this id. */
 export async function saveEditionByHand(facts: EditionByHandFacts, id: number | null = null): Promise<string | null> {

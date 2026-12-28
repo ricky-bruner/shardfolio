@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { EditionImg } from "@/components/editions/EditionImg";
-import { type Edition, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
+import { type Edition, editionName, editionPath, editionRun, TIER_LABEL } from "@/lib/editions";
 import { useAuth } from "@/lib/auth";
 import type { Offer } from "@/lib/collection";
 import { OFFER_LABEL, tidyListingUrl } from "@/lib/market";
@@ -81,7 +81,7 @@ function Copies({ edition: e, onClose }: { edition: Edition; onClose: () => void
             </Link>
           </h2>
           <p className="mt-0.5 text-sm text-muted">
-            {e.maker_name} · {TIER_LABEL[e.tier]}, {e.run_size.toLocaleString("en-US")} made
+            {e.maker_name} · {TIER_LABEL[e.tier]}, {editionRun(e)}
           </p>
         </div>
         <button
@@ -164,8 +164,11 @@ function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; t
     const paid = dollars(form.paid);
     const asking = priced(form.offer) ? dollars(form.asking) : null;
     const listing = priced(form.offer) && form.listing.trim() ? tidyListingUrl(form.listing) : null;
-    if (no !== null && !(Number.isInteger(no) && no >= 1 && no <= e.run_size)) {
-      return setNote({ ok: false, text: `The number should be from 1 to ${e.run_size.toLocaleString("en-US")}.` });
+    if (no !== null && !(Number.isInteger(no) && no >= 1 && no <= (e.run_size ?? 100_000))) {
+      return setNote({
+        ok: false,
+        text: e.run_size ? `The number should be from 1 to ${e.run_size.toLocaleString("en-US")}.` : "That number doesn't look right.",
+      });
     }
     if (paid !== null && !(paid >= 0 && paid <= 1_000_000)) {
       return setNote({ ok: false, text: "The price should be an amount in dollars, like 149 or 149.50." });
@@ -209,7 +212,7 @@ function CopyForm({ copy, edition: e, title }: { copy: Copy; edition: Edition; t
     <form onSubmit={save} aria-label={title} className="rounded-2xl border border-line bg-surface p-4">
       <h3 className="font-semibold">{title}</h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <Field label={`Number (of ${e.run_size.toLocaleString("en-US")})`}>
+        <Field label={e.run_size ? `Number (of ${e.run_size.toLocaleString("en-US")})` : "Number"}>
           <input
             value={form.no}
             onChange={(ev) => set({ no: ev.target.value })}

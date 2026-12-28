@@ -505,9 +505,10 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
     earned: artist.length > 0 && unique > 0 && new Date(input.profile.createdAt).getTime() <= cutoff,
   });
 
-  // Limited Editions
-  const editions = input.editions?.editions ?? [];
-  const copies = input.editions?.copies ?? [];
+  // Limited Editions. Luminos are a product of their own and don't count.
+  const editions = (input.editions?.editions ?? []).filter((e) => e.tier !== "lumino");
+  const counted = new Set(editions.map((e) => e.displate_id));
+  const copies = (input.editions?.copies ?? []).filter((c) => counted.has(c.displate_id));
   const ultras = editions.filter((e) => e.tier === "ultra").length;
   for (const [k] of TUNING.editionTiers) out.set(`editions_${k}`, { earned: editions.length >= k, have: editions.length, need: k });
   for (const [k] of TUNING.ultraTiers) out.set(`ultras_${k}`, { earned: ultras >= k, have: ultras, need: k });
@@ -520,7 +521,7 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
     .map((parts) => ({ have: parts.filter((id) => myEditionIds.has(id)).length, need: parts.length }))
     .sort((a, b) => b.have / b.need - a.have / a.need)[0];
   out.set("edition_series", { earned: !!series && series.have === series.need, have: series?.have, need: series?.need });
-  out.set("small_run", { earned: editions.some((e) => e.run_size <= TUNING.smallRun) });
+  out.set("small_run", { earned: editions.some((e) => (e.run_size ?? Infinity) <= TUNING.smallRun) });
   out.set("low_number", { earned: copies.some((c) => c.copy_no !== null && c.copy_no <= TUNING.lowNumber) });
   out.set("number_one", { earned: copies.some((c) => c.copy_no === 1) });
   out.set("whole_package", { earned: copies.some((c) => c.has_box === true && c.has_certificate === true) });
@@ -538,7 +539,7 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
   out.set("ideas_person", { earned: input.ideaLikes.length > 0 });
   const bestIdea = Math.max(0, ...input.ideaLikes);
   out.set("crowd_pleaser", { earned: bestIdea >= TUNING.ideaLikes, have: bestIdea, need: TUNING.ideaLikes });
-  out.set("open_for_trades", { earned: holdings.some((h) => h.offer) || input.setOffers > 0 || copies.some((c) => c.offer) });
+  out.set("open_for_trades", { earned: holdings.some((h) => h.offer) || input.setOffers > 0 || !!input.editions?.copies.some((c) => c.offer) });
   if (input.others) {
     const me = { spares: new Set(tradeLists(input.holdings).spares), get };
     const matches = input.others.filter((o) => {

@@ -17,6 +17,8 @@ import {
   saveEditionSeries,
   seriesPart,
   suggestSeries,
+  editionRun,
+  TIER_SHORT,
 } from "@/lib/editions";
 import { shortDate } from "@/lib/moderation";
 import { EditionImg } from "@/components/editions/EditionImg";
@@ -207,6 +209,7 @@ function AddEdition({ makers, onDone }: { makers: string[]; onDone: () => void }
         onSubmit={async (ev) => {
           ev.preventDefault();
           const id = parseEditionLink(link);
+          if (/\/lumino\//i.test(link)) return setNote({ ok: false, text: "Displate has no pages for Luminos anymore. Add it by hand below." });
           if (!id) return setNote({ ok: false, text: "Paste a displate.com/limited-edition/displate/… link." });
           setBusy(true);
           const err = await queueEdition(id);
@@ -361,8 +364,8 @@ function EditionRow({
           {e.hidden && <span className="font-normal text-muted"> (hidden)</span>}
         </p>
         <p className="truncate text-xs text-muted">
-          {e.maker_name} · {editionYear(e.released_at)} · {e.tier === "ultra" ? "Ultra" : "Limited"} ·{" "}
-          {e.run_size.toLocaleString("en-US")} made · {editionStatus(e)} ·{" "}
+          {e.maker_name} · {editionYear(e.released_at)} · {TIER_SHORT[e.tier]} ·{" "}
+          {editionRun(e)} · {editionStatus(e)} ·{" "}
           {e.by_hand ? "added by hand" : `${e.page_gone ? "page gone from Displate" : "checked"} ${shortDate(e.checked_at)}`}
         </p>
         {e.display_name && <p className="truncate text-xs text-muted">{e.by_hand ? "Added as" : "On Displate"}: {e.title}</p>}

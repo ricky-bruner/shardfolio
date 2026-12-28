@@ -44,6 +44,10 @@ const catalog = [
   e('Ruby Art', 'Tiger Pond (Silver)', 350, false),
   e('Ruby Art', 'Tiger Pond (Holo)', 350, false),
   e('AlisaZet', 'Stargazer', 500, false),
+  { ...e('Star Wars', 'Order 66', 1111), tier: 'lumino' },
+  { ...e('Cyberpunk 2077', 'Seduced by Night City', null), tier: 'lumino' },
+  { ...e('Marvel', 'Guardians vs Thanos', null), tier: 'lumino' },
+  e('Cyberpunk 2077', 'Night City', 1000),
 ];
 const match = editionMatcher(catalog);
 const name = (id) => catalog.find((x) => x.displate_id === id)?.title ?? null;
@@ -97,6 +101,13 @@ const cases = [
   ['Displate - Ultra Limited Edition - Ghostly Sails - NEW & SEALED', 'Ghostly Sails'],
   ['Displate Limited Edition The Joker Star Wars', null],
   ['Lumino Displate Limited Edition The Dark Side Star Wars', null],
+  // Luminos only when the title says so, and never anything else then.
+  ['Displate Lumino Limited Edition Order 66 Star Wars OLED', 'Order 66'],
+  ['Displate Lumino - Seduced by Night City - Cyberpunk 2077 Light Up Poster', 'Seduced by Night City'],
+  ['Displate LUMINO Guardians vs Thanos #12/400 Marvel', 'Guardians vs Thanos'],
+  ['Displate Limited Edition Order 66 Star Wars', null],
+  ['Displate Lumino Limited Edition Cyberpunk 2077 Night City X/1000', null],
+  ['Displate Limited Edition Cyberpunk 2077 Night City X/1000', 'Night City'],
   ['Displate Shard Limited Drop The Joker Batman', null],
   ['Displate Star Wars The Dark Side metal poster', null],
   ['The Dark Side Star Wars Limited Edition poster 5/1500', null],

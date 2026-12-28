@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { type Edition, editionImage, editionName } from "@/lib/editions";
+import { type Edition, editionImage, editionName, photoArt } from "@/lib/editions";
 
 /**
  * An edition's art, straight from Displate's CDN. Where there is none, because
@@ -16,7 +16,7 @@ export function EditionImg({
   eager = false,
   onMissing,
 }: {
-  edition: Pick<Edition, "image_url" | "title" | "display_name" | "maker_name" | "orientation">;
+  edition: Pick<Edition, "displate_id" | "image_url" | "title" | "display_name" | "maker_name" | "orientation">;
   size?: "small" | "medium" | "full";
   alt?: string;
   /** Sizes both the picture and the stand-in, which keeps a plate's shape. */
@@ -25,7 +25,8 @@ export function EditionImg({
   onMissing?: () => void;
 }) {
   const [broken, setBroken] = useState(false);
-  const src = editionImage(e, size);
+  const photo = e.image_url ? photoArt(e) : null;
+  const src = photo?.url ?? editionImage(e, size);
   const fail = () => {
     setBroken(true);
     onMissing?.();
@@ -45,7 +46,7 @@ export function EditionImg({
       </span>
     );
   }
-  return (
+  const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       // A picture can fail before the page is interactive, when onError isn't listening yet.
@@ -58,7 +59,14 @@ export function EditionImg({
       decoding="async"
       referrerPolicy="no-referrer"
       onError={fail}
-      className={className}
+      className={photo ? "absolute max-w-none" : className}
+      style={photo?.style}
     />
+  );
+  if (!photo) return img;
+  return (
+    <span className={`relative block overflow-hidden ${e.orientation === "landscape" ? "aspect-[7/5]" : "aspect-[5/7]"} ${className}`}>
+      {img}
+    </span>
   );
 }

@@ -49,7 +49,7 @@ export function EditionByHand({
         const number = link.trim() ? parseEditionLink(link) : null;
         if (link.trim() && !number) return setError("That isn't a Displate edition link or number. Leave it empty if you don't know it.");
         const image_url = art.trim() ? parseEditionArt(art) : null;
-        if (art.trim() && !image_url) return setError("The picture has to be a static.displate.com/…/limited/… link. We don't use copies from anywhere else.");
+        if (art.trim() && !image_url) return setError("The picture has to be a static.displate.com/…/limited/… or …/lumino/… link. We don't use copies from anywhere else.");
         setBusy(true);
         const err = await saveEditionByHand({ ...f, image_url, displate_id: number }, e?.displate_id);
         setBusy(false);
@@ -86,11 +86,12 @@ export function EditionByHand({
           <select value={f.tier} onChange={(ev) => set({ tier: ev.target.value as Edition["tier"] })} className={SELECT}>
             <option value="standard">Limited Edition (LE)</option>
             <option value="ultra">Ultra Limited Edition (ULE)</option>
+            <option value="lumino">Lumino</option>
           </select>
         </Field>
-        <Field label="How many were made">
+        <Field label={f.tier === "lumino" ? "How many were made, if known" : "How many were made"}>
           <input
-            required
+            required={f.tier !== "lumino"}
             type="number"
             min={1}
             max={100000}

@@ -17,11 +17,13 @@ import {
   editionName,
   editionPreview,
   editionPrice,
+  editionRun,
   EDITIONS_PATH,
   editionSize,
   getEditions,
   TIER_LABEL,
   TIER_SHORT,
+  TIER_TAG,
 } from "@/lib/editions";
 import { shareMetadata } from "@/lib/share";
 
@@ -44,7 +46,7 @@ export async function generateMetadata(props: PageProps<"/editions/[id]">, paren
   if (!e) return {};
   return shareMetadata(
     `${editionName(e)} · ${e.maker_name}`,
-    `Displate ${TIER_LABEL[e.tier]}, ${e.run_size.toLocaleString("en-US")} made, released ${editionDate(e.released_at, e.released_to)}.`,
+    `Displate ${TIER_LABEL[e.tier]}, ${editionRun(e)}, released ${editionDate(e.released_at, e.released_to)}.`,
     editionPreview(e),
     (await parent).openGraph?.images,
   );
@@ -65,8 +67,9 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
   const more = editions.filter((x) => x.maker_name === e.maker_name && x !== e && !series.includes(x)).slice(0, 5);
   const facts: [string, React.ReactNode][] = [
     ["Tier", TIER_LABEL[e.tier]],
-    ["Run", `${e.run_size.toLocaleString("en-US")} numbered copies`],
+    ["Run", e.run_size ? `${e.run_size.toLocaleString("en-US")} numbered copies` : "Numbered, but Displate didn't publish how many"],
     ["Released", editionDate(e.released_at, e.released_to)],
+    ["Sold at", e.event && `${e.event[0].toUpperCase()}${e.event.slice(1)}, not online`],
     ["Size", editionSize(e)],
     ["Store price", editionPrice(e)],
     ["Series", e.series && (e.series_no ? `${e.series.name}, no. ${e.series_no}` : e.series.name)],
@@ -98,7 +101,7 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
                 aria-hidden="true"
                 title={TIER_LABEL[e.tier]}
                 className="rarity-tag !static ml-1 inline-block align-[0.39em] font-sans !text-base !leading-[1.2] !tracking-normal outline outline-1 outline-white/30 sm:align-[0.53em] sm:!text-lg sm:!leading-[1.2]"
-                data-rarity={e.tier === "ultra" ? "U" : "C"}
+                data-rarity={TIER_TAG[e.tier]}
               >
                 {TIER_SHORT[e.tier]}
               </span>

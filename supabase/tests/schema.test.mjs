@@ -862,6 +862,14 @@ await errs('a place is four numbers', `update public.profiles set wall_spots = '
 await errs('places are on the wall', `update public.profiles set wall_spots = '{3000,1289,1,-400,600,100}' where id = '${ALICE}'`, 'check');
 await errs('places have no gaps', `update public.profiles set wall_spots = '{3000,1289,1,null,600,100}' where id = '${ALICE}'`, 'check');
 await errs('no more places than plates', `update public.profiles set wall_spots = array(select generate_series(1, 102)::bigint) where id = '${ALICE}'`, 'check');
+await db.exec(`update public.profiles set wall_gap = 0 where id = '${ALICE}'`);
+ok('collectors set the gap in a row', (await db.query(`select wall_gap from public.profiles where id = '${ALICE}'`)).rows[0].wall_gap === 0);
+await errs('a gap is 40 cm at most', `update public.profiles set wall_gap = 41 where id = '${ALICE}'`, 'check');
+await errs('and never less than none', `update public.profiles set wall_gap = -1 where id = '${ALICE}'`, 'check');
+await db.exec(`update public.profiles set wall_lines = '{7154557,2,0,1}' where id = '${ALICE}'`);
+ok('collectors set the lines of a row', (await db.query(`select wall_lines from public.profiles where id = '${ALICE}'`)).rows[0].wall_lines.length === 4);
+await errs('no more lines than plates', `update public.profiles set wall_lines = array(select generate_series(1, 48)::bigint) where id = '${ALICE}'`, 'check');
+await errs('lines have no gaps', `update public.profiles set wall_lines = '{1,null}' where id = '${ALICE}'`, 'check');
 await errs('rooms are tidy names', `update public.profiles set wall_room = 'url(x)' where id = '${ALICE}'`, 'check');
 await errs('so are wall styles', `update public.profiles set wall_style = 'a b' where id = '${ALICE}'`, 'check');
 await as('anon');

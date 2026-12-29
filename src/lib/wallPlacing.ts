@@ -169,3 +169,32 @@ export function settle(wall: Sized, labelOn: (w: number) => number): Sized {
     now = larger;
   }
 }
+
+// Rows: which plates are on which line, saved as their ids with a 0 between lines.
+
+export const packLines = (lines: number[][]) => lines.flatMap((line, i) => (i ? [0, ...line] : line));
+
+export function unpackLines(saved: number[] | null | undefined): number[][] | null {
+  const lines: number[][] = [[]];
+  const seen = new Set<number>();
+  for (const id of (saved ?? []).map(Number)) {
+    if (id === 0) lines.push([]);
+    else if (id > 0 && !seen.has(id)) {
+      seen.add(id);
+      lines[lines.length - 1].push(id);
+    }
+  }
+  const full = lines.filter((line) => line.length);
+  return full.length ? full : null;
+}
+
+/** Puts one beside another, or on a line of its own above line `line`. The rest stay on their lines. */
+export function putInLine(lines: number[][], id: number, to: { beside: number; after: boolean } | { line: number }): number[][] {
+  const next = lines.map((line) => line.filter((x) => x !== id));
+  if ("line" in to) next.splice(to.line, 0, [id]);
+  else {
+    const line = next.find((l) => l.includes(to.beside));
+    line?.splice(line.indexOf(to.beside) + Number(to.after), 0, id);
+  }
+  return next.filter((line) => line.length);
+}

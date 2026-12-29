@@ -360,7 +360,10 @@ totals, progress and trade matching.
   centimetres so an Ultra Limited one is as much bigger as in life. In a
   gallery people drag each plate wherever they like (`wallPlacing.ts`,
   `npm run test:wall`): it snaps into line, and plates never overlap. The other
-  styles have set places, and dragging swaps two plates. Each of those, and the
+  styles have set places, and dragging swaps two plates; in a row it puts one
+  between two others. A long row starts another line until its owner moves something; from
+  then on the lines are theirs (`wall_lines`), and moving a plate changes only
+  the line it leaves and the one it joins. They set the gap too. Each of those, and the
   gallery before anyone moves something, tries a few arrangements and keeps the
   one with the largest plates. Phones show a gallery in rows, the largest first.
   Without picks it shows the rarest; picks no longer owned are skipped. The rooms are

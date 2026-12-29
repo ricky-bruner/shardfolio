@@ -1,6 +1,6 @@
 // Checks how plates hang on a gallery wall: npm run test:wall
 import {
-  clearPlace, isTall, largerWall, packPlacing, settle, smallerWall, snapPlace, unpackPlacing, WIDE_SHAPE,
+  clearPlace, isTall, largerWall, packLines, packPlacing, putInLine, settle, smallerWall, snapPlace, unpackLines, unpackPlacing, WIDE_SHAPE,
 } from '../../src/lib/wallPlacing.ts';
 
 let pass = 0, fail = 0;
@@ -48,6 +48,17 @@ const heap = settle({ w: 206, h: 206 * WIDE_SHAPE, boxes: Array.from({ length: 2
 const label = Math.max(10, (46 * heap.w) / 1136);
 ok('24 in one spot spread out without touching', heap.boxes.length === 24 && apart(heap.boxes, label));
 ok('and all stay on the wall', heap.boxes.every((b) => b.x - b.w / 2 >= -0.01 && b.x + b.w / 2 <= heap.w + 0.01 && b.y - b.h / 2 >= -0.01 && b.y + b.h / 2 + label <= heap.h + 0.01));
+
+const lines = [[1, 2, 3], [4, 5], [6]];
+const is = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got));
+is('lines come back as saved', unpackLines(packLines(lines)), lines);
+is('gaps and repeats in lines are dropped', unpackLines([0, 1, 2, 0, 0, 2, 3, 0]), [[1, 2], [3]]);
+ok('no lines is null', unpackLines(null) === null && unpackLines([0]) === null);
+is('moving one leaves the other lines alone', putInLine(lines, 2, { beside: 4, after: true }), [[1, 3], [4, 2, 5], [6]]);
+is('along its own line', putInLine(lines, 1, { beside: 3, after: true }), [[2, 3, 1], [4, 5], [6]]);
+is('a new line in between', putInLine(lines, 3, { line: 1 }), [[1, 2], [3], [4, 5], [6]]);
+is('a new line at the end', putInLine(lines, 9, { line: 3 }), [[1, 2, 3], [4, 5], [6], [9]]);
+is('an emptied line goes', putInLine(lines, 6, { beside: 1, after: false }), [[6, 1, 2, 3], [4, 5]]);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

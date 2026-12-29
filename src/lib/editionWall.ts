@@ -1,6 +1,6 @@
 import { type Edition, editionRun, runOrder, TIER_LABEL } from "./editions";
 import type { Copy, SharedCopy } from "./myEditions";
-import { type Box, isTall, settle, unpackPlacing } from "./wallPlacing";
+import { type Box, isTall, settle, unpackLines, unpackPlacing } from "./wallPlacing";
 
 // The wall: a collector's Limited Editions hung in a room. Saved on profiles
 // (wall_*). Plates are laid out in centimetres at their real sizes, and the
@@ -14,7 +14,7 @@ const UNPICKED = 12;
 /** `most`: how many a style shows, where that's fewer than a wall holds. */
 export const WALL_STYLES: { value: "gallery" | "row" | "grid" | "shelf" | "spotlight"; label: string; most?: number }[] = [
   { value: "gallery", label: "Gallery" },
-  { value: "row", label: "Row", most: 8 },
+  { value: "row", label: "Row" },
   { value: "grid", label: "Grid" },
   { value: "shelf", label: "Shelf" },
   { value: "spotlight", label: "Spotlight", most: 1 },
@@ -45,7 +45,13 @@ export type WallSettings = {
   wall_nameplates: boolean;
   /** Where each hangs in a gallery (packPlacing), or null for the tidy arrangement. */
   wall_spots: number[] | null;
+  /** Centimetres between plates in a row, or null for ROW_GAP. */
+  wall_gap: number | null;
+  /** The lines of a row (packLines), or null for even ones. */
+  wall_lines: number[] | null;
 };
+export const ROW_GAP = 12;
+export const MOST_GAP = 40;
 
 /** A profile's wall settings, with the standard ones where it has none. */
 export function wallSettings(p: Partial<WallSettings> | null | undefined) {
@@ -55,6 +61,8 @@ export function wallSettings(p: Partial<WallSettings> | null | undefined) {
     room: WALL_ROOMS.find((r) => r.value === p?.wall_room)?.value ?? "plaster",
     nameplates: p?.wall_nameplates ?? true,
     placing: unpackPlacing(p?.wall_spots),
+    lines: unpackLines(p?.wall_lines),
+    gap: Math.min(Math.max(Number(p?.wall_gap ?? ROW_GAP) || 0, 0), MOST_GAP),
   };
 }
 export type Wall = ReturnType<typeof wallSettings>;
@@ -110,6 +118,29 @@ export function plateSize(e: Edition, scale = 1) {
 
 const chunk = <T,>(list: T[], n: number) =>
   Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+/** Fills each line in turn, no wider than it takes to need only `most` of them. */
+function wrap<T extends { w: number }>(list: T[], gap: number, most: number): T[][] {
+  const fill = (width: number) => {
+    const lines: T[][] = [];
+    let used = Infinity;
+    for (const x of list) {
+      if (used + gap + x.w > width + 0.01) {
+        lines.push([]);
+        used = -gap;
+      }
+      lines[lines.length - 1].push(x);
+      used += gap + x.w;
+    }
+    return lines;
+  };
+  // The right width is that of some run of neighbors.
+  const widths = list.flatMap((_, i) => {
+    let w = -gap;
+    return list.slice(i).map((x) => (w += gap + x.w));
+  });
+  const widest = Math.max(...list.map((x) => x.w));
+  return widths.filter((w) => w >= widest).sort((a, b) => a - b).map(fill).find((lines) => lines.length <= most) ?? [list];
+}
 /** The first in the middle, the rest out to either side. */
 const fromCenter = <T,>(list: T[]) => list.reduce<T[]>((out, x, i) => (i % 2 ? [x, ...out] : [...out, x]), []);
 
@@ -120,6 +151,8 @@ const scaleOf = (s: Scene, room: { w: number; h: number }) => Math.min(room.w / 
 const WIDE = { w: 1136, h: 488 };
 const TALL = { w: 1136, h: 664 };
 const PHONE = { w: 311, h: Infinity };
+/** The longest line, in centimetres, before plates get small. */
+const LINE = WIDE.w / 3;
 
 /** The room a nameplate takes on a gallery wall this wide, so that it stays readable. */
 export const labelRoom = (nameplates: boolean) => (w: number) => (nameplates ? Math.max(10, (46 * w) / WIDE.w) : 0);
@@ -159,8 +192,41 @@ export function galleryWall(plates: WallPlate[], wall: Wall): Gallery {
   return settle(hung, labelRoom(wall.nameplates));
 }
 
+/** A row's plates by line, as drawn: those on a line share a middle. */
+export function drawnLines(scene: Scene): Placed[][] {
+  const lines = new Map<number, Placed[]>();
+  for (const p of scene.placed) {
+    const middle = Math.round(p.y + p.h / 2);
+    lines.set(middle, [...(lines.get(middle) ?? []), p]);
+  }
+  return [...lines.values()];
+}
+
+/** A row's lines as its owner set them, or even ones. Any they haven't placed go at the end. */
+export function rowLines(plates: WallPlate[], wall: Wall): WallPlate[][] {
+  if (!wall.lines) {
+    return drawnLines(arrange(plates, "row", wall.nameplates, false, wall.gap)).map((line) => line.map((p) => p.plate));
+  }
+  const left = new Map(plates.map((p) => [p.edition.displate_id, p]));
+  const take = (id: number) => {
+    const p = left.get(id);
+    left.delete(id);
+    return p ?? [];
+  };
+  const lines = wall.lines.map((line) => line.flatMap(take)).filter((line) => line.length);
+  const width = (line: WallPlate[]) => line.reduce((sum, p) => sum + plateSize(p.edition).w + wall.gap, -wall.gap);
+  const most = Math.max(LINE, ...lines.map(width));
+  for (const p of left.values()) {
+    const last = lines[lines.length - 1];
+    if (last && width([...last, p]) <= most) last.push(p);
+    else lines.push([p]);
+  }
+  return lines;
+}
+
 /** Where everything goes. `narrow` is a phone, which has room only for rows. */
 export function layOut(plates: WallPlate[], wall: Wall, narrow: boolean): Scene & { tall: boolean } {
+  if (wall.style === "row") return arrange(plates, "row", wall.nameplates, narrow, wall.gap, rowLines(plates, wall));
   if (wall.style !== "gallery") return arrange(plates, wall.style, wall.nameplates, narrow);
   if (narrow) {
     const size = new Map(wall.placing?.spots.map((s) => [s.id, s.size]));
@@ -184,11 +250,18 @@ export function layOut(plates: WallPlate[], wall: Wall, narrow: boolean): Scene 
 }
 
 /** Each style tries a few arrangements and keeps the one that shows the plates largest. */
-function arrange(plates: WallPlate[], style: WallStyle, nameplates: boolean, narrow: boolean): Scene & { tall: boolean } {
-  const room = narrow ? PHONE : plates.length > 12 ? TALL : WIDE;
+function arrange(
+  plates: WallPlate[],
+  style: WallStyle,
+  nameplates: boolean,
+  narrow: boolean,
+  gap = ROW_GAP,
+  lines?: WallPlate[][],
+): Scene & { tall: boolean } {
+  const room = narrow ? PHONE : plates.length > 12 || (lines?.length ?? 0) > 2 ? TALL : WIDE;
   const shown = plates.slice(0, WALL_STYLES.find((s) => s.value === style)?.most ?? WALL_SIZE);
   const best = (label: number) =>
-    arrangements(shown, style, label, narrow).reduce((a, b) => (scaleOf(b, room) > scaleOf(a, room) ? b : a));
+    arrangements(shown, style, label, narrow, gap, lines).reduce((a, b) => (scaleOf(b, room) > scaleOf(a, room) ? b : a));
   // Only as tall as the plates make use of.
   const done = (s: Scene) => ({ ...s, tall: room === TALL && s.h * scaleOf(s, room) > WIDE.h });
   if (!nameplates) return done(best(0));
@@ -198,12 +271,19 @@ function arrange(plates: WallPlate[], style: WallStyle, nameplates: boolean, nar
   return done(best(Math.max(10, 46 / scaleOf(first, room))));
 }
 
-function arrangements(plates: WallPlate[], style: WallStyle, label: number, narrow: boolean): Scene[] {
+function arrangements(
+  plates: WallPlate[],
+  style: WallStyle,
+  label: number,
+  narrow: boolean,
+  rowGap: number,
+  owners?: WallPlate[][],
+): Scene[] {
   const items = plates.map((plate, i) => ({ plate, z: plates.length - i, ...plateSize(plate.edition) }));
   type Item = (typeof items)[number];
   const n = items.length;
 
-  function rows(list: Item[][], gap: number, bottom = false): Scene {
+  function rows(list: Item[][], gap: number, bottom = false, below = 9): Scene {
     const widths = list.map((r) => r.reduce((sum, p) => sum + p.w, 0) + gap * (r.length - 1));
     const w = Math.max(...widths);
     const placed: Placed[] = [];
@@ -217,7 +297,7 @@ function arrangements(plates: WallPlate[], style: WallStyle, label: number, narr
         x += p.w + gap;
       }
       if (bottom) shelves.push({ x: (w - widths[i]) / 2 - 9, y: y + tall, w: widths[i] + 18 });
-      y += tall + label + (i < list.length - 1 ? 9 : 0);
+      y += tall + label + (i < list.length - 1 ? below : 0);
     });
     return { w, h: y, placed, shelves, most: 5.5 };
   }
@@ -225,7 +305,20 @@ function arrangements(plates: WallPlate[], style: WallStyle, label: number, narr
   const phone = n > 8 ? 3 : 2;
 
   if (style === "spotlight") return [{ ...rows([items], 0), most: 8.5 }];
-  if (style === "row") return [rows(narrow ? chunk(items, phone) : [items], 12)];
+  if (style === "row") {
+    // The space between lines goes with the space between plates.
+    const gap = narrow ? Math.min(rowGap, 16) : rowGap;
+    const lines = (list: Item[][]) => rows(list, gap, false, gap * 0.75);
+    if (owners) {
+      const at = new Map(items.map((p) => [p.plate, p]));
+      const list = owners.map((line) => line.map((p) => at.get(p)!));
+      return [lines(narrow ? list.flatMap((line) => chunk(line, phone)) : list)];
+    }
+    const one = lines([items]);
+    // Another line starts once one would make the plates small.
+    if (n < 2 || one.w <= LINE) return [one];
+    return [2, 3, 4, 5].map((most) => lines(wrap(items, gap, most)));
+  }
 
   if (style === "shelf") {
     const across = narrow ? [phone] : [1, 2, 3].map((shelves) => Math.ceil(n / shelves));

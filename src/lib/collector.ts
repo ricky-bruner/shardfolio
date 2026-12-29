@@ -71,7 +71,10 @@ export async function loadCollector(username: string): Promise<Collector | null>
   const fetchProfile = (cols: string) =>
     supabase.from("profiles").select(cols).eq("username", name).maybeSingle<CollectorProfile>();
   const page = `${base}, page_background, page_accent, page_title, page_default_tab, page_hidden_tabs`;
-  let { data: profile, error } = await fetchProfile(`${page}, wall_picks, wall_style, wall_room, wall_nameplates, wall_spots`);
+  const wall = `${page}, wall_picks, wall_style, wall_room, wall_nameplates, wall_spots`;
+  let { data: profile, error } = await fetchProfile(`${wall}, wall_gap, wall_lines`);
+  // Before the wall rows migration: standard rows.
+  if (error?.code === "42703") ({ data: profile, error } = await fetchProfile(wall));
   // Before the wall migration: the standard wall.
   if (error?.code === "42703") ({ data: profile, error } = await fetchProfile(page));
   // Before the page customization migration: the page as standard.

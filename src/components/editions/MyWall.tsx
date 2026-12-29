@@ -4,11 +4,14 @@ import { type KeyboardEvent, type PointerEvent as ReactPointerEvent, useEffect, 
 import { useAuth } from "@/lib/auth";
 import { type Edition, editionName } from "@/lib/editions";
 import {
+  drawnLines,
   type Gallery,
   galleryWall,
   labelRoom,
   layOut,
+  MOST_GAP,
   plateSize,
+  rowLines,
   type Scene,
   type Wall,
   WALL_ROOMS,
@@ -21,7 +24,7 @@ import {
 } from "@/lib/editionWall";
 import { useMyEditions } from "@/lib/myEditions";
 import { supabase } from "@/lib/supabase";
-import { type Box, clearPlace, type Guides, largerWall, packPlacing, settle, smallerWall, snapPlace } from "@/lib/wallPlacing";
+import { type Box, clearPlace, type Guides, largerWall, packLines, packPlacing, putInLine, settle, smallerWall, snapPlace } from "@/lib/wallPlacing";
 import { Chip } from "../CatalogBrowser";
 import { EditionImg } from "./EditionImg";
 import { EditionWall, useWide } from "./EditionWall";
@@ -45,7 +48,7 @@ export function MyWall({ owned, editions }: { owned: Edition[]; editions: Map<nu
   const wall = wallSettings(now);
   const plates = wallPlates(editions, copies, wall.picks);
   // Before the migration there's nowhere to save to.
-  const canEdit = profile.wall_spots !== undefined;
+  const canEdit = profile.wall_lines !== undefined;
 
   function save(change: Partial<WallSettings>) {
     setPending((p) => ({ ...p, ...change }));
@@ -87,6 +90,8 @@ export function MyWall({ owned, editions }: { owned: Edition[]; editions: Map<nu
             wall_style: now.wall_style ?? null,
             wall_room: now.wall_room ?? null,
             wall_nameplates: now.wall_nameplates ?? true,
+            wall_gap: now.wall_gap ?? null,
+            wall_lines: now.wall_lines ?? null,
           }}
           save={save}
           done={button}
@@ -107,6 +112,8 @@ export function MyWall({ owned, editions }: { owned: Edition[]; editions: Map<nu
 type Act =
   | { do: "swap"; with: number }
   | { do: "place"; box: Box; guides: Guides }
+  /** Into a row, leaving these lines. The rest is the mark that shows where. */
+  | { do: "insert"; lines: number[][]; fresh: boolean; mark: { x: number; y: number; w: number; h: number } }
   | { do: "last" | "down" | "nothing"; why?: string };
 type Held = { edition: Edition; from: "wall" | "tray"; x: number; y: number; w: number; h: number; act: Act };
 
@@ -143,6 +150,8 @@ function WallEditor({
 
   // Anywhere on a gallery wall; set places otherwise, and on a phone.
   const free = wall.style === "gallery" && wide;
+  // Between any two in a row.
+  const row = wall.style === "row";
   const scene = layOut(plates, wall, !wide);
   const label = labelRoom(wall.nameplates);
   const byId = new Map(owned.map((e) => [e.displate_id, e]));
@@ -152,6 +161,7 @@ function WallEditor({
   const full = ids.length >= WALL_SIZE;
   const most = WALL_STYLES.find((s) => s.value === wall.style)?.most ?? WALL_SIZE;
   const chosen = selected !== null && up.has(selected) ? byId.get(selected) : undefined;
+  const lines = row ? rowLines(plates, wall).map((line) => line.map((p) => p.edition.displate_id)) : [];
   const nameOf = (id: number) => editionName(byId.get(id)!);
 
   /** Changes with the same tag in a row, such as holding an arrow key, are undone together. */
@@ -176,16 +186,19 @@ function WallEditor({
 
   function swap(a: number, b: number, tag?: string) {
     const other = (id: number) => (id === a ? b : id === b ? a : id);
+    if (row) save({ wall_picks: ids, wall_lines: packLines(lines.map((line) => line.map(other))) }, tag);
+    else
     save({ wall_picks: ids.map(other), ...(wall.style === "gallery" && wall.placing ? { wall_spots: renamed(other) } : {}) }, tag);
     setSaid(`${nameOf(a)} and ${nameOf(b)} swapped places.`);
   }
   /** From the tray onto one that's hanging. */
   function putOn(id: number, target: number) {
     if (ids.includes(id)) return swap(id, target);
-    const next = ids.map((x) => (x === target ? id : x));
+    const as = (x: number) => (x === target ? id : x);
+    const next = ids.map(as);
     // A row or a spotlight shows only some of them: the other waits its turn.
     if (most < WALL_SIZE && !full) save({ wall_picks: [...next, target] });
-    else save({ wall_picks: next, ...(wall.placing ? { wall_spots: renamed((x) => (x === target ? id : x)) } : {}) });
+    else save({ wall_picks: next, ...(wall.placing ? { wall_spots: renamed(as) } : {}), ...(wall.lines ? { wall_lines: packLines(wall.lines.map((l) => l.map(as))) } : {}) });
     setSaid(`${nameOf(id)} is up in place of ${nameOf(target)}.`);
   }
   function hang(id: number) {
@@ -195,6 +208,12 @@ function WallEditor({
     save({ wall_picks: [...rest.slice(0, at), id, ...rest.slice(at)] });
     setSelected(id);
     setSaid(`${nameOf(id)} is up.`);
+  }
+  function insert(id: number, next: number[][]) {
+    save({ wall_picks: ids.includes(id) ? ids : [...ids, id], wall_lines: packLines(next) });
+    setSelected(id);
+    const line = next.findIndex((l) => l.includes(id));
+    setSaid(`${nameOf(id)} is number ${next[line].indexOf(id) + 1} on line ${line + 1}.`);
   }
   function takeDown(id: number) {
     // The last one stays: an empty wall would go back to the rarest.
@@ -231,6 +250,20 @@ function WallEditor({
         return;
       }
       setSaid("There’s no more room that way.");
+      return;
+    }
+    if (row) {
+      const flat = lines.flat();
+      const beside = dx && flat[flat.indexOf(id) + dx];
+      if (beside) return swap(id, beside);
+      const on = lines.findIndex((line) => line.includes(id));
+      const there = lines[on + dy];
+      if (dy && there) {
+        // Onto the next line, about as far along.
+        const along = Math.round(((lines[on].indexOf(id) + 0.5) / lines[on].length) * there.length);
+        insert(id, putInLine(lines, id, along ? { beside: there[along - 1], after: true } : { beside: there[0], after: false }));
+      } else if (dy && lines[on].length > 1) insert(id, putInLine(lines, id, { line: dy < 0 ? 0 : lines.length }));
+      else setSaid("There’s nothing that way.");
       return;
     }
     const middle = (p: Scene["placed"][number]) => [p.x + p.w / 2, p.y + p.h / 2];
@@ -291,8 +324,42 @@ function WallEditor({
       const under = scene.placed
         .filter((p) => p.plate.edition.displate_id !== id && px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h)
         .sort((a, b) => b.z - a.z)[0];
+      const noRoom = from === "tray" && full && !ids.includes(id);
+      if (row && !noRoom) {
+        const idOf = (p: Scene["placed"][number]) => p.plate.edition.displate_id;
+        // As drawn: a phone breaks long lines up.
+        const drawn = drawnLines(scene).map((line) => ({
+          line,
+          top: Math.min(...line.map((p) => p.y)),
+          foot: Math.max(...line.map((p) => p.y + p.h)),
+        }));
+        const same = (next: number[][]) => packLines(next).join() === packLines(lines).join();
+        const stay: Act = { do: "nothing", why: "Drop it between any two, or between lines to start a new one" };
+        // Between lines, or past the first or last, starts a new one.
+        for (let i = 0; wide && i <= drawn.length; i++) {
+          const above = drawn[i - 1]?.foot;
+          const below = drawn[i]?.top;
+          const slack = above === undefined || below === undefined ? 3 : Math.max(0, 5 - (below - above) / 2);
+          if (py < (above ?? -Infinity) - slack || py > (below ?? Infinity) + slack) continue;
+          const next = putInLine(lines, id, { line: i });
+          if (same(next)) return stay;
+          const y = above === undefined ? below - 4 : below === undefined ? scene.h + 2 : (above + below) / 2;
+          return { do: "insert", lines: next, fresh: true, mark: { x: scene.w / 2, y, w: scene.w, h: 1 } };
+        }
+        const far = (l: (typeof drawn)[number]) => Math.abs((l.top + l.foot) / 2 - py);
+        const over = drawn.reduce((a, b) => (far(b) < far(a) ? b : a));
+        const line = over.line.filter((p) => idOf(p) !== id);
+        const middle = px + grabX / scale;
+        const along = line.filter((p) => p.x + p.w / 2 < middle).length;
+        const [before, after] = [line[along - 1], line[along]];
+        if (!before && !after) return stay;
+        const next = putInLine(lines, id, before ? { beside: idOf(before), after: true } : { beside: idOf(after), after: false });
+        if (same(next)) return stay;
+        const x = before && after ? (before.x + before.w + after.x) / 2 : before ? before.x + before.w + 3 : after.x - 3;
+        return { do: "insert", lines: next, fresh: false, mark: { x, y: (over.top + over.foot) / 2, w: 1, h: over.foot - over.top } };
+      }
       if (under) return { do: "swap", with: under.plate.edition.displate_id };
-      if (from === "tray" && full && !ids.includes(id)) {
+      if (noRoom) {
         return { do: "nothing", why: "The wall is full. Drop it on one to replace it." };
       }
       if (gallery) {
@@ -337,7 +404,8 @@ function WallEditor({
       } else if (act.do === "place") {
         place(act.box);
         setSaid(`${editionName(edition)} is in its new place.`);
-      } else if (act.do === "last") hang(id);
+      } else if (act.do === "insert") insert(id, act.lines);
+      else if (act.do === "last") hang(id);
       else if (act.do === "down") takeDown(id);
       if (act.do === "swap" || act.do === "place") setSelected(id);
     };
@@ -368,8 +436,10 @@ function WallEditor({
       ? held.from === "wall" || ids.includes(held.edition.displate_id)
         ? `Swap with ${nameOf(act.with)}`
         : `Hang it in place of ${nameOf(act.with)}`
-      : act.do === "place"
-        ? "Hang it here"
+      : act.do === "place" || act.do === "insert"
+        ? act.do === "insert" && act.fresh
+          ? "Start a new line here"
+          : "Hang it here"
         : act.do === "last"
           ? "Hang it at the end"
           : act.do === "down"
@@ -390,7 +460,12 @@ function WallEditor({
           selected,
           lifted: held?.from === "wall" ? held.edition.displate_id : null,
           target: act?.do === "swap" ? act.with : null,
-          landing: act?.do === "place" ? { ...act.box, guides: act.guides } : null,
+          landing:
+            act?.do === "place"
+              ? { ...act.box, guides: act.guides }
+              : act?.do === "insert"
+                ? { ...act.mark, guides: { x: null, y: null } }
+                : null,
           onLift: (ev, id) => lift(ev, id, "wall"),
           onSelect: (id) => {
             if (!dragged.current) setSelected(selected === id ? null : id);
@@ -442,12 +517,14 @@ function WallEditor({
                     ? "Drag a plate onto another to swap them. On a larger screen you can hang them anywhere."
                     : wall.style === "spotlight"
                       ? "Drag a plate up from below to put it in the light."
-                      : "Drag a plate onto another to swap them.")}
+                      : row
+                        ? "Drag a plate between any two, or between lines to start a new one."
+                        : "Drag a plate onto another to swap them.")}
             </p>
           )}
           <div className="flex gap-1.5">
-            {free && wall.placing && (
-              <button type="button" className={small} onClick={() => save({ wall_spots: null })}>
+            {((free && wall.placing) || (row && wall.lines)) && (
+              <button type="button" className={small} onClick={() => save(row ? { wall_lines: null } : { wall_spots: null })}>
                 Tidy up
               </button>
             )}
@@ -462,7 +539,7 @@ function WallEditor({
           isFull={(id) => full && !ids.includes(id)}
           onLift={(ev, id) => lift(ev, id, "tray")}
           onPress={(id) => !dragged.current && hang(id)}
-          rarest={saved.wall_picks ? () => save({ wall_picks: null, wall_spots: null }) : undefined}
+          rarest={saved.wall_picks ? () => save({ wall_picks: null, wall_spots: null, wall_lines: null }) : undefined}
         />
 
         <div className="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -480,6 +557,22 @@ function WallEditor({
                 <p className="mt-2 text-xs text-muted">{most === 1 ? "This shows one at a time." : `This shows ${most} at a time.`}</p>
               )}
             </div>
+            {row && (
+              <label className="block max-w-72">
+                <span className={`flex justify-between ${heading}`}>
+                  Space between plates <span className="font-normal text-muted">{wall.gap} cm</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={MOST_GAP}
+                  value={wall.gap}
+                  aria-valuetext={`${wall.gap} centimeters`}
+                  onChange={(e) => save({ wall_gap: Number(e.target.value) }, "gap")}
+                  className="mt-2 w-full accent-[var(--color-accent)]"
+                />
+              </label>
+            )}
             {free && (
               <div role="group" aria-label="Wall size">
                 <p className={heading}>Wall size</p>

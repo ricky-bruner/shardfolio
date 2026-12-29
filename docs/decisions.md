@@ -355,6 +355,17 @@ totals, progress and trade matching.
   owner shows it: a number identifies one physical plate, so it's theirs to
   give out. Two collectors may claim the same number; refusing would reveal
   that someone has it.
+- **The wall** (`profiles.wall_*`, `editionWall.ts`) is the Limited Editions
+  answer to the shard showcase: up to 24 editions hung in a room, laid out in
+  centimetres so an Ultra Limited one is as much bigger as in life. In a
+  gallery people drag each plate wherever they like (`wallPlacing.ts`,
+  `npm run test:wall`): it snaps into line, and plates never overlap. The other
+  styles have set places, and dragging swaps two plates. Each of those, and the
+  gallery before anyone moves something, tries a few arrangements and keeps the
+  one with the largest plates. Phones show a gallery in rows, the largest first.
+  Without picks it shows the rarest; picks no longer owned are skipped. The rooms are
+  drawn in CSS. A nameplate shows a copy's number only if its owner does, even
+  in their own view, so they see what visitors see.
 - **Wishlists** (`edition_wishes`) are as public as the collection.
 - **Offers** sit on the copy (`user_editions.offer`, `asking_price`,
   `listing_url`), since each copy has its own condition and price. Public ones

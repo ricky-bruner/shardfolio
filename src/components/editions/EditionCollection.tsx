@@ -13,9 +13,9 @@ import { copiesWorth, useEditionValues } from "@/lib/editionSales";
 import { Tip } from "../guides/Tip";
 import { BandStat, PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
-import { EditionFan, pickEditions } from "./EditionFan";
 import { offerText } from "./EditionOffers";
 import { EditionTile } from "./EditionTile";
+import { MyWall } from "./MyWall";
 import { OfferSeveral } from "./OfferSeveral";
 
 /** The Limited Editions side of My Collection. */
@@ -39,7 +39,7 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
     <div style={accentVars(profile?.page_accent)}>
       <PageBand
         background={pageBackgroundCss(profile?.page_background)}
-        className="grid items-center gap-6 py-6 sm:gap-10 sm:py-10 md:py-14 lg:grid-cols-[minmax(0,1fr)_26rem]"
+        className="py-6 sm:py-10"
       >
         <div className="min-w-0">
           {switcher}
@@ -73,10 +73,10 @@ export function EditionCollection({ switcher }: { switcher: React.ReactNode }) {
             {paid > 0 && <BandStat value={formatUsd(paid)} label="Paid (only you see this)" short="You paid" />}
           </dl>
         </div>
-        <EditionFan editions={pickEditions(owned)} className="hidden h-72 lg:block" />
       </PageBand>
 
-      <section className="mx-auto max-w-7xl px-4 pt-4 pb-12 sm:px-6">
+      <section className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6">
+        {editions && <MyWall owned={owned} editions={editions} />}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-surface p-0.5">
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={editions ? owned.length : undefined}>

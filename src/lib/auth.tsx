@@ -1,5 +1,6 @@
 "use client";
 
+import type { WallSettings } from "./editionWall";
 import type { PageSettings } from "./pageStyle";
 import type { Session, User } from "@supabase/supabase-js";
 import {
@@ -32,7 +33,8 @@ export type Profile = {
   ships_from?: string | null;
   /** Whether other collectors can ping them about their offers. */
   accepts_interest?: boolean;
-} & Partial<PageSettings>;
+} & Partial<PageSettings> &
+  Partial<WallSettings>;
 
 type AuthState = {
   /** False until the stored session has been checked on first load. */

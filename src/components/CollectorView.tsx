@@ -437,7 +437,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
 
         <div className="mt-5 sm:mt-8">
           {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
-          {tab === "editions" && <CollectorEditionsTab theirs={editions} />}
+          {tab === "editions" && <CollectorEditionsTab theirs={editions} name={name} wall={profile} />}
           {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
           {tab === "wishlist" && (
             <div className="space-y-12">

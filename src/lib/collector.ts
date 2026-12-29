@@ -1,3 +1,4 @@
+import type { WallSettings } from "./editionWall";
 import type { PageSettings } from "./pageStyle";
 import type { ShowcaseStyle } from "./auth";
 import { selectHoldings, type Holding } from "./collection";
@@ -13,7 +14,8 @@ export type CollectorProfile = {
   is_public: boolean;
   showcase_style: ShowcaseStyle;
   created_at: string;
-} & Partial<PageSettings>;
+} & Partial<PageSettings> &
+  Partial<WallSettings>;
 
 /** One row of the collector_cards view (the Community directory). */
 export type CollectorCard = {
@@ -68,9 +70,10 @@ export async function loadCollector(username: string): Promise<Collector | null>
   const base = "id, username, display_name, bio, is_public, showcase_style, created_at";
   const fetchProfile = (cols: string) =>
     supabase.from("profiles").select(cols).eq("username", name).maybeSingle<CollectorProfile>();
-  let { data: profile, error } = await fetchProfile(
-    `${base}, page_background, page_accent, page_title, page_default_tab, page_hidden_tabs`,
-  );
+  const page = `${base}, page_background, page_accent, page_title, page_default_tab, page_hidden_tabs`;
+  let { data: profile, error } = await fetchProfile(`${page}, wall_picks, wall_style, wall_room, wall_nameplates, wall_spots`);
+  // Before the wall migration: the standard wall.
+  if (error?.code === "42703") ({ data: profile, error } = await fetchProfile(page));
   // Before the page customization migration: the page as standard.
   if (error?.code === "42703") ({ data: profile, error } = await fetchProfile(base));
   if (error) throw error;

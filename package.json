@@ -12,7 +12,8 @@
     "test:codes": "node --experimental-strip-types --no-warnings supabase/tests/item-codes.test.mjs",
     "test:match": "node --experimental-strip-types --no-warnings supabase/tests/ebay-match.test.mjs && node --experimental-strip-types --no-warnings supabase/tests/ebay-editions.test.mjs",
     "test:listing": "node --experimental-strip-types --no-warnings supabase/tests/listing.test.mjs",
-    "test:editions": "node --experimental-strip-types --no-warnings supabase/tests/edition-parse.test.mjs"
+    "test:editions": "node --experimental-strip-types --no-warnings supabase/tests/edition-parse.test.mjs",
+    "test:wall": "node --experimental-strip-types --no-warnings supabase/tests/wall-placing.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -95,7 +95,7 @@ export default function PrivacyPage() {
                 </li>
                 <li>
                   <strong>Page settings:</strong> how your collector page looks (header background, accent colour,
-                  the title you pick and which tab opens first).
+                  the title you pick, which tab opens first, and your Limited Editions wall).
                 </li>
                 <li>
                   <strong>Your listing wording</strong> if you save it in the eBay listing helper.

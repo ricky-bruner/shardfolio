@@ -182,6 +182,13 @@ export function PageEditor({ earned }: { earned: Set<string> }) {
             Choose the tab visitors land on, and leave off ones you don&rsquo;t use. Hiding a tab only takes it off your
             page: what&rsquo;s in it stays as public as the rest of your collection.
           </p>
+          <p className="mt-1 text-sm text-muted">
+            The Limited Editions tab opens with your wall.{" "}
+            <a href="#editions" className="font-medium text-accent hover:underline">
+              Arrange it
+            </a>{" "}
+            on that side of My Collection.
+          </p>
           <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-surface">
             {PAGE_TABS.map((t) => {
               const shown = !hidden.has(t.value);

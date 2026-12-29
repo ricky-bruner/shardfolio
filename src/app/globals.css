@@ -393,6 +393,279 @@ body {
   filter: contrast(1.7) saturate(3.5) brightness(0.8);
 }
 
+/* --- The wall --------------------------------------------------------------- */
+
+/* A collector's Limited Editions hung in a room (EditionWall). The scene is
+   --wall-w by --wall-h centimetres, scaled to fit the stage. Also the small
+   room samples in its editor. */
+.wall-room {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: #ece6db;
+}
+/* Light from above, falling off toward the floor. */
+.wall-room::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(110% 90% at 50% 0%, rgb(255 255 255 / 0.3), transparent 60%, rgb(0 0 0 / 0.16));
+}
+/* The dark, over the wall but behind the plates. */
+.wall-room::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #050409;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+.wall-room[data-dark="true"]::after {
+  opacity: 0.95;
+}
+.wall-room:is([data-room="plaster"], [data-room="white"], [data-room="sage"], [data-room="navy"], [data-room="burgundy"]) {
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='300'%20height='300'%3E%3Cfilter%20id='n'%20x='0'%20y='0'%20width='100%25'%20height='100%25'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.35'%20numOctaves='3'%20seed='3'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20values='0%200%200%200%200.35%200%200%200%200%200.3%200%200%200%200%200.22%200.3%200%200%200%20-0.06'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.wall-room[data-room="brick"] {
+  background-color: #a99a90;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='192'%20height='96'%3E%3Cg%3E%3Crect%20x='1.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%238f4a38'/%3E%3Crect%20x='65.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%239c5541'/%3E%3Crect%20x='129.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23854332'/%3E%3Crect%20x='-30.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2394503d'/%3E%3Crect%20x='33.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%237f3f30'/%3E%3Crect%20x='97.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%239a5340'/%3E%3Crect%20x='161.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2394503d'/%3E%3Crect%20x='1.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23a05a45'/%3E%3Crect%20x='65.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23894635'/%3E%3Crect%20x='129.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2394503d'/%3E%3Crect%20x='-30.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23854332'/%3E%3Crect%20x='33.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%239c5541'/%3E%3Crect%20x='97.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%238f4a38'/%3E%3Crect%20x='161.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23854332'/%3E%3C/g%3E%3C/svg%3E");
+}
+.wall-room[data-room="whitebrick"] {
+  background-color: #cfcbc4;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='192'%20height='96'%3E%3Cg%3E%3Crect%20x='1.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f1eee9'/%3E%3Crect%20x='65.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23e9e5df'/%3E%3Crect%20x='129.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f5f3ef'/%3E%3Crect%20x='-30.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23ece9e4'/%3E%3Crect%20x='33.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23e4e0d9'/%3E%3Crect%20x='97.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f3f0eb'/%3E%3Crect%20x='161.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23ece9e4'/%3E%3Crect%20x='1.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f1eee9'/%3E%3Crect%20x='65.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23e9e5df'/%3E%3Crect%20x='129.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23ece9e4'/%3E%3Crect%20x='-30.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f5f3ef'/%3E%3Crect%20x='33.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23e9e5df'/%3E%3Crect%20x='97.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f1eee9'/%3E%3Crect%20x='161.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23f5f3ef'/%3E%3C/g%3E%3C/svg%3E");
+}
+.wall-room[data-room="blackbrick"] {
+  background-color: #161618;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='192'%20height='96'%3E%3Cg%3E%3Crect%20x='1.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%232c2c30'/%3E%3Crect%20x='65.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23333338'/%3E%3Crect%20x='129.5'%20y='1.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2327272b'/%3E%3Crect%20x='-30.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23303035'/%3E%3Crect%20x='33.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23242428'/%3E%3Crect%20x='97.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2336363b'/%3E%3Crect%20x='161.5'%20y='25.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23303035'/%3E%3Crect%20x='1.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%232c2c30'/%3E%3Crect%20x='65.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23333338'/%3E%3Crect%20x='129.5'%20y='49.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23303035'/%3E%3Crect%20x='-30.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2327272b'/%3E%3Crect%20x='33.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%23333338'/%3E%3Crect%20x='97.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%232c2c30'/%3E%3Crect%20x='161.5'%20y='73.5'%20width='61'%20height='21'%20rx='1.5'%20fill='%2327272b'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* Painted: the plaster's grain over a color. */
+.wall-room[data-room="white"] {
+  background-color: #fbfaf8;
+}
+.wall-room[data-room="sage"] {
+  background-color: #a3b096;
+}
+.wall-room[data-room="navy"] {
+  background-color: #2b3d5b;
+}
+.wall-room[data-room="burgundy"] {
+  background-color: #6d2a35;
+}
+.wall-room[data-room="concrete"] {
+  background-color: #a6a7a8;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='400'%20height='400'%3E%3Cfilter%20id='n'%20x='0'%20y='0'%20width='100%25'%20height='100%25'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.03%200.05'%20numOctaves='6'%20seed='8'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20values='0%200%200%200%200.12%200%200%200%200%200.12%200%200%200%200%200.14%200.42%200%200%200%20-0.1'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E"),
+    /* Seams between the slabs. */
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.22) 0 2px, transparent 2px 320px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 0.18) 0 2px, transparent 2px 270px);
+}
+.wall-room[data-room="wood"] {
+  background-color: #7a4f30;
+  background-image:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.5) 0 2px, rgb(255 255 255 / 0.1) 2px 3px, transparent 3px 88px),
+    url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='352'%20height='600'%3E%3Cfilter%20id='n'%20x='0'%20y='0'%20width='100%25'%20height='100%25'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.09%200.004'%20numOctaves='4'%20seed='5'%20stitchTiles='stitch'/%3E%3CfeColorMatrix%20values='0%200%200%200%200.16%200%200%200%200%200.07%200%200%200%200%200.02%201.5%200%200%200%20-0.42'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.wall-room[data-room="dark"] {
+  background-color: #2a2a30;
+}
+.wall-room[data-room="neon"] {
+  background-color: #241a3d;
+  background-image:
+    radial-gradient(60% 70% at 10% 0%, rgb(255 60 170 / 0.5), transparent),
+    radial-gradient(60% 70% at 90% 0%, rgb(50 170 255 / 0.5), transparent);
+}
+
+.wall-stage {
+  padding: 1.5rem 1rem;
+}
+/* The neon tube along the top stays on in the dark. */
+.wall-room[data-room="neon"] > .wall-stage::before {
+  content: "";
+  position: absolute;
+  top: 0.9rem;
+  right: 8%;
+  left: 8%;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #ff9ad5, #fff 50%, #9adcff);
+  box-shadow:
+    0 0 8px #ff5fc0,
+    0 0 26px 4px rgb(170 90 255 / 0.75);
+}
+.wall-scene {
+  position: relative;
+  container-type: inline-size;
+  margin: 0 auto;
+  width: min(100%, calc(var(--wall-w) * var(--wall-most) * 1px));
+  aspect-ratio: var(--wall-w) / var(--wall-h);
+}
+@media (min-width: 640px) {
+  .wall-stage {
+    container-type: size;
+    display: grid;
+    place-items: center;
+    height: 35rem;
+    padding: 2.25rem 2.5rem;
+  }
+  .wall-room[data-tall="true"] .wall-stage {
+    height: 46rem;
+  }
+  .wall-scene {
+    width: min(100cqw, calc(100cqh * var(--wall-w) / var(--wall-h)), calc(var(--wall-w) * var(--wall-most) * 1px));
+  }
+}
+
+.wall-spot {
+  position: absolute;
+}
+.wall-spot:has(:focus-visible),
+.wall-spot:hover {
+  z-index: 10 !important;
+}
+/* Light from above, so the shadow falls below; plates stand off the wall on magnets. */
+.wall-plate {
+  box-shadow:
+    0 2px 3px rgb(0 0 0 / 0.35),
+    0 14px 22px -4px rgb(0 0 0 / 0.5);
+}
+.wall-plate > :first-child {
+  transition: filter 600ms ease-out;
+}
+.wall-room[data-dark="true"] .wall-plate:not([data-lit="lit"]) > :first-child {
+  filter: brightness(0.16);
+}
+.wall-room[data-dark="true"] .wall-plate {
+  box-shadow: none;
+}
+.wall-room[data-dark="true"] .wall-plate[data-lit="lit"] {
+  box-shadow:
+    0 0 18px rgb(255 244 220 / 0.4),
+    0 0 70px 6px rgb(190 200 255 / 0.4);
+}
+.wall-room[data-dark="true"] .wall-plate[data-lit="glow"] {
+  box-shadow: 0 0 46px color-mix(in srgb, var(--tint) 32%, transparent);
+}
+.wall-room[data-dark="true"] .wall-plate[data-lit="uv"] {
+  box-shadow: 0 0 46px rgb(150 80 255 / 0.4);
+}
+
+.wall-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50%;
+  margin-top: 0.6rem;
+  width: max-content;
+  max-width: 100%;
+  border-radius: 2px;
+  background: #fbf9f4;
+  /* Slimmer on small plates, to leave room for the words. */
+  padding: 0.2rem min(0.5rem, calc(100cqw * 1.6 / var(--wall-w)));
+  color: #17151c;
+  text-align: center;
+  font-size: clamp(10px, calc(100cqw * 2.6 / var(--wall-w)), 13px);
+  line-height: 1.3;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  transition: filter 600ms ease-out;
+}
+.wall-label > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wall-label > span {
+  color: #57535f;
+}
+.wall-room[data-dark="true"] :is(.wall-label, .wall-shelf) {
+  filter: brightness(0.3);
+}
+
+.wall-shelf {
+  position: absolute;
+  height: 0.6rem;
+  border-radius: 1px;
+  background: linear-gradient(#5b4331, #3a2a1e);
+  box-shadow: 0 10px 16px rgb(0 0 0 / 0.4);
+  transition: filter 600ms ease-out;
+}
+/* Leaning back against the wall, with the label on the shelf's edge. */
+.wall-room[data-style="shelf"] .wall-spot > :is(a, button) {
+  transform: perspective(900px) rotateX(5deg);
+  transform-origin: bottom;
+}
+.wall-room[data-style="shelf"] .wall-label {
+  margin-top: 0.85rem;
+  max-width: 84%;
+}
+
+/* Arranging it: plates lift off, and glide to where they're put. */
+.wall-grip,
+.wall-tray button {
+  cursor: grab;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.wall-grip {
+  touch-action: none;
+}
+/* Sideways scrolls the tray; upward lifts one out. */
+.wall-tray button {
+  touch-action: pan-x;
+}
+.wall-grip:is([aria-pressed="true"], :focus-visible) {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.wall-spot[data-lifted] {
+  opacity: 0.3;
+}
+.wall-spot[data-target] .wall-plate {
+  outline: 3px dashed var(--color-accent);
+  outline-offset: 3px;
+}
+.wall-landing,
+.wall-guide {
+  position: absolute;
+  z-index: 11;
+  pointer-events: none;
+}
+.wall-landing {
+  outline: 2px dashed var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+.wall-guide {
+  background: var(--color-accent);
+}
+/* The one in hand follows the pointer. */
+.wall-held {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  translate: -50% -50%;
+  opacity: 0.85;
+  box-shadow: 0 24px 40px -6px rgb(0 0 0 / 0.55);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall-room[data-editing="true"] .wall-spot {
+    transition:
+      left 220ms ease-out,
+      top 220ms ease-out,
+      width 220ms ease-out,
+      height 220ms ease-out;
+  }
+}
+
+/* A lamp above the one plate: a cone of light down the wall. */
+.wall-room[data-style="spotlight"]::before {
+  background:
+    radial-gradient(42% 75% at 50% 30%, rgb(255 246 222 / 0.45), transparent),
+    linear-gradient(rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.5)),
+    radial-gradient(circle, transparent 20%, rgb(0 0 0 / 0.5));
+}
+
 /* Lists inside the Privacy and Terms pages. */
 .legal-body ul {
   list-style: disc;

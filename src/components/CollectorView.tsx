@@ -35,7 +35,8 @@ import { Showcase } from "./Showcase";
 import { ListingLink, MarketArtButton, ShardMarket } from "./market/ShardMarket";
 import { ShardArt } from "./ShardTile";
 import { CollectorEditionsTab } from "./editions/CollectorEditionsTab";
-import { EditionFan, pickEditions } from "./editions/EditionFan";
+import { EditionSpotlight } from "./editions/EditionSpotlight";
+import { centerpiece, wallPlates, wallSettings } from "@/lib/editionWall";
 import { EditionGrid, newestFirst } from "./editions/EditionCollection";
 import { EditionOfferTile } from "./editions/EditionOffers";
 import { TradeIcon } from "./TradeIcon";
@@ -45,12 +46,39 @@ type Tab = "owned" | "editions" | "sets" | "favorites" | "wishlist" | "offering"
 
 const NONE: Holding = EMPTY_HOLDING;
 
+function Progress({ label, have, of }: { label: string; have: number; of: number }) {
+  const pct = of ? Math.min(100, Math.round((have / of) * 100)) : 0;
+  return (
+    <div className="mt-5 max-w-xl sm:mt-8">
+      <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
+        <span>{label}</span>
+        <span className="tabular-nums">{pct}%</span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
+        <div className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]" style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** One of two things sharing a place, which keeps the larger's size so that the page doesn't jump between them. */
+function Side({ on, className = "", children }: { on: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <div
+      inert={!on}
+      className={`min-w-0 [grid-area:1/1] transition-[opacity,visibility] duration-300 motion-reduce:transition-none ${on ? "" : "invisible opacity-0"} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * A collector's public page (/collector/?u=name): their collection, read
  * only, laid out like My Collection. Signed-in visitors see which of the
  * shards they own too.
  */
-export function CollectorView({ sets }: { sets: CatalogSet[] }) {
+export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; editionTotal: number }) {
   const username = (useSearchParams().get("u") ?? "").trim().toLowerCase();
   const { ready, user } = useAuth();
   const mine = useCollection();
@@ -125,16 +153,15 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
         : null,
     [holdings, mine.signedIn, mine.loaded, mine.get, mine.holdings, theirEditions, myCopies, myEditionWishes],
   );
-  // The editions the Wishlist, Offering and Trades tabs show, and all of
-  // theirs when there are no shards to put up top.
+  // All of theirs, for the display up top, and the ones the Wishlist and Trades tabs show.
   const noShards = !!holdings && showcase.shards.length === 0;
   const editionIds = useMemo(
     () => [
-      ...(theirEditions?.copies.filter((c) => c.offer || noShards).map((c) => c.displate_id) ?? []),
+      ...(theirEditions?.copies.map((c) => c.displate_id) ?? []),
       ...(theirEditions?.wishes ?? []),
       ...(trades?.editionsFromYou ?? []),
     ],
-    [theirEditions, trades, noShards],
+    [theirEditions, trades],
   );
   const { editions: editionsById } = useEditionsById(editionIds);
 
@@ -207,7 +234,15 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   // Hiding the Limited Editions tab keeps their edition wishes off the page too.
   const editionWishes = hidden.has("editions") ? [] : editions.wishes;
   const wishCount = wishlist.length + editionWishes.length;
-  const topEditions = noShards && !hidden.has("editions") ? pickEditions(newestFirst(editionsById, editions.copies.map((c) => c.displate_id))) : [];
+  // The header follows the tab: shards, or Limited Editions while on theirs.
+  const onEditions = tab === "editions";
+  const wall = wallSettings(profile);
+  const top = shows("editions") && editionsById ? centerpiece(wallPlates(editionsById, editions.copies, wall.picks), wall) : undefined;
+  // Once their editions have loaded, if one is to be shown.
+  const plateOnTop = (onEditions || noShards) && (!editionsById || !!top);
+  const theirPlates = [...new Set(editions.copies.map((c) => c.displate_id))].flatMap((id) => editionsById?.get(id) ?? []);
+  const ofTier = (tier: string) => theirPlates.filter((e) => e.tier === tier).length;
+  const editionsHeld = theirPlates.filter((e) => e.tier !== "lumino" && e.status !== "upcoming").length;
   // What they're offering, cheapest first; prices for trade-only offers go last.
   const offering = allShards
     .filter((s) => get(s.shard_id).offer && get(s.shard_id).qty_owned > 0)
@@ -215,7 +250,6 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
   const misprints = allShards.flatMap((s) =>
     s.misprints.filter((m) => (collector.misprints.get(m.id) ?? 0) > 0).map((m) => ({ m, s })),
   );
-  const pct = releasedShards.length ? Math.round((stats.unique / releasedShards.length) * 100) : 0;
   const tile = (s: CatalogShard) => <CollectorTile shard={s} theirs={get(s.shard_id)} isMe={isMe} />;
   const shardsFor = (ids: number[]) => favoritesFirst(allShards.filter((s) => ids.includes(s.shard_id)));
   const tradeCounts = trades ? matchCounts(trades) : { forYou: 0, fromYou: 0 };
@@ -307,51 +341,65 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             </button>
           )}
 
-          <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">
-            <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" short="Owned" />
-            <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" short="Sets done" />
-            <BandStat value={stats.byRarity.U} label="Ultra-Rares" short="Ultras" />
-            <BandStat value={stats.byRarity.R} label="Rares" />
-            <BandStat value={stats.byRarity.C} label="Commons" />
-            {editionCount > 0 && shows("editions") && (
-              <BandStat value={editionCount} label="Limited Editions" short="LE & ULE" />
+          <div className="grid grid-cols-1">
+            <Side on={!onEditions}>
+              <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">
+                <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" short="Shards" />
+                <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" short="Sets done" />
+                <BandStat value={stats.byRarity.U} label="Ultra-Rares" short="Ultras" />
+                <BandStat value={stats.byRarity.R} label="Rares" />
+                <BandStat value={stats.byRarity.C} label="Commons" />
+                {editionCount > 0 && shows("editions") && (
+                  <BandStat value={editionCount} label="Limited Editions" short="LE & ULE" />
+                )}
+                <BandStat value={offeringCount} label="Offering" />
+                <BandStat value={wishCount} label="Wishlist" />
+              </dl>
+              <Progress label="Catalog progress" have={stats.unique} of={releasedShards.length} />
+            </Side>
+            {shows("editions") && (
+              <Side on={onEditions}>
+                <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">
+                  <BandStat value={editionsById ? editionsHeld : "–"} of={editionTotal} label="Editions owned" short="Editions" />
+                  <BandStat value={editionsById ? ofTier("standard") : "–"} label="Limited" />
+                  <BandStat value={editionsById ? ofTier("ultra") : "–"} label="Ultra Limited" short="Ultra" />
+                  {ofTier("lumino") > 0 && <BandStat value={ofTier("lumino")} label="Luminos" />}
+                  {editions.copies.length > editionCount && <BandStat value={editions.copies.length} label="Copies" />}
+                  <BandStat value={editionOffers.length} label="Offering" />
+                  <BandStat value={editionWishes.length} label="Wishlist" />
+                </dl>
+                <Progress label="Limited Editions progress" have={editionsHeld} of={editionTotal} />
+              </Side>
             )}
-            <BandStat value={offeringCount} label="Offering" />
-            <BandStat value={wishCount} label="Wishlist" />
-          </dl>
-
-          <div className="mt-5 max-w-xl sm:mt-8">
-            <div className="flex justify-between text-xs font-medium uppercase tracking-[0.14em] text-white/50">
-              <span>Catalog progress</span>
-              <span className="tabular-nums">{pct}%</span>
-            </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/15">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#9fdcff] via-[#c7b4ff] to-[#ffd98a]"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
           </div>
         </div>
 
-        {topEditions.length === 3 && <EditionFan editions={topEditions} className="hidden h-72 xl:block" />}
-        {showcase.shards.length > 0 && (
-          <div className="showcase-phone order-first sm:order-none">
-            <Showcase shards={showcase.shards} style={profile.showcase_style} seed={seed} />
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-              <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">
-                {showcase.favorites ? "Favorites" : "From the collection"}
-              </p>
-              {profile.showcase_style === "chaos" && (
-                <button
-                  type="button"
-                  onClick={() => setSeed((n) => (n + 1) % 2 ** 31)}
-                  className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
-                >
-                  Throw again
-                </button>
-              )}
-            </div>
+        {(showcase.shards.length > 0 || top) && (
+          <div className="order-first grid grid-cols-1 items-center sm:order-none">
+            {top && (
+              <Side on={plateOnTop} className="showcase-phone">
+                <EditionSpotlight plate={top} />
+              </Side>
+            )}
+            {showcase.shards.length > 0 && (
+              <Side on={!plateOnTop} className="showcase-phone">
+                <Showcase shards={showcase.shards} style={profile.showcase_style} seed={seed} />
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+                  <p className="text-xs font-medium uppercase tracking-[0.14em] text-white/45">
+                    {showcase.favorites ? "Favorites" : "From the collection"}
+                  </p>
+                  {profile.showcase_style === "chaos" && (
+                    <button
+                      type="button"
+                      onClick={() => setSeed((n) => (n + 1) % 2 ** 31)}
+                      className="h-8 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/15"
+                    >
+                      Throw again
+                    </button>
+                  )}
+                </div>
+              </Side>
+            )}
           </div>
         )}
       </PageBand>
@@ -363,7 +411,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
             value={tab}
             onChange={setTab}
             options={[
-              { value: "owned" as Tab, label: `Owned (${owned.length})` },
+              { value: "owned" as Tab, label: `Shards (${owned.length})` },
               { value: "editions" as const, label: `Limited Editions (${editionCount})` },
               { value: "sets" as const, label: "Sets" },
               { value: "favorites" as const, label: `Favorites (${favorites.length})` },
@@ -377,7 +425,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
           />
           <div className={`${CHIPS_FROM_SM} max-w-full items-center gap-1 overflow-x-auto rounded-full border border-line bg-surface p-0.5 [scrollbar-width:none] sm:inline-flex`}>
             <TabButton active={tab === "owned"} onClick={() => setTab("owned")} count={owned.length}>
-              Owned
+              Shards
             </TabButton>
             {shows("editions") && (
               <TabButton active={tab === "editions"} onClick={() => setTab("editions")} count={editionCount}>
@@ -436,7 +484,7 @@ export function CollectorView({ sets }: { sets: CatalogSet[] }) {
         </div>
 
         <div className="mt-5 sm:mt-8">
-          {tab === "owned" && <ShardGrid shards={owned} empty="Nothing marked as owned yet." tile={tile} />}
+          {tab === "owned" && <ShardGrid shards={owned} empty="No shards marked as owned yet." tile={tile} />}
           {tab === "editions" && <CollectorEditionsTab theirs={editions} name={name} wall={profile} />}
           {tab === "favorites" && <ShardGrid shards={favorites} empty="No favorites yet." tile={tile} />}
           {tab === "wishlist" && (

@@ -2,6 +2,7 @@ import type { Metadata, ResolvingMetadata } from "next";
 import { Suspense } from "react";
 import { CollectorView } from "@/components/CollectorView";
 import { getCatalog, groupIntoSets } from "@/lib/catalog";
+import { getEditions } from "@/lib/editions";
 
 // Link previews can only show what is baked in at build time, and the
 // collector is read from the link in the browser, so every collector link
@@ -19,13 +20,16 @@ export async function generateMetadata(_: unknown, parent: ResolvingMetadata): P
 }
 
 export default async function CollectorPage() {
-  const sets = groupIntoSets(await getCatalog());
+  const [shards, editions] = await Promise.all([getCatalog(), getEditions()]);
+  const sets = groupIntoSets(shards);
+  // Luminos are counted apart: there will be no more of them.
+  const editionTotal = editions.filter((e) => e.tier !== "lumino" && e.status !== "upcoming").length;
   return (
     <main>
       {/* Collectors are user content, unknown at build time: one page reads
           ?u= in the browser, so it needs a Suspense boundary. */}
       <Suspense fallback={<p className="py-24 text-center text-muted">Loading collection…</p>}>
-        <CollectorView sets={sets} />
+        <CollectorView sets={sets} editionTotal={editionTotal} />
       </Suspense>
     </main>
   );

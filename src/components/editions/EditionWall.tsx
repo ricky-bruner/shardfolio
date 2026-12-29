@@ -4,7 +4,7 @@ import Link from "next/link";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject, useState, useSyncExternalStore } from "react";
 import { editionLamps, editionLights, glowTint } from "@/lib/edition-finishes";
 import { type Edition, editionName, editionPath, TIER_LABEL } from "@/lib/editions";
-import { layOut, nameplateLine, type Placed, type Wall, type WallPlate } from "@/lib/editionWall";
+import { layOut, nameplateLine, type Wall, type WallPlate } from "@/lib/editionWall";
 import type { Guides } from "@/lib/wallPlacing";
 import { EditionImg } from "./EditionImg";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
@@ -116,7 +116,7 @@ export function EditionWall({
                     zIndex: p.z,
                   }}
                 >
-                  <Plate placed={p} dark={dark} editing={editing} />
+                  <Plate edition={p.plate.edition} dark={dark} editing={editing} />
                   {wall.nameplates && (
                     <p className="wall-label">
                       <b title={editionName(p.plate.edition)}>{editionName(p.plate.edition)}</b>
@@ -154,8 +154,8 @@ export function EditionWall({
   );
 }
 
-function Plate({ placed, dark, editing }: { placed: Placed; dark: boolean; editing?: WallEditing }) {
-  const e = placed.plate.edition;
+/** One plate, as it hangs: it leans and catches the light under the pointer. */
+export function Plate({ edition: e, dark, editing }: { edition: Edition; dark: boolean; editing?: WallEditing }) {
   const lit = inTheDark(e);
   const art = <EditionImg edition={e} className="block size-full object-cover" />;
   const plate = (

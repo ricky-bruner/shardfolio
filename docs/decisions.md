@@ -369,6 +369,10 @@ totals, progress and trade matching.
   Without picks it shows the rarest; picks no longer owned are skipped. The rooms are
   drawn in CSS. A nameplate shows a copy's number only if its owner does, even
   in their own view, so they see what visitors see.
+- **A collector's header** follows the tab: on Limited Editions it shows their
+  centerpiece and edition counts, elsewhere their shard showcase. Both sit in
+  the same place so the page doesn't jump. Luminos and upcoming ones are left
+  out of the progress bar.
 - **Wishlists** (`edition_wishes`) are as public as the collection.
 - **Offers** sit on the copy (`user_editions.offer`, `asking_price`,
   `listing_url`), since each copy has its own condition and price. Public ones

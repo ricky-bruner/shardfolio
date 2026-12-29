@@ -63,7 +63,7 @@ export function PageEditor({ earned }: { earned: Set<string> }) {
     const next = new Set(hidden);
     if (next.has(t)) next.delete(t);
     else next.add(t);
-    // Hiding the tab visitors land on sends them to Owned instead.
+    // Hiding the tab visitors land on sends them to Shards instead.
     save({
       page_hidden_tabs: PAGE_TABS.map((x) => x.value).filter((v) => next.has(v)),
       ...(next.has(landing) ? { page_default_tab: null } : {}),

@@ -92,6 +92,19 @@ export function wallPlates(editions: Map<number, Edition>, copies: (SharedCopy |
   }));
 }
 
+/** The one that stands out: the largest on a gallery its owner arranged, or else the first. */
+export function centerpiece(plates: WallPlate[], wall: Wall): WallPlate | undefined {
+  const pictured = plates.filter((p) => p.edition.image_url);
+  const from = pictured.length ? pictured : plates;
+  if (wall.style !== "gallery" || !wall.placing) return from[0];
+  const sizes = new Map(wall.placing.spots.map((s) => [s.id, s.size]));
+  const area = ({ edition: e }: WallPlate) => {
+    const { w, h } = plateSize(e, sizes.get(e.displate_id) ?? 1);
+    return w * h;
+  };
+  return from.reduce<WallPlate | undefined>((best, p) => (best && area(best) >= area(p) - 1 ? best : p), undefined);
+}
+
 /** The second line of a nameplate: "No. 127 of 1,000", "1,000 made" or "Lumino". */
 export function nameplateLine({ edition: e, copyNo }: WallPlate): string {
   const n = (x: number) => x.toLocaleString("en-US");

@@ -52,6 +52,8 @@ export type Misprint = {
   /** Displate sent out corrected versions. */
   replaced: boolean;
   source_url: string | null;
+  /** Our own pictures of it; they come with the site. */
+  pictures: string[];
 };
 
 /** Misprints among these; prototypes aren't mistakes. */
@@ -123,7 +125,7 @@ export async function getCatalog(): Promise<CatalogShard[]> {
       .range(0, 9999), // past Supabase's default 1,000-row page
     supabase
       .from("misprints")
-      .select("id, shard_id, kind, label, description, replaced, source_url")
+      .select("id, shard_id, kind, label, description, replaced, source_url, pictures")
       .order("id"),
   ]);
   if (shards.error) throw new Error(`Couldn't load the catalog: ${shards.error.message}`);

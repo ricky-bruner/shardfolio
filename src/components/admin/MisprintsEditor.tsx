@@ -38,6 +38,7 @@ export function MisprintsEditor({ shards }: { shards: ShardOption[] }) {
     description: null,
     replaced: false,
     source_url: null,
+    pictures: [],
   };
 
   return (

@@ -410,7 +410,7 @@ export async function loadMisprints(shardIds: number[]): Promise<Misprint[]> {
   if (!shardIds.length) return [];
   const { data, error } = await supabase
     .from("misprints")
-    .select("id, shard_id, kind, label, description, replaced, source_url")
+    .select("id, shard_id, kind, label, description, replaced, source_url, pictures")
     .in("shard_id", shardIds)
     .order("id");
   if (error) throw new Error(error.message);
@@ -429,7 +429,7 @@ export async function saveMisprint(m: MisprintDraft): Promise<Misprint | { error
   };
   if (!row.label) return { error: "Give it a label." };
   if (row.source_url && !row.source_url.startsWith("https://")) return { error: "The source link must start with https://." };
-  const cols = "id, shard_id, kind, label, description, replaced, source_url";
+  const cols = "id, shard_id, kind, label, description, replaced, source_url, pictures";
   const res = m.id
     ? await supabase.from("misprints").update(row).eq("id", m.id).select(cols).single()
     : await supabase.from("misprints").insert(row).select(cols).single();

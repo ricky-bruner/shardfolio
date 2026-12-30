@@ -188,6 +188,8 @@ await errs('unknown misprint kind rejected',
   `insert into public.misprints (shard_id, kind, label) select id, 'sticker', 'x' from public.shards limit 1`, 'enum');
 await db.exec(`insert into public.misprints (shard_id, kind, label) select id, 'prototype', 'Textra XS' from public.shards where item_code = 'CP-NF-C1-SD'`);
 ok('a prototype can be listed too', (await db.query(`delete from public.misprints where kind = 'prototype' returning label`)).rows[0].label === 'Textra XS');
+await errs('pictures must be our own',
+  `update public.misprints set pictures = '{https://static.displate.com/x.jpg}'`, 'check');
 await errs('misprint source must be a https link',
   `update public.misprints set source_url = 'javascript:alert(1)'`, 'check');
 await as('authenticated', ALICE);
@@ -2127,6 +2129,22 @@ console.log('\nthe Beskar Bar: a shard sold on its own');
   const card = await q1(`select unique_owned, sets_complete from public.collector_cards where username = 'barfan'`);
   ok('owning it counts as a shard, not a set', card.unique_owned === 1 && card.sets_complete === 0, JSON.stringify(card));
   ok('nor is a completed set logged', (await db.query(`select kind from public.collector_events where user_id = '${U}'`)).rows.map((r) => r.kind).join() === 'added');
+}
+
+console.log('\nthe Textra XS prototype');
+{
+  await asOwner();
+  const q1 = async (sql) => (await db.query(sql)).rows[0];
+  // The database here is seeded after the migrations, so list it again on Vader's shard.
+  await db.exec(`insert into public.designs (set_id, name, design_no) select id, 'Darth Vader''s Lightsaber', 5 from public.sets where slug = 'star-wars-light-sabers' on conflict do nothing;
+    insert into public.shards (design_id, rarity_id, variant_no, item_code) select d.id, r.id, 5, 'SW-SWLS-C5-EE' from public.designs d join public.sets s on s.id = d.set_id, public.rarities r
+      where s.slug = 'star-wars-light-sabers' and d.design_no = 5 and r.code = 'C' on conflict do nothing`);
+  const mig = fs.readFileSync(path.join(migrationsDir, '20270219000000_oddity_pictures.sql'), 'utf8');
+  const insert = mig.slice(mig.indexOf('insert into public.misprints'), mig.indexOf('commit;'));
+  await db.exec(insert);
+  await db.exec(insert); // running it twice changes nothing
+  const m = await q1(`select count(*)::int n, min(cardinality(pictures)) pictures from public.misprints where kind = 'prototype'`);
+  ok('listed once, with its picture', m.n === 1 && m.pictures === 1, JSON.stringify(m));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

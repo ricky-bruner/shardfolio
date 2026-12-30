@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { CatalogShard, Misprint } from "@/lib/catalog";
-import { onlyMisprints, onlyPrototypes, RARITY_LABEL } from "@/lib/catalog";
+import { displateImage, onlyMisprints, onlyPrototypes, RARITY_LABEL } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
 import { ShardArt } from "./ShardTile";
 
@@ -184,6 +184,30 @@ function MisprintCard({ misprint: m, shard }: { misprint: Misprint; shard: Catal
           )}
         </p>
         {m.description && <p className="text-sm text-muted">{m.description}</p>}
+        {m.pictures.length > 0 && (
+          <div className="flex flex-wrap gap-3 py-1">
+            {m.pictures.map((url) => {
+              const recreation = url.endsWith("-recreation.jpg");
+              const src = displateImage(url, 1000) ?? url;
+              return (
+                <figure key={url} className="w-40">
+                  <a href={src} target="_blank" rel="noopener" className="block hover:opacity-90">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={src}
+                      alt={`The back of the ${m.label}${recreation ? ", recreated" : ""}`}
+                      loading="lazy"
+                      className="w-full"
+                    />
+                  </a>
+                  <figcaption className="mt-1 text-xs text-muted">
+                    The back{recreation && ". A recreation, not a photo"}
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </div>
+        )}
         {!proto && (
           <p className={`text-xs font-medium ${m.replaced ? "text-emerald-700" : "text-muted"}`}>
             {m.replaced ? "✓ Replaced by Displate" : "Not replaced"}
@@ -208,7 +232,7 @@ function MisprintCard({ misprint: m, shard }: { misprint: Misprint; shard: Catal
 }
 
 /** What a prototype is, wherever they're listed. */
-export const PROTOTYPE_NOTE = "Test pieces said to come from before shards took their final form.";
+export const PROTOTYPE_NOTE = "Pieces from outside the regular drops, said to be from before shards took their final form.";
 
 /** The "Known misprints" and "Prototypes" panels under a set's grid. Renders nothing if none. */
 export function KnownMisprints({ shards }: { shards: CatalogShard[] }) {

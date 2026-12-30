@@ -232,7 +232,11 @@ aren't mistakes: they have their own headings and don't count for the misprint
 achievements. The first are "Textra XS" pieces, larger than a shard and marked
 so on the back. Collectors say they were tests from before shards took their
 final form; Displate hasn't confirmed it, so the site says "said to". Only list
-ones someone has shown, not every design that might exist.
+ones someone has shown, not every design that might exist. The back of the
+first one also says "Not for sale" and points to Displate.com, so it may have
+been a giveaway. `misprints.pictures` holds our own pictures of a piece, kept in
+`public/art/`; Displate's don't go there. A file ending in `-recreation.jpg`
+is captioned as a recreation, and any QR code in it is blurred.
 
 **Set ideas:** the first community feature. A user names a set, picks a
 drop type and fills its slots; the drop type fixes the shape, matching the

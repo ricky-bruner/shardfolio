@@ -186,6 +186,8 @@ await db.exec(`insert into public.misprints (shard_id, kind, label, replaced)
 ok('admin can add a misprint', (await db.query(`select count(*)::int n from public.misprints`)).rows[0].n === 1);
 await errs('unknown misprint kind rejected',
   `insert into public.misprints (shard_id, kind, label) select id, 'sticker', 'x' from public.shards limit 1`, 'enum');
+await db.exec(`insert into public.misprints (shard_id, kind, label) select id, 'prototype', 'Textra XS' from public.shards where item_code = 'CP-NF-C1-SD'`);
+ok('a prototype can be listed too', (await db.query(`delete from public.misprints where kind = 'prototype' returning label`)).rows[0].label === 'Textra XS');
 await errs('misprint source must be a https link',
   `update public.misprints set source_url = 'javascript:alert(1)'`, 'check');
 await as('authenticated', ALICE);

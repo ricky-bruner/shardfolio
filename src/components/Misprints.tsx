@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import type { CatalogShard, Misprint } from "@/lib/catalog";
-import { RARITY_LABEL } from "@/lib/catalog";
+import { onlyMisprints, onlyPrototypes, RARITY_LABEL } from "@/lib/catalog";
 import { useCollection } from "@/lib/collection";
 import { ShardArt } from "./ShardTile";
 
-const KIND_LABEL = { box: "Box misprint", shard: "Shard misprint" } as const;
+const KIND_LABEL = { box: "Box misprint", shard: "Shard misprint", prototype: "Prototype" } as const;
 
-/** A package for box misprints, a warning triangle for plate misprints. */
+/** A package for box misprints, a warning triangle for plate misprints, a flask for prototypes. */
 export function MisprintKindIcon({
   kind,
   size = 12,
@@ -33,6 +33,8 @@ export function MisprintKindIcon({
     >
       {kind === "box" ? (
         <path d="M12 3 20 7.5v9L12 21l-8-4.5v-9L12 3Zm0 9 8-4.5M12 12v9M12 12 4 7.5" />
+      ) : kind === "prototype" ? (
+        <path d="M9 3h6M10 3v6L4.5 19a1.4 1.4 0 0 0 1.3 2h12.4a1.4 1.4 0 0 0 1.3-2L14 9V3M7.5 15h9" />
       ) : (
         <path d="M12 4 21.5 20h-19L12 4Zm0 6v4.5m0 3h.01" />
       )}
@@ -44,18 +46,31 @@ export function MisprintKindIcon({
 export function MisprintIcon({ misprints }: { misprints: Misprint[] }) {
   if (!misprints.length) return null;
   const title = misprints.map((m) => `${KIND_LABEL[m.kind]}: ${m.label}`).join("\n");
+  // A misprint matters more to a buyer, so it's the one shown.
+  const shown = onlyMisprints(misprints)[0] ?? misprints[0];
+  const proto = shown.kind === "prototype";
   return (
-    <span className="inline-flex text-amber-600" title={title}>
-      <MisprintKindIcon kind={misprints[0].kind} />
-      <span className="sr-only">Has a known misprint</span>
+    <span className={`inline-flex ${proto ? "text-accent" : "text-amber-600"}`} title={title}>
+      <MisprintKindIcon kind={shown.kind} />
+      <span className="sr-only">{proto ? "Has a known prototype" : "Has a known misprint"}</span>
     </span>
   );
 }
 
-/** Amber chip along the bottom of the art; jumps to the misprint's card. */
-export function MisprintChip({ misprints }: { misprints: Misprint[] }) {
-  if (!misprints.length) return null;
-  const first = misprints[0];
+/** Amber chip along the bottom of the art; jumps to the misprint's card. A
+ *  prototype gets a violet one, when there's no misprint. */
+export function MisprintChip({ misprints: all }: { misprints: Misprint[] }) {
+  if (!all.length) return null;
+  const misprints = onlyMisprints(all);
+  const first = misprints[0] ?? all[0];
+  if (first.kind === "prototype") {
+    return (
+      <a href={`#misprint-${first.id}`} className="misprint-chip" data-kind="prototype" title="See the prototype">
+        <MisprintKindIcon kind={first.kind} size={11} />
+        Prototype
+      </a>
+    );
+  }
   const text =
     misprints.length > 1
       ? `${misprints.length} misprints`
@@ -70,11 +85,11 @@ export function MisprintChip({ misprints }: { misprints: Misprint[] }) {
   );
 }
 
-/** "Printed as TALIA YOUNG" stamped across the correct art. */
+/** "Printed as TALIA YOUNG" stamped across the correct art; for a prototype, what it's marked. */
 export function MisprintStamp({ misprint, short = false }: { misprint: Misprint; short?: boolean }) {
   return (
-    <span aria-hidden="true" className="misprint-stamp">
-      {!short && (
+    <span aria-hidden="true" className="misprint-stamp" data-kind={misprint.kind}>
+      {!short && misprint.kind !== "prototype" && (
         <>
           {misprint.kind === "box" ? "Box showed" : "Printed as"}
           <br />
@@ -97,7 +112,7 @@ export function MisprintOwnControl({ misprint, name }: { misprint: Misprint; nam
     );
   }
   const qty = misprintQty(misprint.id);
-  const what = `the ${misprint.label} misprint of ${name}`;
+  const what = `the ${misprint.label} ${misprint.kind === "prototype" ? "prototype" : "misprint"} of ${name}`;
   return (
     <div className={loaded ? "" : "pointer-events-none opacity-50"}>
       {qty === 0 ? (
@@ -138,12 +153,13 @@ export function MisprintOwnControl({ misprint, name }: { misprint: Misprint; nam
   );
 }
 
-/** One known misprint: stamped art, what went wrong, and the owned toggle. */
+/** One known misprint or prototype: stamped art, what went wrong, and the owned toggle. */
 function MisprintCard({ misprint: m, shard }: { misprint: Misprint; shard: CatalogShard }) {
+  const proto = m.kind === "prototype";
   return (
     <article
       id={`misprint-${m.id}`}
-      className="flex scroll-mt-24 gap-4 rounded-2xl border border-line bg-surface p-4 target:ring-2 target:ring-amber-400"
+      className={`flex scroll-mt-24 gap-4 rounded-2xl border border-line bg-surface p-4 target:ring-2 ${proto ? "target:ring-accent" : "target:ring-amber-400"}`}
     >
       <div className="w-24 shrink-0 sm:w-28">
         <ShardArt shard={shard} width={300}>
@@ -151,19 +167,28 @@ function MisprintCard({ misprint: m, shard }: { misprint: Misprint; shard: Catal
         </ShardArt>
       </div>
       <div className="min-w-0 space-y-1.5">
-        <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
+        <span
+          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${proto ? "bg-accent-soft text-accent" : "bg-amber-100 text-amber-900"}`}
+        >
           <MisprintKindIcon kind={m.kind} size={11} />
-          {KIND_LABEL[m.kind]} · {RARITY_LABEL[shard.rarity_code] ?? shard.rarity}
+          {KIND_LABEL[m.kind]}
+          {!proto && <> · {RARITY_LABEL[shard.rarity_code] ?? shard.rarity}</>}
         </span>
         <h3 className="text-base font-semibold leading-snug">{shard.display_name}</h3>
         <p className="text-sm">
-          <span className="text-muted">{m.kind === "box" ? "Box showed " : "Printed as "}</span>
-          <s className="font-semibold text-red-600 decoration-2">{m.label}</s>
+          <span className="text-muted">{proto ? "Marked " : m.kind === "box" ? "Box showed " : "Printed as "}</span>
+          {proto ? (
+            <strong className="font-semibold">{m.label}</strong>
+          ) : (
+            <s className="font-semibold text-red-600 decoration-2">{m.label}</s>
+          )}
         </p>
         {m.description && <p className="text-sm text-muted">{m.description}</p>}
-        <p className={`text-xs font-medium ${m.replaced ? "text-emerald-700" : "text-muted"}`}>
-          {m.replaced ? "✓ Replaced by Displate" : "Not replaced"}
-        </p>
+        {!proto && (
+          <p className={`text-xs font-medium ${m.replaced ? "text-emerald-700" : "text-muted"}`}>
+            {m.replaced ? "✓ Replaced by Displate" : "Not replaced"}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <MisprintOwnControl misprint={m} name={shard.display_name} />
           {m.source_url && (
@@ -182,18 +207,47 @@ function MisprintCard({ misprint: m, shard }: { misprint: Misprint; shard: Catal
   );
 }
 
-/** The "Known misprints" panel under a set's grid. Renders nothing if none. */
+/** What a prototype is, wherever they're listed. */
+export const PROTOTYPE_NOTE = "Test pieces said to come from before shards took their final form.";
+
+/** The "Known misprints" and "Prototypes" panels under a set's grid. Renders nothing if none. */
 export function KnownMisprints({ shards }: { shards: CatalogShard[] }) {
-  const items = shards.flatMap((s) => s.misprints.map((m) => ({ m, s })));
+  return (
+    <>
+      <OddityPanel
+        id="known-misprints"
+        title="Known misprints"
+        note="Misprints are tracked on their own and don't count toward completing the set."
+        items={shards.flatMap((s) => onlyMisprints(s.misprints).map((m) => ({ m, s })))}
+      />
+      <OddityPanel
+        id="prototypes"
+        title="Prototypes"
+        note={`${PROTOTYPE_NOTE} They're tracked on their own and don't count toward completing the set.`}
+        items={shards.flatMap((s) => onlyPrototypes(s.misprints).map((m) => ({ m, s })))}
+      />
+    </>
+  );
+}
+
+function OddityPanel({
+  id,
+  title,
+  note,
+  items,
+}: {
+  id: string;
+  title: string;
+  note: string;
+  items: { m: Misprint; s: CatalogShard }[];
+}) {
   if (!items.length) return null;
   return (
-    <section className="mt-16" aria-labelledby="known-misprints">
-      <h2 id="known-misprints" className="font-display text-2xl font-bold tracking-tight">
-        Known misprints
+    <section className="mt-16" aria-labelledby={id}>
+      <h2 id={id} className="font-display text-2xl font-bold tracking-tight">
+        {title}
       </h2>
-      <p className="mt-1 text-sm text-muted">
-        Misprints are tracked on their own and don&apos;t count toward completing the set.
-      </p>
+      <p className="mt-1 text-sm text-muted">{note}</p>
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         {items.map(({ m, s }) => (
           <MisprintCard key={m.id} misprint={m} shard={s} />
@@ -204,8 +258,8 @@ export function KnownMisprints({ shards }: { shards: CatalogShard[] }) {
 }
 
 /**
- * A misprint as its own "ghost" tile: dashed amber outline and the stamp.
- * Used for the Misprints tab and the /misprints page.
+ * A misprint as its own "ghost" tile: dashed amber outline and the stamp
+ * (violet for a prototype). Used for the Oddities tab and page.
  */
 export function MisprintTile({
   misprint: m,
@@ -223,8 +277,8 @@ export function MisprintTile({
   const qty = ownerQty ?? (signedIn ? misprintQty(m.id) : 0);
   return (
     <figure className="group relative min-w-0">
-      <Link href={`/sets/${shard.set_slug}/#misprint-${m.id}`} className="misprint-ghost block">
-        <ShardArt shard={shard} width={400} tag>
+      <Link href={`/sets/${shard.set_slug}/#misprint-${m.id}`} className="misprint-ghost block" data-kind={m.kind}>
+        <ShardArt shard={shard} width={400} tag={m.kind !== "prototype"}>
           <MisprintStamp misprint={m} short />
         </ShardArt>
       </Link>
@@ -237,9 +291,17 @@ export function MisprintTile({
         <p className="truncate text-sm font-semibold leading-tight" title={shard.display_name}>
           {shard.display_name}
         </p>
-        <p className="mt-0.5 flex items-center gap-1 text-[11px] font-medium text-amber-700">
+        <p
+          className={`mt-0.5 flex items-center gap-1 text-[11px] font-medium ${m.kind === "prototype" ? "text-accent" : "text-amber-700"}`}
+        >
           <MisprintKindIcon kind={m.kind} size={11} />
-          {m.kind === "box" ? "Box" : "Shard"}: <s>{m.label}</s>
+          {m.kind === "prototype" ? (
+            <>Prototype: {m.label}</>
+          ) : (
+            <>
+              {m.kind === "box" ? "Box" : "Shard"}: <s>{m.label}</s>
+            </>
+          )}
         </p>
         {showSet && (
           <p className="mt-0.5 truncate text-[11px] text-muted">

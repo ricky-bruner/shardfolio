@@ -34,7 +34,7 @@ const SHARDS_TABS = [
   { key: "oddities", href: "/oddities/", label: "Oddities" },
 ] as const;
 
-/** Shards' two halves: every shard, and the known misprints. */
+/** Shards' two halves: every shard, and the known misprints and prototypes. */
 export function ShardsTabs({ active }: { active: "shards" | "oddities" }) {
   return <BandTabs label="Shards" tabs={SHARDS_TABS} active={active} />;
 }

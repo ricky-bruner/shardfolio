@@ -9,7 +9,7 @@ import { Tip } from "./guides/Tip";
 import { WriteListingButton } from "./market/ListingHelper";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type ShowcaseStyle, useAuth } from "@/lib/auth";
-import { unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
+import { onlyMisprints, unreleased, type CatalogSet, type CatalogShard, type RarityCode } from "@/lib/catalog";
 import { byFavoriteRank, type Holding, useCollection } from "@/lib/collection";
 import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { collectorHref } from "@/lib/collector";
@@ -72,6 +72,11 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
 
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
+  // For achievements: prototypes aren't misprints.
+  const ownedMisprintCount = useMemo(
+    () => allShards.flatMap((s) => onlyMisprints(s.misprints)).filter((m) => ownedMisprints.has(m.id)).length,
+    [allShards, ownedMisprints],
+  );
   const values = useShardValues();
   const achievementProfile = useMemo(
     () =>
@@ -87,7 +92,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
     shards: allShards,
     sets,
     holdings: loaded ? holdings : null,
-    misprints: ownedMisprints.size,
+    misprints: ownedMisprintCount,
     profile: achievementProfile,
   });
   const worth = useMemo(
@@ -165,7 +170,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
   const duplicates = favoritesFirst(allShards.filter((s) => get(s.shard_id).qty_owned > 1));
   const offeredCount = allShards.filter((s) => get(s.shard_id).offer).length;
   const editionOffers = myCopies.filter((c) => c.offer).length;
-  // Owned misprints, in catalog order. Separate from set progress.
+  // Owned misprints and prototypes, in catalog order. Separate from set progress.
   const misprints = allShards.flatMap((s) =>
     s.misprints.filter((m) => misprintQty(m.id) > 0).map((m) => ({ m, s })),
   );
@@ -293,7 +298,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
               { value: "favorites", label: `Favorites (${favorites.length})` },
               { value: "wishlist", label: `Wishlist (${wishlist.length})` },
               { value: "duplicates", label: `Duplicates (${duplicates.length})` },
-              { value: "misprints", label: `Misprints (${misprints.length})` },
+              { value: "misprints", label: `Oddities (${misprints.length})` },
               ...(profile ? [{ value: "achievements" as const, label: `Achievements (${achievements.count})` }] : []),
               ...(profile ? [{ value: "card" as const, label: "Your card" }] : []),
               ...(profile ? [{ value: "page" as const, label: "Your page" }] : []),
@@ -316,7 +321,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
               Duplicates
             </TabButton>
             <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
-              Misprints
+              Oddities
             </TabButton>
             {profile && (
               <TabButton
@@ -425,9 +430,9 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
               </div>
             ) : (
               <p className="py-16 text-center text-muted">
-                No misprints yet. See the{" "}
+                No oddities yet. See the{" "}
                 <Link href="/oddities/" className="font-medium text-accent hover:underline">
-                  known misprints
+                  known misprints and prototypes
                 </Link>{" "}
                 and press <strong>I have this</strong> on any you own. They don&apos;t count toward
                 your sets.

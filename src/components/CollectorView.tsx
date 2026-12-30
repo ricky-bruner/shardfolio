@@ -13,7 +13,7 @@ import { DocumentTitle, ShareButton } from "./ShareButton";
 import { collectorPath } from "@/lib/share";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/lib/auth";
-import { unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
+import { onlyMisprints, unreleased, type CatalogSet, type CatalogShard } from "@/lib/catalog";
 import { byFavoriteRank, EMPTY_HOLDING, type Holding, useCollection } from "@/lib/collection";
 import { collectionStats, pickShowcase } from "@/lib/collectionStats";
 import { type Collector, joinedLabel, loadCollector } from "@/lib/collector";
@@ -134,6 +134,11 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
   const theirSets = (setOffers?.username === username ? setOffers.list : []).filter((o) => groups.has(o.key));
   const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased && !s.single), [sets]);
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
+  // For achievements: prototypes aren't misprints.
+  const ownedMisprintCount = useMemo(
+    () => allShards.flatMap((s) => onlyMisprints(s.misprints)).filter((m) => collector?.misprints.has(m.id)).length,
+    [allShards, collector],
+  );
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);
   const { copies: myCopies, wishes: myEditionWishes } = useMyEditions();
@@ -180,7 +185,7 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
     shards: allShards,
     sets,
     holdings: holdings ?? null,
-    misprints: collector?.misprints.size ?? 0,
+    misprints: ownedMisprintCount,
     profile: achievementProfile,
   });
 
@@ -418,7 +423,7 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
               { value: "wishlist" as const, label: `Wishlist (${wishCount})` },
               { value: "offering" as const, label: `Offering (${offeringCount})` },
               ...(!isMe ? [{ value: "trades" as const, label: trades ? `Trades (${tradeCount})` : "Trades" }] : []),
-              { value: "misprints" as const, label: `Misprints (${misprints.length})` },
+              { value: "misprints" as const, label: `Oddities (${misprints.length})` },
               { value: "ideas" as const, label: "Set ideas" },
               { value: "achievements" as const, label: `Achievements (${achievements.count})` },
             ].filter((o) => shows(o.value as Tab))}
@@ -463,7 +468,7 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
             )}
             {shows("misprints") && (
               <TabButton active={tab === "misprints"} onClick={() => setTab("misprints")} count={misprints.length}>
-                Misprints
+                Oddities
               </TabButton>
             )}
             {shows("ideas") && (
@@ -595,7 +600,7 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
                 ))}
               </div>
             ) : (
-              <p className="py-16 text-center text-muted">No misprints.</p>
+              <p className="py-16 text-center text-muted">No misprints or prototypes.</p>
             ))}
           {tab === "achievements" && <AchievementsPanel view={achievements} own={isMe} />}
           {tab === "ideas" && <CollectorIdeas username={profile.username} shards={allShards} />}

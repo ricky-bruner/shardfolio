@@ -40,18 +40,23 @@ export type CatalogShard = {
   misprints: Misprint[];
 };
 
-/** A known misprint: wrong art or name on the box, or on the plate itself. */
+/** An oddity of one shard: a misprint (wrong art or name on the box, or on the
+ *  plate itself), or a prototype of it. */
 export type Misprint = {
   id: number;
   shard_id: number;
-  kind: "box" | "shard";
-  /** What it says or shows instead, e.g. "Talia Young". */
+  kind: "box" | "shard" | "prototype";
+  /** What it says or shows instead, e.g. "Talia Young"; what a prototype is marked, e.g. "Textra XS". */
   label: string;
   description: string | null;
   /** Displate sent out corrected versions. */
   replaced: boolean;
   source_url: string | null;
 };
+
+/** Misprints among these; prototypes aren't mistakes. */
+export const onlyMisprints = (list: Misprint[]) => list.filter((m) => m.kind !== "prototype");
+export const onlyPrototypes = (list: Misprint[]) => list.filter((m) => m.kind === "prototype");
 
 export type RarityCode = "C" | "R" | "U";
 

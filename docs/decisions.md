@@ -151,7 +151,7 @@ collections.
 | `profiles` | One per account: username, display name, avatar, bio, public/private (private by default), role (`user` / `admin`). |
 | `user_shards` | Per user per shard: quantity owned, quantity for trade, favorite, wishlist, hidden, acquired date. |
 | `user_shard_notes` | A user's private note on a shard they've recorded. Its own table so notes stay private even when the collection is public. |
-| `misprints` | A known misprint of one shard: kind (`box` = wrong art or name on the packaging, `shard` = the plate itself is wrong), label (what was printed instead), description, whether Displate replaced it, source link. Catalog data. |
+| `misprints` | A known misprint of one shard: kind (`box` = wrong art or name on the packaging, `shard` = the plate itself is wrong, `prototype` = a test piece, not a misprint), label (what was printed instead), description, whether Displate replaced it, source link. Catalog data. |
 | `user_misprints` | Per user per misprint: quantity owned. |
 | `design_refs` | Displate designs pasted into set ideas: Displate id, name, artist, CDN image URL. Written only by the `displate-preview` function. |
 | `set_ideas` | A user's fan-made set: title, theme, drop type, `draft` / `published`, `hidden` (moderation). |
@@ -226,6 +226,13 @@ amber chip on the art links to a "Known misprints" panel under the grid,
 where the correct art carries a "Printed as …" stamp (we have no images of
 the misprints themselves). Owned misprints get their own tab in My
 Collection and every known one is on the Oddities page (`/oddities/`).
+
+**Prototypes** are kept with misprints (`misprints.kind = 'prototype'`) but
+aren't mistakes: they have their own headings and don't count for the misprint
+achievements. The first are "Textra XS" pieces, larger than a shard and marked
+so on the back. Collectors say they were tests from before shards took their
+final form; Displate hasn't confirmed it, so the site says "said to". Only list
+ones someone has shown, not every design that might exist.
 
 **Set ideas:** the first community feature. A user names a set, picks a
 drop type and fills its slots; the drop type fixes the shape, matching the

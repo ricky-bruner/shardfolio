@@ -1099,6 +1099,13 @@ body {
 .misprint-chip:hover {
   background: #fbe0a8;
 }
+.misprint-chip[data-kind="prototype"] {
+  background: #ece6ff;
+  color: #4326a8;
+}
+.misprint-chip[data-kind="prototype"]:hover {
+  background: #d9ceff;
+}
 
 /* A rubber stamp across the art: what was printed instead. */
 .misprint-stamp {
@@ -1127,10 +1134,21 @@ body {
   pointer-events: none;
 }
 
+/* A prototype isn't a mistake: violet, and set straight. */
+.misprint-stamp[data-kind="prototype"] {
+  transform: translateY(-50%);
+  border-color: #a78bfa;
+  background: rgb(46 16 101 / 0.78);
+  color: #ede9fe;
+}
+
 /* A misprint shown as its own tile: dashed amber outline. */
 .misprint-ghost > .shard-frame {
   outline: 2px dashed #d08a1a;
   outline-offset: 3px;
+}
+.misprint-ghost[data-kind="prototype"] > .shard-frame {
+  outline-color: #7c5cff;
 }
 
 /* ---------------------------------------------------------------------------

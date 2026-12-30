@@ -49,7 +49,7 @@ export const PAGE_TABS = [
   { value: "favorites", label: "Favorites", hideable: true },
   { value: "wishlist", label: "Wishlist", hideable: true },
   { value: "offering", label: "Offering", hideable: true },
-  { value: "misprints", label: "Misprints", hideable: true },
+  { value: "misprints", label: "Oddities", hideable: true },
   { value: "ideas", label: "Set ideas", hideable: true },
   { value: "achievements", label: "Achievements", hideable: true },
 ] as const;

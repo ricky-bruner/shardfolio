@@ -55,7 +55,7 @@ const FEATURES: [string, string, string, string][] = [
     "/market/",
     "Sell or trade a shard",
   ],
-  ["Spot the oddities", "Every known misprint: wrong names, wrong art and wrong boxes.", "/oddities/", "Oddities"],
+  ["Spot the oddities", "Every known misprint and prototype: wrong names, wrong art, wrong boxes and early test pieces.", "/oddities/", "Oddities"],
   [
     "Meet other collectors",
     "Browse collectors’ pages, and dream up sets of your own from Displate artists’ designs.",

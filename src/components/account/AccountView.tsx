@@ -40,7 +40,7 @@ export type ExportShard = {
   set: string;
   creator: string;
   drop_type: string;
-  misprints: { id: number; kind: "box" | "shard"; label: string }[];
+  misprints: { id: number; kind: "box" | "shard" | "prototype"; label: string }[];
 };
 
 export function AccountView({ shards }: { shards: ExportShard[] }) {
@@ -915,7 +915,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
   return (
     <Card
       title="Export your collection"
-      description="Download every shard you've marked as owned, favorite or wishlisted, plus the misprints you own. Limited Editions have their own CSV, since each copy is a row. Opens in Excel, Google Sheets or Numbers."
+      description="Download every shard you've marked as owned, favorite or wishlisted, plus the misprints and prototypes you own. Limited Editions have their own CSV, since each copy is a row. Opens in Excel, Google Sheets or Numbers."
     >
       <div className="flex flex-wrap items-center gap-3">
         <button
@@ -946,7 +946,7 @@ function ExportCard({ shards }: { shards: ExportShard[] }) {
               ? "Nothing to export yet."
               : [
                   `${shardRows.length} shards`,
-                  misprintRows.length && `${misprintRows.length} misprints`,
+                  misprintRows.length && `${misprintRows.length} oddities`,
                   editionRows.length && `${editionRows.length} Limited Editions`,
                 ]
                   .filter(Boolean)

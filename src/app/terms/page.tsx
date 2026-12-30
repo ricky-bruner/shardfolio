@@ -23,7 +23,7 @@ export default function TermsPage() {
       other={{ href: "/privacy/", label: "Privacy Policy" }}
       changes={
         <>
-          Covered Limited Editions: offering and trading copies, their values, and where their details come from.
+          Added a rule for claims about artists and AI. Before that, covered Limited Editions: offering and trading copies, their values, and where their details come from.
         </>
       }
       sections={[
@@ -68,8 +68,9 @@ export default function TermsPage() {
                 <li>links a Displate artist page that isn&rsquo;t yours;</li>
                 <li>
                   is a false or malicious report about another collector, or a sale you didn&rsquo;t see happen
-                  (sales loggers included).
+                  (sales loggers included);
                 </li>
+                <li>says an artist did or didn&rsquo;t use AI without a real source you&rsquo;ve seen yourself.</li>
               </ul>
               <p>
                 Shardfolio can remove anything, and suspend or delete accounts, that break these rules or put other

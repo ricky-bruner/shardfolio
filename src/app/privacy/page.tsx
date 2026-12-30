@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
+          Added AI art reports: what we store if you send one, and who sees it. Before that, covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
           spelled out the country you ship from, what admins can see, and what hiding a tab does.
         </>
       }
@@ -88,6 +88,11 @@ export default function PrivacyPage() {
                 <li>
                   <strong>Reports:</strong> if you report a collector, what you chose and wrote, and the ping it was
                   about. If a collector you exchanged pings with is suspended, the warning we showed you.
+                </li>
+                <li>
+                  <strong>AI art reports:</strong> if you send one about a Displate design, what you found, your link and
+                  what you wrote, and what we decided. Only admins see who sent it. If you delete your account, the
+                  report stays without your name.
                 </li>
                 <li>
                   <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection

@@ -203,6 +203,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "interest_received", file: "interest_received.csv", what: "Pings other collectors sent about your offers, and how you answered." },
   { key: "interest_blocked", file: "interest_blocked.csv", what: "Collectors you blocked from pinging you." },
   { key: "collector_reports_made", file: "collector_reports_made.csv", what: "Reports you made about other collectors, and whether they were closed." },
+  { key: "ai_reports_made", file: "ai_reports_made.csv", what: "Reports you sent about AI and Displate designs, and what was decided." },
   { key: "interest_warnings", file: "interest_warnings.csv", what: "Warnings you got about suspended collectors you'd been in touch with." },
   { key: "guides_seen", file: "guides_seen.csv", what: "Which tips and guides you've dismissed, so they don't show again." },
   { key: "backing_plates", file: "backing_plates.csv", what: "Backing plate ideas you suggested, with their sets and shard layout." },

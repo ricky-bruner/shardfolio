@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useAuth } from "@/lib/auth";
 import { PageBand } from "../PageBand";
 import { AddSet } from "./AddSet";
+import { AiReportsAdmin } from "./AiReportsAdmin";
 import { ArtistLinksAdmin } from "./ArtistLinksAdmin";
 import { BrandsSeries } from "./BrandsSeries";
 import { CatalogEditor } from "./CatalogEditor";
@@ -16,7 +17,7 @@ import { PrivacyRequests } from "./PrivacyRequests";
 import { RebuildButton } from "./RebuildButton";
 import { ReportsAdmin } from "./ReportsAdmin";
 
-type Tab = "catalog" | "add" | "brands" | "editions" | "news" | "ebay" | "collectors" | "reports" | "artists" | "privacy";
+type Tab = "catalog" | "add" | "brands" | "editions" | "news" | "ebay" | "collectors" | "reports" | "ai" | "artists" | "privacy";
 
 export function AdminView() {
   const { ready, profile } = useAuth();
@@ -58,6 +59,7 @@ export function AdminView() {
               ["ebay", "eBay"],
               ["collectors", "Collectors"],
               ["reports", "Reports"],
+              ["ai", "AI art"],
               ["artists", "Artists"],
               ["privacy", "Privacy"],
             ] as const
@@ -77,7 +79,7 @@ export function AdminView() {
           ))}
         </div>
         <h1 className="font-display mt-5 text-3xl font-bold sm:text-4xl">Admin</h1>
-        {tab === "collectors" || tab === "reports" || tab === "artists" || tab === "privacy" ? (
+        {tab === "collectors" || tab === "reports" || tab === "ai" || tab === "artists" || tab === "privacy" ? (
           <p className="mt-2 max-w-2xl text-sm text-white/60">
             Moderation takes effect straight away, and every action is logged with your reason.
           </p>
@@ -100,6 +102,14 @@ export function AdminView() {
         {tab === "collectors" && <CollectorsAdmin key={collector ?? ""} initial={collector} />}
         {tab === "privacy" && (
           <PrivacyRequests
+            onOpenCollector={(id) => {
+              setCollector(id);
+              setTab("collectors");
+            }}
+          />
+        )}
+        {tab === "ai" && (
+          <AiReportsAdmin
             onOpenCollector={(id) => {
               setCollector(id);
               setTab("collectors");

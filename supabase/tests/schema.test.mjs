@@ -2147,5 +2147,63 @@ console.log('\nthe Textra XS prototype');
   ok('listed once, with its picture', m.n === 1 && m.pictures === 1, JSON.stringify(m));
 }
 
+console.log('\nAI art reports: private, sourced and reviewed');
+{
+  await asOwner();
+  const [OLD, NEW] = ['00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e2'];
+  await db.exec(`insert into auth.users (id) values ('${OLD}'), ('${NEW}');
+    update public.profiles set username = 'oldhand', created_at = now() - interval '30 days' where id = '${OLD}';
+    update public.profiles set username = 'newhand' where id = '${NEW}'`);
+  const ids = [];
+  for (let i = 0; i < 7; i++) ids.push((await db.query(`insert into public.design_refs (displate_id, name, artist_nick, image_url)
+    values (${8800001 + i}, 'Test design ${i}', 'someartist', 'https://cdn.displate.com/artwork/x.jpg') returning id`)).rows[0].id);
+  const send = (d, basis = 'artist_says_ai', src = "'https://example.com/post'", tool = 'null', details = 'They say so in this post.') =>
+    `select public.report_ai_art(${d}, '${basis}', ${src}, ${tool}, '${details}')`;
+
+  await as('anon');
+  await errs('visitors cannot send one', send(ids[0]), 'permission');
+  await errs('or read them', 'select * from public.ai_reports', 'permission');
+  await as('authenticated', NEW);
+  await errs('new accounts wait a week', send(ids[0]), 'after a week');
+  await as('authenticated', OLD);
+  await errs('a statement needs its link', send(ids[0], 'artist_says_ai', 'null'), 'link');
+  await errs('an https one', send(ids[0], 'artist_says_ai', "'javascript:alert(1)'"), 'https');
+  await errs('"looks like AI" is not a basis', send(ids[0], 'looks_like_ai'), 'Pick what you found');
+  await errs('a marker needs its tool', send(ids[0], 'marker', 'null'), 'tool');
+  await errs('and some detail', send(ids[0], 'marker', 'null', "'openai_verify'", 'yes'), 'sentence');
+  await db.exec(send(ids[0]));
+  await errs('one waiting report per design', send(ids[0]), 'already waiting');
+  await db.exec(send(ids[1], 'marker', 'null', "'openai_verify'"));
+  await db.exec(send(ids[2], 'artist_says_no_ai'));
+  await db.exec(send(ids[3]));
+  await db.exec(send(ids[4]));
+  await errs('five a day', send(ids[5]), 'most you can send');
+  await errs('collectors cannot read the table', 'select * from public.ai_reports', 'permission');
+  await errs('or the queue', 'select * from public.admin_ai_reports()', 'Only admins');
+  await errs('or decide', 'select public.admin_review_ai_report(1, \'sourced\', \'x\')', 'Only admins');
+  const mine = (await db.query('select * from public.my_ai_reports()')).rows;
+  ok('they see their own, still waiting', mine.length === 5 && mine.every((r) => r.decision === null));
+  await as('authenticated', NEW);
+  ok('and nobody else\'s', (await db.query('select * from public.my_ai_reports()')).rows.length === 0);
+
+  await as('authenticated', ADMIN);
+  const queue = (await db.query('select * from public.admin_ai_reports()')).rows;
+  ok('admins see them by design', queue.length === 5 && queue.every((q) => q.waiting === 1 && q.reports[0].reporter === 'oldhand'), JSON.stringify(queue[0]));
+  const id = queue.find((q) => Number(q.design_ref_id) === Number(ids[0])).reports[0].id;
+  await errs('a decision needs a reason', `select public.admin_review_ai_report(${id}, 'sourced', ' ')`, 'reason');
+  await errs('and must be one of the two', `select public.admin_review_ai_report(${id}, 'is_ai', 'x')`, 'Pick a decision');
+  await db.exec(`select public.admin_review_ai_report(${id}, 'sourced', 'Read the post')`);
+  await db.exec(`select public.admin_review_ai_report(${id}, 'not_enough', 'Not the same artist')`);
+  ok('a decided report leaves the queue', (await db.query('select * from public.admin_ai_reports()')).rows.length === 4);
+  ok('but stays in the record', (await db.query('select * from public.admin_ai_reports(true)')).rows.length === 5);
+  const log = (await db.query(`select username, details from public.moderation_actions where action = 'review_ai_report' order by id`)).rows;
+  ok('each decision is logged, naming no collector', log.length === 2 && log.every((l) => l.username === null) && log[1].details.from === 'sourced', JSON.stringify(log));
+  ok('the export lists reports made', (await db.query(`select public.admin_export_collector('${OLD}') d`)).rows[0].d.ai_reports_made.length === 5);
+
+  await asOwner();
+  await db.exec(`delete from auth.users where id = '${OLD}'`);
+  ok('reports outlive the account, without its name', (await db.query('select count(*)::int n from public.ai_reports where reporter_id is null')).rows[0].n === 5);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

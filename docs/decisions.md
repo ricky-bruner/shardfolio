@@ -626,6 +626,19 @@ through security-definer functions; the table has no direct grants. Safety
 tips (exact usernames, buyer-protected payments, no links or codes) show
 with every ping.
 
+**AI art reports** (`ai_reports`, `/ai-art/`, admin → AI art): a record of what's
+known about how a Displate design was made, with sources. Never a detector or a
+verdict: no tool can settle it, and a label Shardfolio writes is its own
+statement about a real artist. A report needs something checkable: the
+artist's own public statement (with a link) or an AI marker a named tool found.
+"Looks like AI" isn't accepted. Reports are private, with no public counts;
+accounts must be a week old, five a day, one waiting per design. Admins only
+decide whether the source holds up, with a reason, and every decision is
+logged. Planned next: publishing sourced labels on designs, with replies and
+disputes for artists who have no account. An artist as a whole only ever gets
+a label from their own statement about all their work. Until labels exist, the
+page isn't linked or indexed.
+
 **Reports, not public ratings** (`collector_reports`, `interest_warnings`):
 collectors report each other from a ping or a collector's page; reports go
 to admins only, with the ping attached, and are never published. Deals

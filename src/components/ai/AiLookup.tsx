@@ -12,6 +12,7 @@ import {
   type AiTool,
   basisLabel,
   displateIdFrom,
+  editionDesign,
   knownDesign,
   loadAiLabels,
   loadAiStatement,
@@ -107,19 +108,20 @@ function Lookup() {
     e.preventDefault();
     if (!link.trim() || looking) return;
     const id = displateIdFrom(link);
-    if (!id) return setError("That isn’t a Displate design link (displate.com/displate/…).");
+    if (!id) return setError("That isn’t a link to a design or Limited Edition on Displate (displate.com/displate/…).");
     setLooking(true);
     setError(null);
     setFound(null);
     try {
       // Asking Displate about a new design takes an account; the record doesn't.
-      const [res, labels] = await Promise.all([
-        user ? resolveDisplateLink(`https://displate.com/displate/${id}`) : knownDesign(id).then((design) => ({ design, error: undefined })),
-        loadAiLabels(id),
-      ]);
-      // A design Displate has taken down can still have a record here.
-      const design = res.design ?? (await knownDesign(id));
-      if (user && !design) return setError(res.error ?? "Couldn’t look up that link.");
+      // Editions come from Shardfolio's own list, so they never need Displate.
+      const [edition, labels] = await Promise.all([user ? editionDesign(id) : null, loadAiLabels(id)]);
+      let design = edition ?? (await knownDesign(id));
+      if (user && !design) {
+        const res = await resolveDisplateLink(`https://displate.com/displate/${id}`);
+        if (!res.design) return setError(res.error ?? "Couldn’t look up that link.");
+        design = res.design;
+      }
       // After the look-up: a design that's new here has only just been added.
       const statement = await loadAiStatement(id);
       setFound({ displateId: id, design, labels, statement });
@@ -157,7 +159,7 @@ function Lookup() {
           <label htmlFor="ai-link" className="text-sm font-semibold">
             Displate link
           </label>
-          <p className="text-sm text-muted">The design&rsquo;s page on displate.com, like displate.com/displate/1234567.</p>
+          <p className="text-sm text-muted">The page of a design or Limited Edition on displate.com, like displate.com/displate/1234567.</p>
           <div className="mt-2 flex gap-2">
             <input
               id="ai-link"
@@ -188,7 +190,7 @@ function Lookup() {
             signedIn={!!user}
             onSent={() => setSent((n) => n + 1)}
             mine={
-              artist && found.design?.artist_nick?.toLowerCase() === artist.toLowerCase() ? (
+              artist && found.design?.id && found.design.artist_nick?.toLowerCase() === artist.toLowerCase() ? (
                 <MyStatement
                   displateId={found.displateId}
                   current={said.find((s) => s.displate_id === found.displateId)}
@@ -281,7 +283,7 @@ function DesignRecord({
   return (
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
       <div className="flex gap-4 sm:gap-6">
-        {design && (
+        {design?.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={plateImage(design.image_url, 400)}
@@ -334,7 +336,7 @@ function DesignRecord({
           <p role="status" className="text-sm">
             Thanks. An admin will check the source. Your report stays private either way.
           </p>
-        ) : !signedIn || !design ? (
+        ) : !signedIn ? (
           <p className="text-sm text-muted">
             Have a source to add?{" "}
             <Link href="/signin/" className="font-medium text-accent hover:underline">
@@ -342,6 +344,8 @@ function DesignRecord({
             </Link>{" "}
             and look the design up again.
           </p>
+        ) : !design?.id ? (
+          <p className="text-sm text-muted">Have a source to add? Choose Look up first.</p>
         ) : open ? (
           <ReportForm
             design={design}

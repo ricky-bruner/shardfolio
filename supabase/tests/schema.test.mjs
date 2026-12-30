@@ -2346,6 +2346,42 @@ console.log('\nAI statements: artists about their own work');
     update public.ai_settings set is_open = false`);
   await as('anon');
   ok('and closing the records hides them all', (await shown(8900002)) === undefined);
+
+  // Step 4: editions and shard art, matched by number.
+  await asOwner();
+  await db.exec(`insert into public.editions (displate_id, title, tier, maker_name, maker_nick, licensed, run_size, amount_left, status, released_at, orientation, image_url) values
+      (8900101, 'Painted', 'standard', 'The Painter', 'ThePainter', false, 100, 0, 'sold_out', now(), 'portrait', 'https://cdn.displate.com/static.displate.com/560x784/limited/a/b.jpg'),
+      (8900102, 'Branded', 'standard', 'Brand', 'thepainter', true, 100, 0, 'sold_out', now(), 'portrait', 'https://cdn.displate.com/static.displate.com/560x784/limited/a/b.jpg');
+    insert into public.creators (name, code, kind, displate_url) values ('The Painter', 'TPNT', 'artist', 'https://displate.com/artist/thepainter');
+    update public.designs set displate_art_url = 'https://displate.com/displate/8900103', artist_id = (select id from public.creators where code = 'TPNT')
+      where id = (select min(id) from public.designs)`);
+  const design = async (d) => (await db.query(`select * from public.ai_edition_design(${d})`)).rows;
+  await as('authenticated', FAN);
+  ok('an edition gets no record while hidden', (await design(8900101)).length === 0);
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = true');
+  await as('anon');
+  await errs('visitors cannot start one', 'select * from public.ai_edition_design(8900101)', 'permission');
+  ok('an edition shows what its artist says about all their work', (await shown(8900101))?.uses_ai === 'some');
+  ok('a licensed one does not', (await shown(8900102)) === undefined);
+  ok('nor a design nobody knows', (await shown(8900999)) === undefined);
+  ok('a shard shows what its credited artist says', (await shown(8900103))?.uses_ai === 'some');
+  await as('authenticated', FAN);
+  const [painted] = await design(8900101), [again] = await design(8900101), [branded] = await design(8900102);
+  ok('looking one up gives it a design, once', painted.artist_nick === 'ThePainter' && again.id === painted.id);
+  ok('a licensed one names the brand, not an artist', branded.brand_name === 'Brand' && branded.artist_nick === null);
+  ok('and only editions we list', (await design(8900001)).length === 0 && (await design(8900999)).length === 0);
+  await as('authenticated', ART);
+  await errs('nobody speaks for the brand', say(8900102, 'yes'), 'on your artist page');
+  await db.exec(say(8900101, 'none'));
+  await as('anon');
+  ok('the artist can answer for their edition', (await shown(8900101)).about_design && (await shown(8900101)).uses_ai === 'none');
+  ok('without it reaching the shard', (await shown(8900103)).uses_ai === 'some');
+  await as('authenticated', ART);
+  await db.exec(say(8900101, null));
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = false');
+
   await as('authenticated', ART);
   await db.exec(say('null', null));
   await asOwner();

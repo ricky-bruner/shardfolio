@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { type PendingAction, ReasonDialog } from "@/components/admin/ReasonDialog";
+import { RecordLine } from "@/components/ai/RecordLine";
 import { CommunityTabs } from "@/components/community/CommunityTabs";
 import { HeartIcon } from "@/components/ideas/IdeasBrowser";
 import { PageBand } from "@/components/PageBand";
@@ -164,6 +165,7 @@ export function PlateView({ sets, shards }: { sets: PlateSet[]; shards: CatalogS
                 </Link>
               </p>
             )}
+            <RecordLine displateId={p.displate_id} dark className="mt-3" />
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href={displateDesignUrl(p.displate_id)}

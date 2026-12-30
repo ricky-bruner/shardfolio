@@ -18,9 +18,9 @@ export type AiLabel = {
   checked_at: string;
 };
 
-/** The design number in a Displate link, or null when it isn't one. */
+/** The design number in a Displate link (a Limited Edition's too), or null when it isn't one. */
 export function displateIdFrom(link: string): number | null {
-  const m = /^(?:https?:\/\/)?(?:www\.)?displate\.com\/displate\/(\d{1,12})(?:[/?#].*)?$/i.exec(link.trim());
+  const m = /^(?:https?:\/\/)?(?:www\.)?displate\.com\/(?:limited-edition\/)?displate\/(\d{1,12})(?:[/?#].*)?$/i.exec(link.trim());
   return m ? Number(m[1]) : null;
 }
 
@@ -97,14 +97,46 @@ export async function hideAiStatement(id: number, hide: boolean, why: string): P
   return error?.message ?? null;
 }
 
-/** A design Shardfolio already knows, without asking Displate. Works signed out. */
+/**
+ * A design Shardfolio already knows, without asking Displate. Works signed
+ * out. An edition nobody has looked up yet comes back with id 0.
+ */
 export async function knownDesign(displateId: number): Promise<DesignRef | null> {
   const { data } = await supabase
     .from("design_refs")
     .select("id, displate_id, name, artist_name, artist_nick, image_url, brand_slug, brand_name")
     .eq("displate_id", displateId)
     .maybeSingle<DesignRef>();
-  return data ?? null;
+  if (data) return data;
+  const { data: e } = await supabase
+    .from("editions")
+    .select("title, display_name, maker_name, maker_nick, licensed, image_url")
+    .eq("displate_id", displateId)
+    .maybeSingle<{
+      title: string;
+      display_name: string | null;
+      maker_name: string;
+      maker_nick: string | null;
+      licensed: boolean;
+      image_url: string | null;
+    }>();
+  if (!e) return null;
+  return {
+    id: 0,
+    displate_id: displateId,
+    name: e.display_name ?? e.title,
+    artist_name: e.licensed ? null : e.maker_name,
+    artist_nick: e.licensed ? null : e.maker_nick,
+    image_url: e.image_url ?? "",
+    brand_slug: null,
+    brand_name: e.licensed ? e.maker_name : null,
+  };
+}
+
+/** The design behind a Limited Edition, made the first time it's looked up. Null for anything else. Signed in only. */
+export async function editionDesign(displateId: number): Promise<DesignRef | null> {
+  const { data, error } = await supabase.rpc("ai_edition_design", { p_edition: displateId });
+  return error ? null : ((data as DesignRef[])[0] ?? null);
 }
 
 export type AnswerKind = "dispute" | "reply";

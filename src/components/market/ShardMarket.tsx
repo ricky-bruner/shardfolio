@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { displateIdFrom } from "@/lib/aiReports";
+import { RecordLine } from "../ai/RecordLine";
 import { InterestButton } from "../interest/InterestButton";
 import { ShareButton } from "../ShareButton";
 import { shardPath } from "@/lib/share";
@@ -188,6 +190,11 @@ function MarketPanel({ shard, onClose }: { shard: CatalogShard; onClose: () => v
               title={`${shard.display_name} on Shardfolio`}
               tone="link"
               label="Share this shard"
+            />
+            <RecordLine
+              displateId={shard.displate_art_url ? displateIdFrom(shard.displate_art_url) : null}
+              onFollow={onClose}
+              className="mt-2"
             />
           </div>
           <button

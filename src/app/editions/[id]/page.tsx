@@ -1,6 +1,7 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RecordLine } from "@/components/ai/RecordLine";
 import { EditionPageControls } from "@/components/editions/EditionControls";
 import { EditionArt } from "@/components/editions/EditionArt";
 import { EditionEbay } from "@/components/editions/EditionEbay";
@@ -130,6 +131,7 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
                 </ul>
               </>
             )}
+            <RecordLine displateId={e.displate_id} dark className="mt-6 max-w-lg" />
             <div className="mt-8 flex flex-wrap gap-3">
               {!e.page_gone && (
                 <a

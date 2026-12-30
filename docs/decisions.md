@@ -654,6 +654,12 @@ they say about a design wins over what they say in general. It stops showing if
 the artist link changes, is removed or isn't approved, if they're suspended, or
 if an admin hides it. Admins can't reword one.
 
+**Where records show:** as one line on a shard's panel, a Limited Edition's
+page and a backing plate's page, linking to the record, and only when there is
+one. Never on cards or in filters. Items are matched by their Displate number
+(a shard by `designs.displate_art_url`; editions share the same numbering),
+never by name. A shard shows the record of the artwork it was made from.
+
 **All of it is hidden** until the wording has had legal review and the owner
 says so. To open it: set `AI_RECORDS_OPEN` and `POLICIES_UPDATED` in
 `src/lib/site.ts` (which opens the page and adds the footer link and the policy

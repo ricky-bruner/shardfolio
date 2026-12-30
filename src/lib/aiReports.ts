@@ -31,6 +31,72 @@ export async function loadAiLabels(displateId: number): Promise<AiLabel[]> {
   return data as AiLabel[];
 }
 
+export type AiUse = "none" | "some" | "yes";
+/** What an approved artist says about one design, or (about_design false) about all their work. */
+export type AiStatement = {
+  about_design: boolean;
+  uses_ai: AiUse;
+  note: string | null;
+  artist_nick: string;
+  updated_at: string;
+};
+export type MyAiStatement = {
+  /** Null for the one about all your work. */
+  displate_id: number | null;
+  design_name: string | null;
+  uses_ai: AiUse;
+  note: string | null;
+  hidden: boolean;
+  updated_at: string;
+};
+export type AdminAiStatement = MyAiStatement & {
+  id: number;
+  user_id: string;
+  username: string | null;
+  artist_nick: string;
+  /** False when their artist page is no longer approved, or they're suspended. */
+  stands: boolean;
+};
+
+export const MAX_AI_NOTE = 300;
+
+/** The statement in words. */
+export function statementText(aboutDesign: boolean, use: AiUse): string {
+  if (aboutDesign) return use === "none" ? "Artist says no AI was used" : "Artist says AI was used";
+  if (use === "none") return "Artist says they don’t use AI in any of their work";
+  if (use === "some") return "Artist says they use AI in some of their work";
+  return "Artist says they use AI in all of their work";
+}
+
+export async function loadAiStatement(displateId: number): Promise<AiStatement | null> {
+  const { data, error } = await supabase.rpc("ai_statement_for", { p_displate: displateId });
+  if (error) throw new Error(error.message);
+  return (data as AiStatement[])[0] ?? null;
+}
+
+export async function loadMyAiStatements(): Promise<MyAiStatement[]> {
+  const { data, error } = await supabase.rpc("my_ai_statements");
+  return error ? [] : (data as MyAiStatement[]);
+}
+
+/** Say how your own work was made. No design: all of it. No answer: take it back. */
+export async function saveAiStatement(displateId: number | null, use: AiUse | null, note: string): Promise<string | null> {
+  const { error } = await supabase.rpc("save_ai_statement", { p_displate: displateId, p_uses: use, p_note: note.trim() || null });
+  if (!error) return null;
+  return error.code === "P0001" ? `${error.message}.` : "Couldn’t save that. Try again in a moment.";
+}
+
+export async function loadAdminAiStatements(): Promise<AdminAiStatement[]> {
+  const { data, error } = await supabase.rpc("admin_ai_statements");
+  if (error) throw new Error(error.message);
+  return data as AdminAiStatement[];
+}
+
+export async function hideAiStatement(id: number, hide: boolean, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_hide_ai_statement", { p_statement: id, p_hide: hide, why });
+  return error?.message ?? null;
+}
+
 /** A design Shardfolio already knows, without asking Displate. Works signed out. */
 export async function knownDesign(displateId: number): Promise<DesignRef | null> {
   const { data } = await supabase

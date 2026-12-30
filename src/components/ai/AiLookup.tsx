@@ -8,23 +8,29 @@ import {
   AI_TOOLS,
   type AiBasis,
   type AiLabel,
+  type AiStatement,
   type AiTool,
   basisLabel,
   displateIdFrom,
   knownDesign,
   loadAiLabels,
+  loadAiStatement,
+  loadMyAiStatements,
   loadMyAiReports,
   MAX_AI_DETAILS,
   type MyAiReport,
+  type MyAiStatement,
   sendAiReport,
 } from "@/lib/aiReports";
+import { loadApprovedArtist } from "@/lib/artists";
 import { useAuth } from "@/lib/auth";
 import { type DesignRef, resolveDisplateLink } from "@/lib/ideas";
 import { plateImage } from "@/lib/plates";
 import { AI_RECORDS_OPEN } from "@/lib/site";
+import { MyStatement, StatementCard } from "./ArtistStatement";
 import { LabelCard } from "./LabelCard";
 
-type Found = { displateId: number; design: DesignRef | null; labels: AiLabel[] };
+type Found = { displateId: number; design: DesignRef | null; labels: AiLabel[]; statement: AiStatement | null };
 
 const FIELD = "w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent";
 
@@ -64,12 +70,17 @@ function Lookup() {
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<MyAiReport[]>([]);
   const [sent, setSent] = useState(0);
+  // Set when an admin has approved your Displate artist page.
+  const [artist, setArtist] = useState<string | null>(null);
+  const [said, setSaid] = useState<MyAiStatement[]>([]);
 
   const userId = user?.id;
   useEffect(() => {
     if (!userId) return;
     let live = true;
     loadMyAiReports().then((r) => live && setMine(r));
+    loadApprovedArtist(userId).then((n) => live && setArtist(n));
+    loadMyAiStatements().then((s) => live && setSaid(s));
     return () => {
       live = false;
     };
@@ -80,11 +91,11 @@ function Lookup() {
     const id = Number(new URLSearchParams(window.location.search).get("d"));
     if (!Number.isSafeInteger(id) || id <= 0) return;
     let live = true;
-    Promise.all([knownDesign(id), loadAiLabels(id)])
-      .then(([design, labels]) => {
+    Promise.all([knownDesign(id), loadAiLabels(id), loadAiStatement(id)])
+      .then(([design, labels, statement]) => {
         if (!live) return;
         setLink(`https://displate.com/displate/${id}`);
-        setFound({ displateId: id, design, labels });
+        setFound({ displateId: id, design, labels, statement });
       })
       .catch(() => live && setError("Couldn’t load that record. Try refreshing the page."));
     return () => {
@@ -109,13 +120,24 @@ function Lookup() {
       // A design Displate has taken down can still have a record here.
       const design = res.design ?? (await knownDesign(id));
       if (user && !design) return setError(res.error ?? "Couldn’t look up that link.");
-      setFound({ displateId: id, design, labels });
+      // After the look-up: a design that's new here has only just been added.
+      const statement = await loadAiStatement(id);
+      setFound({ displateId: id, design, labels, statement });
       window.history.replaceState(null, "", `?d=${id}`);
     } catch {
       setError("Couldn’t look that up. Try again in a moment.");
     } finally {
       setLooking(false);
     }
+  }
+
+  /** Your statements changed: show them again, on the open record too. */
+  async function onSaid() {
+    setSent((n) => n + 1);
+    if (!found) return;
+    const id = found.displateId;
+    const statement = await loadAiStatement(id).catch(() => null);
+    setFound((f) => (f?.displateId === id ? { ...f, statement } : f));
   }
 
   return (
@@ -160,7 +182,51 @@ function Lookup() {
         </form>
 
         {found && (
-          <DesignRecord key={found.displateId} found={found} signedIn={!!user} onSent={() => setSent((n) => n + 1)} />
+          <DesignRecord
+            key={found.displateId}
+            found={found}
+            signedIn={!!user}
+            onSent={() => setSent((n) => n + 1)}
+            mine={
+              artist && found.design?.artist_nick?.toLowerCase() === artist.toLowerCase() ? (
+                <MyStatement
+                  displateId={found.displateId}
+                  current={said.find((s) => s.displate_id === found.displateId)}
+                  onSaved={onSaid}
+                />
+              ) : null
+            }
+          />
+        )}
+
+        {user && artist && (
+          <section>
+            <h2 className="font-display text-xl font-bold">About your own work</h2>
+            <p className="mt-1 text-sm text-muted">
+              You&rsquo;re the approved artist for {artist}. Look up one of your designs above to say how you made that
+              one.
+            </p>
+            <div className="mt-3 rounded-2xl border border-line bg-surface p-4">
+              <MyStatement displateId={null} current={said.find((s) => s.displate_id === null)} onSaved={onSaid} />
+            </div>
+            {said.some((s) => s.displate_id !== null) && (
+              <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface">
+                {said
+                  .filter((s) => s.displate_id !== null)
+                  .map((s) => (
+                    <li key={s.displate_id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                      <a href={`/ai-art/?d=${s.displate_id}`} className="font-semibold hover:underline">
+                        {s.design_name}
+                      </a>
+                      <span>
+                        {s.uses_ai === "none" ? "No AI was used" : "AI was used"}
+                        {s.hidden && <span className="text-red-700"> · hidden by an admin</span>}
+                      </span>
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </section>
         )}
 
         {user && mine.length > 0 && (
@@ -197,8 +263,19 @@ function Lookup() {
   );
 }
 
-function DesignRecord({ found, signedIn, onSent }: { found: Found; signedIn: boolean; onSent: () => void }) {
-  const { design, displateId, labels } = found;
+function DesignRecord({
+  found,
+  signedIn,
+  onSent,
+  mine,
+}: {
+  found: Found;
+  signedIn: boolean;
+  onSent: () => void;
+  /** The artist's own form, when this is their design. */
+  mine: React.ReactNode;
+}) {
+  const { design, displateId, labels, statement } = found;
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   return (
@@ -228,7 +305,7 @@ function DesignRecord({ found, signedIn, onSent }: { found: Found; signedIn: boo
               View on Displate ↗
             </a>
           </p>
-          {labels.length === 0 && (
+          {labels.length === 0 && !statement && (
             <>
               <p className="mt-4 text-lg font-semibold">Nothing on record</p>
               <p className="mt-1 text-sm text-muted">
@@ -238,12 +315,19 @@ function DesignRecord({ found, signedIn, onSent }: { found: Found; signedIn: boo
           )}
         </div>
       </div>
-      {labels.length > 0 && (
+      {(labels.length > 0 || statement) && (
         <ul className="mt-5 space-y-3">
+          {statement && <StatementCard statement={statement} />}
           {labels.map((l) => (
             <LabelCard key={l.id} label={l} />
           ))}
         </ul>
+      )}
+      {mine && (
+        <div className="mt-5 border-t border-line pt-4">
+          <h3 className="mb-2 text-sm font-semibold">This is your design</h3>
+          {mine}
+        </div>
       )}
       <div className="mt-5 border-t border-line pt-4">
         {done ? (

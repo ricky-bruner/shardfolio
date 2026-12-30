@@ -17,6 +17,7 @@ import {
   removeArtistLink,
   saveArtistLink,
 } from "@/lib/artists";
+import { AI_RECORDS_OPEN } from "@/lib/site";
 import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
@@ -540,6 +541,14 @@ function ArtistCard({ profile }: { profile: Profile }) {
               {link.status === "approved" ? (
                 <span className="text-emerald-700">
                   Approved: it shows on your collector page.
+                  {(AI_RECORDS_OPEN || profile.role === "admin") && (
+                    <>
+                      {" "}
+                      <Link href="/ai-art/" className="font-medium text-accent hover:underline">
+                        Say whether you use AI in your work
+                      </Link>
+                    </>
+                  )}
                 </span>
               ) : link.status === "pending" ? (
                 <span className="text-muted">Waiting for review. We check that the artist page is yours.</span>

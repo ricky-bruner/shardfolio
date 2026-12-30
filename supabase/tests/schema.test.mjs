@@ -2281,5 +2281,76 @@ console.log('\nAI labels: sourced, answerable and hidden until opened');
   await db.exec('update public.ai_settings set is_open = false');
 }
 
+console.log('\nAI statements: artists about their own work');
+{
+  await asOwner();
+  const [ART, FAN] = ['00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2'];
+  await db.exec(`insert into auth.users (id) values ('${ART}'), ('${FAN}');
+    update public.profiles set username = 'painter' where id = '${ART}';
+    update public.profiles set username = 'fan' where id = '${FAN}';
+    insert into public.design_refs (displate_id, name, artist_nick, image_url) values
+      (8900001, 'Mine', 'ThePainter', 'https://cdn.displate.com/artwork/x.jpg'),
+      (8900002, 'Mine too', 'thepainter', 'https://cdn.displate.com/artwork/x.jpg'),
+      (8900003, 'Not mine', 'someoneelse', 'https://cdn.displate.com/artwork/x.jpg');
+    insert into public.artist_links (user_id, artist_nick) values ('${ART}', 'thepainter')`);
+  const say = (d, uses, note = 'null') => `select public.save_ai_statement(${d}, ${uses === null ? 'null' : `'${uses}'`}, ${note})`;
+  const shown = async (d) => (await db.query(`select * from public.ai_statement_for(${d})`)).rows[0];
+
+  await as('authenticated', ART);
+  await errs('nobody can make one while it is hidden', say(8900001, 'none'), 'open yet');
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = true');
+  await as('anon');
+  await errs('visitors cannot make one', say(8900001, 'none'), 'permission');
+  await as('authenticated', ART);
+  await errs('nor an artist whose page is not approved', say(8900001, 'none'), 'Link your Displate');
+  await asOwner();
+  await db.exec(`update public.artist_links set status = 'approved' where user_id = '${ART}'`);
+  await as('authenticated', FAN);
+  await errs('nor another collector', say(8900001, 'yes'), 'Link your Displate');
+  await as('authenticated', ART);
+  await errs('nor about somebody else\'s design', say(8900003, 'yes'), 'on your artist page');
+  await errs('one design is yes or no', say(8900001, 'some'), 'Pick an answer');
+  await db.exec(say('null', 'none', "'Painted by hand'"));
+  await db.exec(say(8900001, 'yes'));
+  await as('anon');
+  const one = await shown(8900001), two = await shown(8900002);
+  ok('what they say about a design wins', one.about_design && one.uses_ai === 'yes');
+  ok('otherwise what they say about all their work', !two.about_design && two.uses_ai === 'none' && two.note === 'Painted by hand');
+  ok('it never spreads to other artists', (await shown(8900003)) === undefined);
+  await errs('the table is closed', 'select * from public.ai_statements', 'permission');
+  await as('authenticated', ART);
+  await db.exec(say(8900001, 'none'));
+  ok('they can change their mind', (await shown(8900001)).uses_ai === 'none' && (await db.query('select * from public.my_ai_statements()')).rows.length === 2);
+  await db.exec(say(8900001, null));
+  ok('and take it back', (await shown(8900001)).about_design === false);
+  await as('authenticated', FAN);
+  await errs('collectors cannot hide them', "select public.admin_hide_ai_statement(1, true, 'x')", 'Only admins');
+  await as('authenticated', ADMIN);
+  const [st] = (await db.query('select * from public.admin_ai_statements()')).rows;
+  ok('admins see them', st.username === 'painter' && st.stands === true);
+  await db.exec(`select public.admin_hide_ai_statement(${st.id}, true, 'Spam')`);
+  await as('authenticated', ART);
+  await db.exec(say('null', 'some'));
+  ok('a hidden one stays hidden when edited', (await shown(8900002)) === undefined);
+  await errs('nor can it be taken back and posted again', say('null', null), 'hidden this');
+  await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_hide_ai_statement(${st.id}, false, 'Fixed')`);
+  ok('until it is brought back', (await shown(8900002)).uses_ai === 'some');
+  ok('the export lists them', (await db.query(`select public.admin_export_collector('${ART}') d`)).rows[0].d.ai_statements.length === 1);
+  await as('authenticated', ART);
+  await db.exec(`update public.artist_links set artist_nick = 'someoneelse' where user_id = '${ART}'`);
+  ok('changing their artist page stops it showing', (await shown(8900002)) === undefined && (await shown(8900003)) === undefined);
+  await asOwner();
+  await db.exec(`update public.artist_links set artist_nick = 'thepainter' where user_id = '${ART}'; update public.artist_links set status = 'approved' where user_id = '${ART}';
+    update public.ai_settings set is_open = false`);
+  await as('anon');
+  ok('and closing the records hides them all', (await shown(8900002)) === undefined);
+  await as('authenticated', ART);
+  await db.exec(say('null', null));
+  await asOwner();
+  ok('they can still take one back then', (await db.query('select 1 from public.ai_statements')).rows.length === 0);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

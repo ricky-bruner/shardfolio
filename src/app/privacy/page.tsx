@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          {AI_RECORDS_OPEN && "Added AI art reports and answers to AI labels: what we store, and who sees it. Before that: "}
+          {AI_RECORDS_OPEN && "Added AI art reports, artists’ statements and answers to AI labels: what we store, and who sees it. Before that: "}
           Covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
           spelled out the country you ship from, what admins can see, and what hiding a tab does.
         </>
@@ -96,6 +96,11 @@ export default function PrivacyPage() {
                       <strong>AI art reports:</strong> if you send one about a Displate design, what you found, your link
                       and what you wrote, and what we decided. Only admins see who sent it. If you delete your account,
                       the report stays without your name.
+                    </li>
+                    <li>
+                      <strong>Artists&rsquo; statements about AI:</strong> if your Displate artist page is approved, what you
+                      say about how your own work is made. It&rsquo;s public, with your artist name, until you take it back,
+                      unlink the page or delete your account.
                     </li>
                     <li>
                       <strong>Answers to an AI label,</strong> which you can send without an account: who you say you are,
@@ -268,7 +273,7 @@ export default function PrivacyPage() {
                   account page
                 </Link>
                 . That removes your profile, collection (Limited Editions included), notes, offers, contact handles, sale reports, set ideas, backing
-                plate ideas (and their likes), the plates you liked or reported, your artist page link, follows, pings
+                plate ideas (and their likes), the plates you liked or reported, your artist page link{AI_RECORDS_OPEN && ", what you said about AI and your own work"}, follows, pings
                 (sent and received), notices, page settings, achievements and saved wording. Copies can linger in our
                 providers&rsquo; backups for a short while before they cycle out.
               </p>

@@ -1,4 +1,4 @@
-import { CONTACT_EMAIL } from "./site";
+import { AI_RECORDS_OPEN, CONTACT_EMAIL } from "./site";
 import { supabase } from "./supabase";
 import { makeZip, toCsv, type ZipFile } from "./zip";
 
@@ -204,6 +204,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "interest_blocked", file: "interest_blocked.csv", what: "Collectors you blocked from pinging you." },
   { key: "collector_reports_made", file: "collector_reports_made.csv", what: "Reports you made about other collectors, and whether they were closed." },
   { key: "ai_reports_made", file: "ai_reports_made.csv", what: "Reports you sent about AI and Displate designs, and what was decided." },
+  { key: "ai_statements", file: "ai_statements.csv", what: "What you said about AI and your own Displate designs." },
   { key: "interest_warnings", file: "interest_warnings.csv", what: "Warnings you got about suspended collectors you'd been in touch with." },
   { key: "guides_seen", file: "guides_seen.csv", what: "Which tips and guides you've dismissed, so they don't show again." },
   { key: "backing_plates", file: "backing_plates.csv", what: "Backing plate ideas you suggested, with their sets and shard layout." },
@@ -232,7 +233,7 @@ export function exportFiles(data: ExportData, username: string | null): ZipFile[
     if (rows.length) {
       files.push({ name: s.file, text: toCsv(rows) });
       listed.push(`  ${s.file.padEnd(22)}${s.what}${Array.isArray(v) ? ` (${rows.length})` : ""}`);
-    } else {
+    } else if (AI_RECORDS_OPEN || !s.key.startsWith("ai_")) {
       empty.push(s.file.replace(".csv", "").replace(/_/g, " "));
     }
   }

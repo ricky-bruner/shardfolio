@@ -205,6 +205,10 @@ export default function TermsPage() {
                       label means nothing either way. Sources can be wrong or out of date.
                     </p>
                     <p>
+                      Artists whose Displate page we&rsquo;ve checked can say how their own work is made. Those are their
+                      words, and we don&rsquo;t check them. Only say what&rsquo;s true of your own work.
+                    </p>
+                    <p>
                       Artists can dispute a label or reply to it from the design&rsquo;s record, without an account. We
                       check each one, and withdraw labels whose source doesn&rsquo;t hold up.
                     </p>

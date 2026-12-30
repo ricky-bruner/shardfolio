@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
   type AdminAiLabel,
+  type AdminAiStatement,
   type AiDecision,
   type AiReport,
   basisLabel,
   loadAdminAiLabels,
+  loadAdminAiStatements,
   loadAiReports,
   type ReportedDesign,
   reviewAiReport,
@@ -16,6 +18,7 @@ import {
 import { shortDate } from "@/lib/moderation";
 import { plateImage } from "@/lib/plates";
 import { AiLabelsAdmin, LabelForm } from "./AiLabelsAdmin";
+import { AiStatementsAdmin } from "./AiStatementsAdmin";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -27,14 +30,16 @@ const DECISION_LABEL: Record<AiDecision, string> = { sourced: "Source holds up",
 export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string) => void }) {
   const [list, setList] = useState<ReportedDesign[] | null>(null);
   const [labels, setLabels] = useState<AdminAiLabel[]>([]);
+  const [statements, setStatements] = useState<AdminAiStatement[]>([]);
   const [writing, setWriting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showReviewed, setShowReviewed] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
   const reload = useCallback(() => {
-    Promise.all([loadAiReports(showReviewed), loadAdminAiLabels()])
-      .then(([l, written]) => {
+    Promise.all([loadAiReports(showReviewed), loadAdminAiLabels(), loadAdminAiStatements()])
+      .then(([l, written, own]) => {
+        setStatements(own);
         setList(l);
         setLabels(written);
         setError(null);
@@ -88,6 +93,13 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
         Artists can dispute a label or reply to it without an account.
       </p>
       {list && <AiLabelsAdmin labels={labels} onAct={setPending} onSaved={reload} />}
+
+      <h2 className="mt-10 font-display text-2xl font-bold">Artists&rsquo; statements</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">
+        What artists with an approved Displate page say about their own work. These don&rsquo;t need a review, so check
+        artist pages with care before approving them.
+      </p>
+      {list && <AiStatementsAdmin statements={statements} onAct={setPending} onOpenCollector={onOpenCollector} />}
 
       <div className="mt-10 flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-2xl font-bold">AI art reports</h2>

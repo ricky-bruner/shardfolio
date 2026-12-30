@@ -647,6 +647,13 @@ down by repeating themselves. Replies show as written, once we know it's them.
 The sender's email is deleted when the answer is settled. There's deliberately
 no list of labelled designs or artists: it would invite pile-ons.
 
+**Artists' statements** (`ai_statements`): someone whose Displate artist page an
+admin approved can say whether AI was used in one design, or in all their work.
+It shows at once as their own words, with no review of whether it's true. What
+they say about a design wins over what they say in general. It stops showing if
+the artist link changes, is removed or isn't approved, if they're suspended, or
+if an admin hides it. Admins can't reword one.
+
 **All of it is hidden** until the wording has had legal review and the owner
 says so. To open it: set `AI_RECORDS_OPEN` and `POLICIES_UPDATED` in
 `src/lib/site.ts` (which opens the page and adds the footer link and the policy

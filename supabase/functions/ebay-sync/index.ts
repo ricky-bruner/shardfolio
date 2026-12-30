@@ -20,11 +20,14 @@
 // EBAY_SYNC_SECRET. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided
 // by Supabase.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
-import { editionMatcher, looksLikeEdition, type MatchEdition } from "./editions.ts";
+import { couldBeEdition, editionMatcher, looksLikeEdition, type MatchEdition } from "./editions.ts";
 import { matcher, type MatchShard } from "./match.ts";
 
-const QUERIES = ["displate shard", "displate shards"];
+const QUERIES = ["displate shard", "displate shards", "displate secret drop"];
 const EDITION_QUERIES = ["displate limited", "displate lumino"];
+/** Every Displate on sale, since many sellers don't say theirs is limited. The
+ *  searches above come first, so those are found even if this one is cut short. */
+const EVERYTHING = "displate";
 /** How else sellers there say "limited". */
 const LOCAL_LIMITED: Record<string, string> = {
   EBAY_DE: "displate limitiert",
@@ -47,11 +50,19 @@ const MARKETPLACES: { id: string; country?: string }[] = [
 const ITEM_PAGE = /^https:\/\/www\.ebay\.(com|co\.uk|de|fr|it|es)\/itm\/[0-9]+$/;
 const PAGE = 200;
 const MAX_PAGES = 10; // per query; eBay stops at 10,000 results anyway
+const MAX_PAGES_EVERYTHING = 20;
+const AT_ONCE = 3; // pages of one search
+/** Without this, eBay leaves out listings that are only auctions. */
+const ALL_KINDS = "buyingOptions:{FIXED_PRICE|AUCTION|BEST_OFFER}";
+/** Words that hint at a Limited Edition, for the test run's list of ones left out. */
+const HINT = /#|\b(numbered|coa|certificate|hologram|signed|sold ?out|retired|exclusive|rare|out of print)\b/i;
 
 type Summary = {
   itemId: string;
   title: string;
   price?: { value: string; currency: string };
+  /** Only on auctions. */
+  currentBidPrice?: { value: string; currency: string };
   shippingOptions?: { shippingCostType?: string; shippingCost?: { value: string } }[];
   buyingOptions?: string[];
   itemEndDate?: string;
@@ -92,23 +103,74 @@ async function appToken() {
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
-async function search(token: string, q: string, market: { id: string; country?: string }): Promise<Summary[]> {
-  const out: Summary[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const url = new URL("https://api.ebay.com/buy/browse/v1/item_summary/search");
-    url.searchParams.set("q", q);
-    url.searchParams.set("limit", String(PAGE));
-    url.searchParams.set("offset", String(page * PAGE));
-    if (market.country) url.searchParams.set("filter", `itemLocationCountry:${market.country}`);
+type Market = { id: string; country?: string };
+type Page = { itemSummaries?: Summary[]; total?: number };
+/** How much of each search was read, for the test run. */
+type Read = { site: string; q: string; total: number; read: number };
+
+async function searchPage(token: string, q: string, market: Market, page: number): Promise<Page> {
+  const url = new URL("https://api.ebay.com/buy/browse/v1/item_summary/search");
+  url.searchParams.set("q", q);
+  url.searchParams.set("limit", String(PAGE));
+  url.searchParams.set("offset", String(page * PAGE));
+  url.searchParams.set("filter", market.country ? `${ALL_KINDS},itemLocationCountry:${market.country}` : ALL_KINDS);
+  for (let tries = 1; ; tries++) {
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${token}`, "X-EBAY-C-MARKETPLACE-ID": market.id },
     });
-    if (!res.ok) throw new Error(`eBay search "${q}" on ${market.id}: ${res.status} ${await res.text()}`);
-    const body = (await res.json()) as { itemSummaries?: Summary[]; total?: number; next?: string };
-    out.push(...(body.itemSummaries ?? []));
-    if (!body.next || !body.itemSummaries?.length) break;
+    if (res.ok) return (await res.json()) as Page;
+    const problem = `eBay search "${q}" on ${market.id}: ${res.status} ${await res.text()}`;
+    // One more try when eBay is busy.
+    if (tries > 1 || (res.status !== 429 && res.status < 500)) throw new Error(problem);
+    await new Promise((done) => setTimeout(done, 1500));
   }
+}
+
+/** One search, with only what we use of each listing. */
+async function search(token: string, q: string, market: Market, reads: Read[], maxPages = MAX_PAGES): Promise<Summary[]> {
+  const out: Summary[] = [];
+  const add = (page: Page) => {
+    for (const s of page.itemSummaries ?? []) {
+      out.push({
+        itemId: s.itemId,
+        title: s.title ?? "",
+        price: s.price,
+        currentBidPrice: s.currentBidPrice,
+        shippingOptions: s.shippingOptions?.slice(0, 1),
+        buyingOptions: s.buyingOptions,
+        itemEndDate: s.itemEndDate,
+        itemCreationDate: s.itemCreationDate,
+        itemLocation: { country: s.itemLocation?.country },
+        itemWebUrl: s.itemWebUrl,
+        image: s.image,
+        thumbnailImages: s.thumbnailImages?.slice(0, 1),
+      });
+    }
+  };
+  const first = await searchPage(token, q, market, 0);
+  add(first);
+  const total = first.total ?? 0;
+  const pages = Math.min(maxPages, Math.ceil(total / PAGE));
+  for (let at = 1; at < pages; at += AT_ONCE) {
+    const some = Array.from({ length: Math.min(AT_ONCE, pages - at) }, (_, i) => searchPage(token, q, market, at + i));
+    for (const page of await Promise.all(some)) add(page);
+  }
+  reads.push({ site: market.id, q, total, read: out.length });
   return out;
+}
+
+/** Several searches on every eBay site, the sites side by side; each listing once. */
+async function searchAll(token: string, queries: (market: Market) => { q: string; pages?: number }[], reads: Read[]) {
+  const lists = await Promise.all(
+    MARKETPLACES.map(async (market) => {
+      const out: Summary[] = [];
+      for (const { q, pages } of queries(market)) for (const s of await search(token, q, market, reads, pages)) out.push(s);
+      return out;
+    }),
+  );
+  const found = new Map<string, Summary>();
+  for (const list of lists) for (const s of list) if (!found.has(s.itemId)) found.set(s.itemId, s);
+  return found;
 }
 
 /** US dollars per unit of each currency (European Central Bank rates, via
@@ -129,13 +191,16 @@ type Usd = (v: number | null, currency: string) => number | null;
 
 /** What we keep of a listing, whatever it matches; null if it can't be shown. */
 function facts(s: Summary, usd: Usd, seen: string) {
-  const price = money(s.price?.value);
+  // An auction's price is its bid so far, unless it can be bought outright.
+  const auction = s.buyingOptions?.includes("AUCTION") ?? false;
+  const asked = (auction && !s.buyingOptions?.includes("FIXED_PRICE") ? s.currentBidPrice : s.price) ?? s.price ?? s.currentBidPrice;
+  const price = money(asked?.value);
   if (price === null || !s.itemWebUrl) return null;
   const page = new URL(s.itemWebUrl);
   const url = `${page.origin}${page.pathname}`;
   if (!ITEM_PAGE.test(url) || !/^v1\|\d+\|\d+$/.test(s.itemId)) return null;
   const ship = s.shippingOptions?.[0];
-  const currency = s.price?.currency ?? "USD";
+  const currency = asked?.currency ?? "USD";
   const shipping = ship?.shippingCostType === "FIXED" ? money(ship.shippingCost?.value) : null;
   const image = s.image?.imageUrl ?? s.thumbnailImages?.[0]?.imageUrl ?? null;
   return {
@@ -146,7 +211,7 @@ function facts(s: Summary, usd: Usd, seen: string) {
     shipping,
     price_usd: usd(price, currency),
     shipping_usd: usd(shipping, currency),
-    auction: s.buyingOptions?.includes("AUCTION") ?? false,
+    auction,
     best_offer: s.buyingOptions?.includes("BEST_OFFER") ?? false,
     ends_at: s.itemEndDate ?? null,
     listed_at: s.itemCreationDate ?? null,
@@ -193,10 +258,8 @@ Deno.serve(async (req) => {
 
     // Every listing from every query, once.
     const token = await appToken();
-    const found = new Map<string, Summary>();
-    for (const market of MARKETPLACES) {
-      for (const q of QUERIES) for (const s of await search(token, q, market)) if (!found.has(s.itemId)) found.set(s.itemId, s);
-    }
+    const reads: Read[] = [];
+    const found = await searchAll(token, () => QUERIES.map((q) => ({ q })), reads);
     const rates = await usdRates();
     const usd: Usd = (v, currency) => {
       const r = rates.get(currency);
@@ -205,7 +268,7 @@ Deno.serve(async (req) => {
 
     const rows = [];
     for (const s of found.values()) {
-      if (!/shard/i.test(s.title ?? "")) continue;
+      if (!/shard|displate.*secret drop|secret drop.*displate/i.test(s.title)) continue;
       const known = facts(s, usd, started);
       if (!known) continue;
       const d = decided.get(s.itemId);
@@ -236,6 +299,8 @@ Deno.serve(async (req) => {
         dryRun: true,
         listings: rows.length,
         matched,
+        auctions: rows.filter((r) => r.auction).length,
+        searches: reads,
         matches: rows
           .filter((r) => r.matched_by)
           .map((r) =>
@@ -306,25 +371,34 @@ async function syncEditions(db: Db, token: string, usd: Usd, started: string, dr
     const match = editionMatcher(catalog);
     const decided = new Map((manual ?? []).map((m) => [m.item_id as string, m.displate_id as number | null]));
 
-    // Each country's searches run side by side.
-    const found = new Map<string, Summary>();
-    const lists = await Promise.all(
-      MARKETPLACES.map(async (market) => {
+    const reads: Read[] = [];
+    const found = await searchAll(
+      token,
+      (market) => {
         const local = LOCAL_LIMITED[market.id];
-        const out: Summary[] = [];
-        for (const q of local ? [...EDITION_QUERIES, local] : EDITION_QUERIES) out.push(...(await search(token, q, market)));
-        return out;
-      }),
+        return [
+          ...(local ? [...EDITION_QUERIES, local] : EDITION_QUERIES).map((q) => ({ q })),
+          { q: EVERYTHING, pages: MAX_PAGES_EVERYTHING },
+        ];
+      },
+      reads,
     );
-    for (const s of lists.flat()) if (!found.has(s.itemId)) found.set(s.itemId, s);
 
     const rows = [];
+    /** Named like an edition but not said to be one, for the test run. */
+    const leftOut: string[] = [];
     for (const s of found.values()) {
       const byHand = decided.has(s.itemId);
-      if (!byHand && !looksLikeEdition(s.title ?? "")) continue;
+      const saysSo = looksLikeEdition(s.title);
+      if (!byHand && !saysSo && !couldBeEdition(s.title)) continue;
+      const id = byHand ? decided.get(s.itemId)! : match(s.title);
+      // Ordinary Displates aren't worth an admin's look.
+      if (!byHand && !saysSo && id === null) {
+        if (dryRun && HINT.test(s.title) && match(s.title, true) !== null) leftOut.push(s.title);
+        continue;
+      }
       const known = facts(s, usd, started);
       if (!known) continue;
-      const id = byHand ? decided.get(s.itemId)! : match(s.title);
       rows.push({ ...known, displate_id: id, matched_by: id === null ? null : byHand ? "manual" : "name" });
     }
     const matched = rows.filter((r) => r.displate_id !== null).length;
@@ -333,6 +407,9 @@ async function syncEditions(db: Db, token: string, usd: Usd, started: string, dr
       return {
         listings: rows.length,
         matched,
+        auctions: rows.filter((r) => r.auction).length,
+        searches: reads,
+        leftOut: leftOut.sort(),
         matches: rows
           .filter((r) => r.displate_id !== null)
           .map((r) => `${names.get(r.displate_id!)}  <=  ${r.title}`)

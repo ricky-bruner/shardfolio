@@ -37,12 +37,16 @@ const BRAND_ALIASES: Record<string, string[]> = {
   "magic gathering": ["mtg"],
   "elder scrolls": ["skyrim"],
   "assassins creed": ["ac"],
+  "jurassic world": ["jurassic park"],
   "disney stitch": ["disney", "lilo stitch"],
   "dragon ball z": ["dragon ball", "dbz"],
   "dragon ball super": ["dragon ball", "dbs"],
 };
 /** Words Displate adds to a brand that aren't its name ("Halo Game"). */
 const BRAND_TAIL = new Set(["series", "game", "movie", "anime", "global", "live", "action", "classic"]);
+
+/** Series named on the plates themselves, which sellers copy but Displate's titles leave out. */
+const SERIES = [["night", "city", "gangs"]];
 
 /** Dropped from titles and names alike, since sellers do too. */
 const SMALL = new Set(["the", "a", "an", "and"]);
@@ -60,9 +64,15 @@ const FILLER = new Set(
     "blacklight finish effect size large medium xl l m cm inch inches in portrait hand made worldwide free shipping ship ships fast uk us usa eu " +
     "video videogame game games gaming gamer movie film tv show anime manga comic comics series fantasy sci fi " +
     "neu neuf nuovo nuevo ovp versiegelt limitiert limitierte limitierter auflage limitee limitata limitada edizione edicion metall metallposter " +
-    "poster bild wandbild affiche plaque metallo cartel und et e y mit im in auf sur"
+    "poster bild wandbild affiche plaque metallo cartel und et e y mit im in auf sur " +
+    "effekt selten raritat neuwertig wie geoffnet ungeoffnet ohne zubehor stuck stk leuchtet dunkeln scelle produit jamais ouvert " +
+    "hung never open lightly preowned signed nib asap same day von available unpacked tile as is"
   ).split(" "),
 );
+/** Phrases that are filler too, though a word in them alone might not be. */
+const FILLER_PHRASES = [["neon", "uv", "light"], ["neon", "black", "light"], ["black", "light"]];
+/** Counts, sizes and blanks: "45x32cm", "xxx", "18". */
+const FIGURE = /^(\d+(x\d+)?(cm|mm|in)?|x+)$/;
 
 const IS_LIMITED = /limited|limitiert|limit[ée]e|limitata|limitada/i;
 const IS_LIMITED_SHORT = /\bU?LE\b/;
@@ -73,6 +83,13 @@ const NOT_A_PLATE =
 /** More than one plate, or one you can't see. */
 const NOT_ONE =
   /\b(lot|lots|joblot|bundle|sets?|trio|pair|duo|collection|assortment|assorted|various|multiple|choose|choice|pick|select|random|mystery|konvolut|x ?[2-9]|[2-9] ?x(?!\s*\/)|[2-9] (displates|posters|plates|pcs|pieces))\b/i;
+
+/** "Set" where it isn't several plates: the seller's other listings, or what it hangs by. */
+const OTHER_SET = /\b(complete|full) set available\b|\bmagnet(\s*(&|and|\+)\s*stickers?)? set\b/gi;
+const IS_ULTRA = /\bultra\b|\bULE\b/i;
+
+/** "2 of 3", "2/3". */
+const PART = /(?<![\d/])([1-9])\s*(?:\/|(?:out\s+)?of|von)\s*([1-9])(?![\d/])/i;
 
 /** Titles and names as comparable words. */
 function plain(s: string): string[] {
@@ -101,6 +118,16 @@ function without(ws: string[], phrases: string[][]): string[] {
   return out;
 }
 
+/** Whether two words are one slip apart: a letter missing, added, changed or swapped with the next. */
+function oneSlip(a: string, b: string): boolean {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  if (a.length < b.length) return a.slice(i) === b.slice(i + 1);
+  if (a.length > b.length) return a.slice(i + 1) === b.slice(i);
+  return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+}
+
 const longest = (a: string[], b: string[]) => b.join("").length - a.join("").length;
 
 type Brand = {
@@ -117,6 +144,10 @@ type Prepared = {
   phrases: string[][];
   /** Its name is just the brand's ("Elden Ring"), so it can't be told from the brand's others by name. */
   generic: boolean;
+  /** Those names, taken out before looking for words left over. */
+  brandNames: string[][];
+  /** Its place in a series: [2, 3] for "The Blast (2 of 3)". */
+  part: [number, number] | null;
   /** "Silver" in "Tiger Pond (Silver)", when that's what tells two apart. */
   note: string[];
 };
@@ -146,7 +177,7 @@ function statedRuns(title: string, known: Set<number>) {
   return { stated: new Set(stated), bare: new Set(read(/\b(\d{3,4})\b/g)) };
 }
 
-/** Whether a title looks like a Limited Edition Displate at all. */
+/** Whether a title says it's a Limited Edition Displate. */
 export function looksLikeEdition(title: string): boolean {
   return (
     /displate/i.test(title) &&
@@ -155,17 +186,26 @@ export function looksLikeEdition(title: string): boolean {
   );
 }
 
+/** Whether a title is for one Displate that might be a Limited Edition, though it doesn't say so. */
+export function couldBeEdition(title: string): boolean {
+  return /displate/i.test(title) && !NOT_A_PLATE.test(title) && !NOT_ONE.test(title.replace(OTHER_SET, " "));
+}
+
 /**
  * Builds the matcher once per run. Returns an edition's displate_id. Luminos
  * are matched apart: a title that says "Lumino" is one of them, and any other
  * title never is, but one that could be either stays unmatched.
+ *
+ * Ordinary Displates can share an edition's name, so a title that doesn't say
+ * it's limited must also give that edition's run. `unsaid` skips that, to
+ * list the ones left out in a test run.
  */
 export function editionMatcher(catalog: MatchEdition[]) {
   const lumino = matcherFor(catalog.filter((e) => e.tier === "lumino"));
   const rest = matcherFor(catalog.filter((e) => e.tier !== "lumino"));
-  return (title: string): number | null => {
-    if (IS_LUMINO.test(title)) return lumino(title);
-    return lumino(title) === null ? rest(title) : null;
+  return (title: string, unsaid = false): number | null => {
+    if (IS_LUMINO.test(title)) return lumino(title, unsaid);
+    return lumino(title, true) === null ? rest(title, unsaid) : null;
   };
 }
 
@@ -197,15 +237,23 @@ function matcherFor(catalog: MatchEdition[]) {
     const phrases = new Map<string, string[]>();
     let generic = false;
     let note: string[] = [];
+    const brandNames: string[][] = [];
+    const n = edition.title.match(PART);
     for (const name of [edition.title, edition.display_name, ...(edition.aliases ?? [])]) {
       if (!name) continue;
       const aside = name.match(/\(([^)]*)\)/)?.[1] ?? "";
       if (aside && !/\d\s*(out\s+)?of\s*\d/i.test(aside)) note = plain(aside);
-      const ws = without(plain(name.replace(/\([^)]*\)/g, " ")), brand.own);
-      if (ws.length === 0 || brand.own.some((f) => has(f, ws))) generic = true;
-      else if (ws.join("").length >= 3) phrases.set(ws.join(" "), ws);
+      const full = plain(name.replace(/\([^)]*\)/g, " "));
+      const ws = without(full, brand.own);
+      if (ws.length === 0 || brand.own.some((f) => has(f, ws))) {
+        generic = true;
+        brandNames.push(full);
+      } else {
+        // "Meet the Tyger Claws" sells as "Tyger Claws".
+        for (const x of ws[0] === "meet" ? [ws, ws.slice(1)] : [ws]) if (x.join("").length >= 3) phrases.set(x.join(" "), x);
+      }
     }
-    return { edition, brand, phrases: [...phrases.values()], generic, note };
+    return { edition, brand, phrases: [...phrases.values()].sort(longest), generic, brandNames, part: n ? [Number(n[1]), Number(n[2])] : null, note };
   });
   /** Names another edition of the brand has inside its own ("Nuka-Cola" in "Nuka-Cola Quartz"). */
   const partOfAnother = (p: Prepared, ph: string[]) =>
@@ -215,11 +263,56 @@ function matcherFor(catalog: MatchEdition[]) {
   const weak = new Map<string[], boolean>();
   for (const p of prepared) for (const ph of p.phrases) weak.set(ph, ph.length === 1 || partOfAnother(p, ph));
 
-  return function match(title: string): number | null {
-    if (!looksLikeEdition(title) || NOT_ONE.test(title)) return null;
-    const ws = plain(title);
-    const joined = ws.join("");
+  /** One-word names no other name or brand has in it ("Incendium"), so they stand on their own. */
+  const standsAlone = (p: Prepared, ph: string[], ultra: boolean) =>
+    ph.length === 1 &&
+    ph[0].length >= 5 &&
+    ![...brands.values()].some((b) => b.all.some((f) => has(f, ph))) &&
+    !prepared.some(
+      (o) => o !== p && !(ultra && p.edition.tier === "ultra" && o.edition.tier !== "ultra") && o.phrases.some((x) => has(x, ph)),
+    );
+  const alone = new Map<string[], { any: boolean; ultra: boolean }>();
+  for (const p of prepared)
+    for (const ph of p.phrases) alone.set(ph, { any: standsAlone(p, ph, false), ultra: standsAlone(p, ph, true) });
+
+  /** Every word the names use, to put slips right ("Trail by Fire"). */
+  const nameWords = new Set(prepared.flatMap((p) => p.phrases.flat()).filter((w) => w.length >= 4 && !/\d/.test(w)));
+  const brandWords = new Set([...brands.values()].flatMap((b) => b.all.flat()));
+  const slips = new Map<string, string>();
+  function putRight(w: string): string {
+    if (w.length < 4 || /\d/.test(w) || nameWords.has(w) || brandWords.has(w) || FILLER.has(w)) return w;
+    const known = slips.get(w);
+    if (known !== undefined) return known;
+    const near = [...nameWords].filter((x) => oneSlip(w, x));
+    const right = near.length === 1 ? near[0] : w;
+    slips.set(w, right);
+    return right;
+  }
+
+  return function match(title: string, unsaid: boolean): number | null {
+    if (!couldBeEdition(title)) return null;
     const { stated, bare } = statedRuns(title, runs);
+    const saysSo = unsaid || looksLikeEdition(title);
+    if (!saysSo && stated.size + bare.size === 0) return null;
+    const ws = without(plain(title), SERIES);
+    let hit = read(title, ws, stated, bare);
+    if (!hit && looksLikeEdition(title)) {
+      // Again with slips put right, but only for a name with other words to back it up.
+      const fixed = ws.map(putRight);
+      const changed = fixed.filter((w, i) => w !== ws[i]);
+      const again = changed.length ? read(title, fixed, stated, bare) : null;
+      if (again && again.phrase.length > 1 && changed.some((w) => again.phrase.includes(w))) hit = again;
+    }
+    if (!hit) return null;
+    const run = hit.p.edition.run_size;
+    if (!saysSo && (run === null || !(stated.has(run) || bare.has(run)))) return null;
+    return hit.p.edition.displate_id;
+  };
+
+  function read(title: string, ws: string[], stated: Set<number>, bare: Set<number>): { p: Prepared; phrase: string[] } | null {
+    const ultra = IS_ULTRA.test(title);
+    const part = title.match(PART);
+    const joined = ws.join("");
 
     // Brands the title names, without ones inside a longer one ("Alien" in
     // "Alien vs Predator").
@@ -236,6 +329,8 @@ function matcherFor(catalog: MatchEdition[]) {
     for (const p of prepared) {
       const run = p.edition.run_size;
       if (stated.size && run !== null && !stated.has(run)) continue;
+      // "3/3" isn't the second of three.
+      if (part && p.part && Number(part[2]) === p.part[1] && Number(part[1]) !== p.part[0]) continue;
       const isNamed = named.has(p.brand);
       const rest = restOf.get(p.brand) ?? ws;
       const phrase = p.phrases.filter((ph) => joined.includes(ph.join("")) && has(rest, ph)).sort(longest)[0];
@@ -245,15 +340,15 @@ function matcherFor(catalog: MatchEdition[]) {
         // Only the brand's name: it's this one if none of the brand's others fit.
         if (!p.generic || !isNamed) continue;
         const others = p.brand.editions.filter((e) => e !== p.edition && (!stated.size || e.run_size === null || stated.has(e.run_size)));
-        if (others.length === 0 && spare(ws, p.brand, []).length === 0) hits.push({ p, phrase: [], named: true });
+        if (others.length === 0 && spare(ws, p.brand, p.brandNames).length === 0) hits.push({ p, phrase: [], named: true });
         continue;
       }
       // Another brand named too: it's that brand's plate, or there are two.
       const left = without(ws, [phrase]);
       const others = !isNamed && [...named].some((b) => b.licensed && b.all.some((f) => has(left, f)));
-      const extra = spare(ws, p.brand, phrase).length;
+      const extra = spare(ws, p.brand, p.phrases).filter((w) => !p.note.includes(w)).length;
       // One word of another brand's title ("Slayer" in "Demon Slayer").
-      if (weak.get(phrase) && !isNamed && (others || extra > 0 || !runFits)) continue;
+      if (weak.get(phrase) && !isNamed && (others || extra > 0 || !(runFits || alone.get(phrase)![ultra ? "ultra" : "any"]))) continue;
       const sure = others ? false : weak.get(phrase) ? extra === 0 : isNamed || runFits || extra <= 2;
       hits.push({ p, phrase: sure ? phrase : [...phrase, "?"], named: isNamed });
     }
@@ -268,11 +363,11 @@ function matcherFor(catalog: MatchEdition[]) {
       // The same name twice: the brand settles it, or what's in brackets.
       const byBrand = kept.filter((h) => h.named);
       if (byBrand.length) kept = byBrand;
-      if (kept.length > 1) kept = kept.filter((h) => h.p.note.length > 0 && h.p.note.every((w) => ws.includes(w)));
+      if (kept.length > 1) kept = kept.filter((h) => h.p.note.length > 0 && h.p.note.every((w) => ws.some((x) => x.startsWith(w))));
     }
     if (kept.length !== 1 || kept[0].phrase.includes("?") || namesAnother(title, ws, kept[0].p, kept[0].phrase)) return null;
-    return kept[0].p.edition.displate_id;
-  };
+    return kept[0];
+  }
 
   /** Whether the title seems to name a second edition as well as `phrase`. */
   function namesAnother(title: string, ws: string[], p: Prepared, phrase: string[]): boolean {
@@ -294,7 +389,9 @@ function matcherFor(catalog: MatchEdition[]) {
   }
 
   /** Words left once the name, the brand and the usual sales talk are out. */
-  function spare(ws: string[], brand: Brand, phrase: string[]) {
-    return without(without(ws, phrase.length ? [phrase] : []), brand.all).filter((w) => !FILLER.has(w) && !/^\d+$/.test(w) && w !== "x");
+  function spare(ws: string[], brand: Brand, names: string[][]) {
+    return without(without(without(ws, names), brand.all), FILLER_PHRASES).filter(
+      (w) => !FILLER.has(w) && !FIGURE.test(w),
+    );
   }
 }

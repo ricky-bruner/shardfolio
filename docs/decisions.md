@@ -396,13 +396,18 @@ totals, progress and trade matching.
   are two sales. Wrong reports are deleted by an admin, not hidden.
 
 - **eBay listings** (`edition_listings`) come from the same `ebay-sync` job,
-  after the shards', so a failure there leaves the shards' alone. There are no
+  after the shards', so a failure there leaves the shards' alone. Besides
+  "displate limited" and the like it searches for every "displate", since many
+  sellers don't say theirs is limited. Ordinary Displates can share an
+  edition's name, so those titles must also give the edition's run. There are no
   item codes, so `ebay-sync/editions.ts` matches by name and checks it
   against the run the title states ("X/1000"). A number no edition has ("X/250")
   is taken as a seller's slip and ignored.
   One-word names, names inside a longer one ("Nuka-Cola") and names shared
   with their brand ("Elden Ring") need the brand or run too, and nothing left
-  unexplained in the title. What it can't place shows only to admins, who can
+  unexplained in the title; a one-word name like no other ("Incendium") stands
+  on its own. One wrong letter is forgiven when the name has other words to
+  back it up. What it can't place shows only to admins, who can
   match it, ignore it or add a nickname (`edition_aliases`).
 
 ## Market
@@ -464,7 +469,8 @@ sell as whole sets in one finish, so a title that names a Limited Drop set
 finish it states (`ebay_listings.set_id`, `set_rarity`), and shows on every
 shard of that set and finish; a Limited Drop set's name also stands in for its
 brand when a title names one card from it. The sync searches eBay US, UK, Germany, France, Italy and
-Spain (outside the US, only sellers in that country); listings keep their own
+Spain (outside the US, only sellers in that country), asking for auctions by
+name since eBay leaves them out otherwise; the site hides ones that have ended since. Listings keep their own
 currency and site link, with a US dollar figure (`price_usd`, `shipping_usd`)
 from the day's European Central Bank rate (frankfurter.dev) for sorting. Lots, sets, sealed
 blind boxes and "pick one" listings stay unmatched; a missed listing costs

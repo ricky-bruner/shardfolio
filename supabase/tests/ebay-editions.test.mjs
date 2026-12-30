@@ -29,6 +29,8 @@ const catalog = [
   e('Dungeons and Dragons', 'Shadowheart & Aylin', 1000),
   e('Dominik Mayer', 'Ghostly Sails', 500, false),
   e('Stefan Koidl', 'Surrounded!', 500, false),
+  e('Cyberpunk 2077', 'Meet the Tyger Claws', 300),
+  e('Cyberpunk 2077', 'Meet the Valentinos', 1000),
   e('Hitman', 'Hitman', 200),
   e('Hitman', 'Night hunt', 500),
   e('Witcher 3', 'The Wild Hunt', 500),
@@ -48,6 +50,15 @@ const catalog = [
   { ...e('Cyberpunk 2077', 'Seduced by Night City', null), tier: 'lumino' },
   { ...e('Marvel', 'Guardians vs Thanos', null), tier: 'lumino' },
   e('Cyberpunk 2077', 'Night City', 1000),
+  e('Tobias Roetsch', 'The Blast (2 of 3)', 1000, false),
+  { ...e('Ruby Art', 'The Watatsumi', 300, false), tier: 'ultra' },
+  e('Genshin Impact', 'Watatsumi Resists', 1000),
+  e('Kitsune Yumiko', 'Grace In Spades', 1000, false),
+  e('Icosphere', 'The Radiant Temple', 500, false),
+  e('Dragon Ball Z', 'Son Goku', 1500),
+  e('Dragon Ball Super', 'Ultra Instinct Goku', 1500, true, ['Son Goku Ultra Instinkt']),
+  e("Frieren: Beyond Journey's End", 'Frieren & Himmel', 1500),
+  e("Frieren: Beyond Journey's End", 'Beyond Journey’s End', 1000),
 ];
 const match = editionMatcher(catalog);
 const name = (id) => catalog.find((x) => x.displate_id === id)?.title ?? null;
@@ -73,10 +84,25 @@ const cases = [
   ['Displate Limited Edition Miles Morales & Gwen 5/1000', 'Miles Morales & Gwen'],
   ['Displate Fallout Nuka Cola Quantum Limited Edition 1/1,000', 'Nuka-Cola Quantum'],
   ['Displate Fallout Nuka-Cola Cherry Girl Limited Edition Metal Poster X/1000', 'Nuka Cherry Girl'],
-  // One-word names need the brand or the run, and nothing left unexplained.
+  // One-word names need the brand, the run or to be like no other name, and nothing left unexplained.
   ['Displate Limited Edition Spiderman Venom 12/1500', 'Venom'],
   ['Displate Limited Edition Stargazer 12/500', 'Stargazer'],
-  ['Displate Limited Edition Stargazer', null],
+  ['Displate Limited Edition Stargazer', 'Stargazer'],
+  ['Displate Limited Edition Stargazer Astronaut', null],
+  ['Displate Limited Edition Venom', null],
+  ['Displate Limited Edition | The Blast (2 of 3) | NEU & OVP 3D Effekt 45x32cm', 'The Blast (2 of 3)'],
+  ['Displate Limited Edition The Blast 3/3', null],
+  ['Displate Ultra Limited Edition - The Watatsumi', 'The Watatsumi'],
+  ['Displate Limited Edition - Watatsumi', null],
+  // One letter out, when the rest of the name is there.
+  ['Limited Edition Displate : Grace in Spade', 'Grace In Spades'],
+  ['Displate Limited Edition - Watatsumi Resist / Genshin Impact', 'Watatsumi Resists'],
+  ['Displate Limited Edition Stargazzer', null],
+  // "Set" that isn't several plates.
+  ['Displate Ultra Limited Edition - The Radiant Temple - NEW - (full set available)', 'The Radiant Temple'],
+  ['Displate Limited Edition Son Goku Ultra Instinkt | Wie neu | Sammlerstück', 'Ultra Instinct Goku'],
+  ['Displate Limited Edition - Beyond Journey’s End Frieren Anime X/1000', 'Beyond Journey’s End'],
+  ['Displate Limited Edition Frieren Beyond Journey’s End', null],
   ['Displate Limited Edition Empire Strikes Back Star Wars', null],
   ['Displate Fallout Nuka Cola Orange Limited Edition', null],
   // Named like its brand: only when it can't be another of theirs.
@@ -86,6 +112,8 @@ const cases = [
   ['Displate Hitman Limited Edition', null],
   // Brackets tell two apart.
   ['Displate Limited Edition Tiger Pond Silver', 'Tiger Pond (Silver)'],
+  ['Displate Tiger Pond Holographic - Limited Edition x/350', 'Tiger Pond (Holo)'],
+  ['Ruby Art\'s Tiger Pond (Silver) - Displate Limited Edition', 'Tiger Pond (Silver)'],
   ['Displate Limited Edition Tiger Pond', null],
   // Another run is another plate.
   ['Displate Limited Edition Star Wars The Dark Side 5/1000', null],
@@ -112,6 +140,17 @@ const cases = [
   ['Displate Star Wars The Dark Side metal poster', null],
   ['The Dark Side Star Wars Limited Edition poster 5/1500', null],
   ['Displate Limited Edition The Joker box only', null],
+  // "Meet the" is usually left off, and the plate says "Night City Gangs".
+  ['Rare Displate Limited Edition - Cyberpunk 2077 Night City Gangs Tyger Claws', 'Meet the Tyger Claws'],
+  ['Displate Limited Edition Cyberpunk 2077 Night City Gangs: Valentinos', 'Meet the Valentinos'],
+  ['Displate Limited Edition Cyberpunk 2077 Meet the Valentinos 5/1000', 'Meet the Valentinos'],
+  ['Displate Limited Edition Cyberpunk 2077 Night City Gangs Maelstrom', null],
+  // Not said to be limited: only with the edition's own run.
+  ['Displate Star Wars The Dark Side 1500 made', 'The Dark Side'],
+  ['Displate Star Wars The Dark Side metal poster 1000', null],
+  ['Displate Star Wars The Dark Side #12 sold out', null],
+  ['Displate Cyberpunk 2077 Tyger Claws metal poster', null],
+  ['Displate Order 66 Star Wars 1000', null],
 ];
 let pass = 0, fail = 0;
 for (const [title, want] of cases) {

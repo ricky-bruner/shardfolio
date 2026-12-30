@@ -29,11 +29,14 @@ const num = (v: number | null) => (v === null ? null : Number(v));
  * edition's. Null before the edition listings migration has run.
  */
 export async function loadEditionListings(id?: number): Promise<EditionListing[] | null> {
+  // An auction can end between the sync's visits.
+  const now = new Date().toISOString();
   const { data, error } = await allRows<EditionListing>((from, to) => {
     let query = supabase
       .from("edition_listings")
       .select(COLUMNS)
       .not("displate_id", "is", null)
+      .or(`ends_at.is.null,ends_at.gt.${now}`)
       .order("listed_at", { ascending: false, nullsFirst: false })
       .order("item_id")
       .range(from, to);

@@ -43,9 +43,13 @@ export async function loadAllEbayListings(): Promise<EbayMarketListing[]> {
     .limit(5000);
   if (error) throw error;
   return (data ?? [])
+    .filter(stillUp)
     .map(numbers)
     .sort((a, b) => listedOn(b).localeCompare(listedOn(a)));
 }
+
+/** Whether it's still up: an auction can end between the sync's visits. */
+const stillUp = (l: { ends_at: string | null }) => !l.ends_at || Date.parse(l.ends_at) > Date.now();
 
 /** When a listing went up: eBay's date, or when the sync first saw it. */
 export function listedOn(l: { listed_at: string | null; first_seen_at: string }) {
@@ -117,7 +121,7 @@ export async function loadEbayListings(shard: {
       `shard_id.eq.${shard.shard_id},lot_shard_ids.cs.{${shard.shard_id}},and(set_id.eq.${shard.set_id},or(set_rarity.is.null,set_rarity.eq.${shard.rarity_code}))`,
     );
   if (error) throw error;
-  const list = (data ?? []).map(numbers);
+  const list = (data ?? []).filter(stillUp).map(numbers);
   const others = [...new Set(list.flatMap((l) => l.lot_shard_ids ?? []))].filter((id) => id !== shard.shard_id);
   const names = new Map<number, LotShard>();
   if (others.length) {

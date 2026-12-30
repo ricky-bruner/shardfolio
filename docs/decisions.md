@@ -176,7 +176,13 @@ collections.
 - Artist Drop: sets by independent Displate artists (creator kind
   `artist`); the structure varies by set. The first, Ellie MapleFox's, is six
   Rares and is only teased so far.
-- Event Exclusive: 5 Commons.
+- Event Exclusive: 5 Commons. The first three (Star Wars, San Diego Comic-Con
+  2026) share that event as their series. The Beskar Bar was sold there on its
+  own, so it's a set of one: it counts as a shard, but a set of one is never a
+  set to complete. Its art isn't on Displate, so there's
+  nothing to link to: it shows a generated recreation that comes with the site
+  (`public/art`, source `hosted`) and says so. The owner allows this for this
+  one shard, until Displate adds the art; then link to theirs and delete ours.
 
 **Set progress:** a Limited Drop is really one set per rarity: collectors
 aim for every design in one rarity (all six Rares, say), not every card. So

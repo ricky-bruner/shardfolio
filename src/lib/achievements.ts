@@ -404,7 +404,7 @@ export function evaluateAchievements(input: AchievementInput): Map<string, Achie
   out.set("completionist", { earned: released.length > 0 && unique >= released.length, have: unique, need: released.length });
 
   // Sets
-  const releasedSets = input.sets.filter((s) => !s.unreleased);
+  const releasedSets = input.sets.filter((s) => !s.unreleased && !s.single);
   const completeSets = releasedSets.filter((s) => setProgress(s, get).complete);
   for (const k of [1, ...TUNING.setTiers.map(([t]) => t)]) out.set(`sets_${k}`, { earned: completeSets.length >= k, have: completeSets.length, need: k });
 

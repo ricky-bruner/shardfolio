@@ -92,6 +92,8 @@ export type CatalogSet = {
   designCount: number;
   /** True when designs come in several finishes (Limited Drops). */
   multiFinish: boolean;
+  /** One shard sold on its own: it counts as a shard, but not as a set to complete. */
+  single: boolean;
   collections: { name: string; url: string }[];
   /** Set when none of the set is out yet. */
   unreleased: Unreleased | null;
@@ -136,6 +138,10 @@ export async function getCatalog(): Promise<CatalogShard[]> {
   }));
 }
 
+const SITE = "https://shardfolio.com";
+/** A picture that comes with the site, for art that isn't on Displate (public/art). */
+export const isOwnPicture = (url: string | null) => !!url?.startsWith(`${SITE}/art/`);
+
 /** Where a drop type's sets start on the Shards page: "Limited Drop" is at #limited-drops. */
 export const dropAnchor = (dropType: string) => `${dropType.toLowerCase().replace(/\s+/g, "-")}s`;
 
@@ -178,6 +184,7 @@ export function groupIntoSets(shards: CatalogShard[]): CatalogSet[] {
       shards: list,
       designCount: designs.size,
       multiFinish: designs.size < list.length,
+      single: list.length === 1,
       collections: [...collections].map(([url, name]) => ({ url, name })),
       unreleased: list.every((s) => unreleased(s)) ? unreleased(first) : null,
     });
@@ -200,6 +207,8 @@ export function groupIntoSets(shards: CatalogShard[]): CatalogSet[] {
  */
 export function displateImage(url: string | null, width: number): string | null {
   if (!url) return null;
+  // These come with the site, wherever it's running.
+  if (isOwnPicture(url)) return url.slice(SITE.length);
   const height = Math.round(width * 1.4);
   return url.replace(
     /(cdn\.displate\.com\/artwork\/)\d+x\d+\//,

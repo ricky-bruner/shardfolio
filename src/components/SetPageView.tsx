@@ -15,6 +15,7 @@ import { TierHeading } from "./TierHeading";
 import { dropAnchor,
   type CatalogSet,
   type CatalogShard,
+  isOwnPicture,
   unreleased,
 } from "@/lib/catalog";
 import { UnreleasedBadge, unreleasedNote } from "./UnreleasedBadge";
@@ -49,15 +50,17 @@ export function SetPageView({ set }: { set: CatalogSet }) {
             {set.dropType}
             {set.seriesName !== set.name && <> · {set.seriesName}</>}
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={set.designCount} label="Designs" />
-            {set.multiFinish ? (
-              <BandStat value={rarityTiers(set.shards).length} label="Rarity sets" />
-            ) : (
-              <BandStat value={set.shards.length} label="Shards" />
-            )}
-            <BandStat value={ultra} label="Ultra-Rare" />
-          </dl>
+          {!set.single && (
+            <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+              <BandStat value={set.designCount} label="Designs" />
+              {set.multiFinish ? (
+                <BandStat value={rarityTiers(set.shards).length} label="Rarity sets" />
+              ) : (
+                <BandStat value={set.shards.length} label="Shards" />
+              )}
+              <BandStat value={ultra} label="Ultra-Rare" />
+            </dl>
+          )}
           {set.unreleased ? (
             <div className="mt-7 max-w-md">
               <UnreleasedBadge status={set.unreleased} tone="dark" />
@@ -68,14 +71,14 @@ export function SetPageView({ set }: { set: CatalogSet }) {
           ) : (
             <div className="mt-7 max-w-xs">
               <SetProgressBadge set={set} large tone="dark" />
-              <SellSetButtons shards={set.shards} />
+              {!set.single && <SellSetButtons shards={set.shards} />}
             </div>
           )}
           <ShareButton
             path={setPath(set.slug)}
             title={`${set.creator} ${set.name} on Shardfolio`}
             tone="dark"
-            label="Share this set"
+            label={set.single ? "Share this shard" : "Share this set"}
             className="mt-4"
           />
           {set.collections.length > 0 && (
@@ -178,6 +181,9 @@ function ShardCard({ shard, priority }: { shard: CatalogShard; priority?: boolea
           size="md"
           canOwn={!unreleased(shard)}
         />
+        {isOwnPicture(shard.image_url) && (
+          <p className="text-xs text-muted">A recreation, not the official art, which isn&apos;t on Displate.</p>
+        )}
         {shard.displate_art_url && (
           <a
             href={shard.displate_art_url}

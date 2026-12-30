@@ -132,7 +132,7 @@ export function CollectorView({ sets, editionTotal }: { sets: CatalogSet[]; edit
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
   const groups = useMemo(() => setGroups(allShards), [allShards]);
   const theirSets = (setOffers?.username === username ? setOffers.list : []).filter((o) => groups.has(o.key));
-  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
+  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased && !s.single), [sets]);
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
   const showcase = useMemo(() => pickShowcase(allShards, get, seed), [allShards, get, seed]);

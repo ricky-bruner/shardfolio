@@ -42,7 +42,7 @@ export default async function ShardsPage() {
           </p>
           <dl className="mt-8 flex flex-wrap gap-x-8 gap-y-4">
             <BandStat value={released.length} label="Shards" />
-            <BandStat value={sets.filter((s) => !s.unreleased).length} label="Sets" />
+            <BandStat value={sets.filter((s) => !s.unreleased && !s.single).length} label="Sets" />
             <BandStat value={designCount} label="Designs" />
             <BandStat value={brandCount} label="Brands" />
           </dl>

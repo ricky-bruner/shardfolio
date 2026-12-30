@@ -30,6 +30,9 @@ const catalog = [
   ...['C', 'R', 'U'].map((r) => s('Warhammer', 'VIII - The Blood God', r, 16, [], tarot)),
   ...['C', 'R', 'U'].map((r) => s('Warhammer', 'XII - Crusade', r, 17, [], tarot)),
   ...['C', 'R', 'U'].map((r) => s('Cyberpunk 2077', 'Cyberpunk: EDGERUNNERS 2', r, 18, [], runners)),
+  s('Star Wars', 'Beskar Bar', 'C', 20, ['Beskar']),
+  s('Star Wars', 'Mandalorian Graffitti', 'C', 21),
+  s('Star Wars', 'Mandalorian Stained Glass', 'C', 22),
   ...['C', 'R', 'U'].map((r) => s('Cyberpunk 2077', 'Lucy', r, 19, [], runners)),
 ];
 const m = matcher(catalog);
@@ -53,6 +56,7 @@ expect('Displate Shard Secret Drop Series 1 Transformers Smoke Screen Out Of Box
 expect('Displate SHARD Sonic the Hedgehog Knuckles Secret Drop Mini Metal Print', 'Knuckles C');
 expect('Displate Mini Metal Print Shard - The Witcher "Ciri of Cintra"', 'Ciri of Cintra C');
 expect('The Witcher Displate Shard Ciri Rare Secret Drop Fantasy Collection', 'Ciri R');
+expect('SDCC 2026 Event Exclusive Displate Star Wars Mandalorian Beskar Shard 3D Metal ', 'Beskar Bar C');
 expect('Displate Shard Secret Drop Destiny Titan', 'Titan Emblem C');
 expect('Fallout Displate NUKA ORANGE Shard Official Target Exclusive', 'Nuka Cola Orange C');
 expect('Cyberpunk 2077 Displate Shard Talia Yang Rare Holo', 'Talia Yang R');

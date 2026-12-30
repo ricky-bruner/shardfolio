@@ -16,6 +16,12 @@ import { UnreleasedBadge } from "./UnreleasedBadge";
 import { ShardTile } from "./ShardTile";
 import { TierHeading } from "./TierHeading";
 
+/** "3 sets": a shard sold on its own isn't one. */
+const setCount = (list: { set: CatalogSet }[]) => {
+  const n = list.filter((v) => !v.set.single).length;
+  return `${n} set${n === 1 ? "" : "s"}`;
+};
+
 type Props = { sets: CatalogSet[] };
 
 const ALL = "all";
@@ -204,8 +210,7 @@ export function CatalogBrowser({ sets }: Props) {
 
           <div className="ml-auto flex items-center gap-3 text-xs text-muted sm:text-sm">
             <span>
-              {shardCount} shard{shardCount === 1 ? "" : "s"} · {visible.length} set
-              {visible.length === 1 ? "" : "s"}
+              {shardCount} shard{shardCount === 1 ? "" : "s"} · {setCount(visible)}
             </span>
             {filtered && (
               <button
@@ -236,7 +241,7 @@ export function CatalogBrowser({ sets }: Props) {
                 {sec.name}s
               </h2>
               <span className="mb-1 text-sm text-muted">
-                {sec.sets.length} set{sec.sets.length === 1 ? "" : "s"}
+                {setCount(sec.sets)}
               </span>
             </div>
             <div className="mt-8 space-y-14">

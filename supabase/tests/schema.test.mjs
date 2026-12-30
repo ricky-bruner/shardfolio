@@ -2104,5 +2104,28 @@ ok('and their editions and edition wishlist', (await db.query(`select (select co
   + (select count(*) from public.edition_sales where reporter_id = '${ALICE}')::int
   + (select count(*) from public.edition_wishes where user_id = '${ALICE}')::int n`)).rows[0].n === 0);
 
+console.log('\nthe Beskar Bar: a shard sold on its own');
+{
+  await asOwner();
+  const U = '00000000-0000-0000-0000-0000000000d7';
+  const q1 = async (sql) => (await db.query(sql)).rows[0];
+  await db.exec(`insert into public.creators (name, code) values ('Star Wars', 'SW') on conflict (code) do nothing;
+    insert into public.series (drop_type_id, name, code) select id, 'Star Wars Light Sabers', 'SWLS' from public.drop_types where code = 'EE';
+    insert into public.sets (series_id, creator_id, name, slug) select se.id, c.id, 'Star Wars Light Sabers', 'star-wars-light-sabers'
+      from public.series se, public.creators c where se.code = 'SWLS' and c.code = 'SW'`);
+  const mig = fs.readFileSync(path.join(migrationsDir, '20270217000000_beskar_bar.sql'), 'utf8');
+  await db.exec(mig);
+  await db.exec(mig); // running it twice changes nothing
+  const bar = await q1(`select * from public.shard_catalog where item_code = 'SW-SWBB-C1-EE'`);
+  ok('listed once, without a Displate link', bar.display_name === 'Beskar Bar' && bar.displate_art_url === null && bar.image_url.endsWith('/art/beskar-bar.jpg')
+    && (await q1(`select count(*)::int n from public.design_aliases where alias = 'Beskar'`)).n === 1, JSON.stringify(bar));
+  ok('the lightsabers name their event', (await q1(`select se.name from public.sets s join public.series se on se.id = s.series_id where s.slug = 'star-wars-light-sabers'`)).name === 'San Diego Comic-Con 2026');
+  await db.exec(`insert into auth.users (id) values ('${U}'); update public.profiles set username = 'barfan', is_public = true where id = '${U}';
+    insert into public.user_shards (user_id, shard_id, qty_owned) values ('${U}', ${bar.shard_id}, 1)`);
+  const card = await q1(`select unique_owned, sets_complete from public.collector_cards where username = 'barfan'`);
+  ok('owning it counts as a shard, not a set', card.unique_owned === 1 && card.sets_complete === 0, JSON.stringify(card));
+  ok('nor is a completed set logged', (await db.query(`select kind from public.collector_events where user_id = '${U}'`)).rows.map((r) => r.kind).join() === 'added');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

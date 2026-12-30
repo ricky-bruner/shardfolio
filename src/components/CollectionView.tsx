@@ -66,8 +66,9 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
 
   const allShards = useMemo(() => sets.flatMap((s) => s.shards), [sets]);
   // Totals, progress and the Sets tab only count what's actually out;
-  // teased / announced shards can still be wishlisted and favorited.
-  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased), [sets]);
+  // teased / announced shards can still be wishlisted and favorited. A shard
+  // sold on its own isn't a set.
+  const releasedSets = useMemo(() => sets.filter((s) => !s.unreleased && !s.single), [sets]);
   const releasedShards = useMemo(() => allShards.filter((s) => !unreleased(s)), [allShards]);
 
   const stats = useMemo(() => collectionStats(allShards, releasedSets, get), [allShards, releasedSets, get]);
@@ -219,7 +220,7 @@ export function CollectionView({ sets, switcher }: { sets: CatalogSet[]; switche
 
           <dl className="stats-phone mt-5 flex flex-wrap gap-x-10 gap-y-5 sm:mt-8">
             <BandStat value={stats.unique} of={releasedShards.length} label="Shards owned" short="Owned" />
-            <BandStat value={stats.complete} of={sets.length} label="Sets complete" short="Sets done" />
+            <BandStat value={stats.complete} of={releasedSets.length} label="Sets complete" short="Sets done" />
             <BandStat value={stats.byRarity.U} label="Ultra-Rares" short="Ultras" />
             <BandStat value={stats.byRarity.R} label="Rares" />
             <BandStat value={stats.byRarity.C} label="Commons" />

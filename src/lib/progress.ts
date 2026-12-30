@@ -73,7 +73,7 @@ export function setProgress(
   return {
     owned,
     total: set.shards.length,
-    complete: owned === set.shards.length,
+    complete: !set.single && owned === set.shards.length,
     tiers: [],
     best: null,
   };

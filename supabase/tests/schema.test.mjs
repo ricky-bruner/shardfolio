@@ -2157,8 +2157,9 @@ console.log('\nAI art reports: private, sourced and reviewed');
   const ids = [];
   for (let i = 0; i < 7; i++) ids.push((await db.query(`insert into public.design_refs (displate_id, name, artist_nick, image_url)
     values (${8800001 + i}, 'Test design ${i}', 'someartist', 'https://cdn.displate.com/artwork/x.jpg') returning id`)).rows[0].id);
+  const MARKER = `'{"result":"SynthID watermark detected","image_from":"displate","width":857,"height":1200,"checked_on":"2026-12-01","junk":"x"}'::jsonb`;
   const send = (d, basis = 'artist_says_ai', src = "'https://example.com/post'", tool = 'null', details = 'They say so in this post.') =>
-    `select public.report_ai_art(${d}, '${basis}', ${src}, ${tool}, '${details}')`;
+    `select public.report_ai_art(${d}, '${basis}', ${src}, ${tool}, '${details}'${basis === 'marker' ? `, ${MARKER}` : ''})`;
 
   await as('authenticated', OLD);
   await errs('nobody but admins can report while it is hidden', `select public.report_ai_art(${ids[0]}, 'artist_says_ai', 'https://example.com/post', null, 'They say so in this post.')`, 'open yet');
@@ -2207,6 +2208,43 @@ console.log('\nAI art reports: private, sourced and reviewed');
   await asOwner();
   await db.exec(`delete from auth.users where id = '${OLD}'`);
   ok('reports outlive the account, without its name', (await db.query('select count(*)::int n from public.ai_reports where reporter_id is null')).rows[0].n === 5);
+}
+
+console.log('\nAI markers: every detail, from a big enough image');
+{
+  await asOwner();
+  const DEV = '00000000-0000-0000-0000-0000000000f9';
+  await db.exec(`update public.ai_settings set is_open = true;
+    insert into auth.users (id) values ('${DEV}');
+    update public.profiles set username = 'checker', created_at = now() - interval '30 days' where id = '${DEV}';
+    insert into public.design_refs (displate_id, name, image_url) values (8700001, 'Marked', 'https://cdn.displate.com/artwork/x.jpg')`);
+  const id = (await db.query('select id from public.design_refs where displate_id = 8700001')).rows[0].id;
+  const base = { result: 'Watermark detected', image_from: 'displate', width: 857, height: 1200, checked_on: '2026-12-01' };
+  const send = (f, tool = 'google_synthid') =>
+    `select public.report_ai_art(${id}, 'marker', null, '${tool}', 'Ran it twice, same result.', ${f === null ? 'null' : `'${JSON.stringify(f)}'::jsonb`}) r`;
+  await as('authenticated', DEV);
+  await errs('a marker needs its details', send(null), 'exactly what the tool');
+  await errs('what the tool said', send({ ...base, result: '' }), 'exactly what the tool');
+  await errs('where the image came from', send({ ...base, image_from: 'dunno' }), 'where the image');
+  await errs('its size', send({ ...base, width: 'big' }), 'size in pixels');
+  await errs('a big enough image', send({ ...base, width: 400, height: 560 }), 'too small');
+  await errs('a real date', send({ ...base, checked_on: '2026-02-31' }), 'when it was checked');
+  await errs('not one in the future', send({ ...base, checked_on: '2099-01-01' }), 'when it was checked');
+  await errs('and a name for another tool', send(base, 'other'), 'Name the tool');
+  const r = (await db.query(send({ ...base, junk: 'x' }))).rows[0].r;
+  await as('authenticated', ADMIN);
+  const q = (await db.query('select * from public.admin_ai_reports()')).rows.find((d) => Number(d.displate_id) === 8700001);
+  ok('admins see the details, and nothing extra', q.reports[0].finding.width === 857 && !('junk' in q.reports[0].finding));
+  await db.exec(`select public.admin_review_ai_report(${r}, 'sourced', 'Ran it again')`);
+  await errs('a label cannot shrink the image', `select public.admin_save_ai_label(${r}, 'https://example.com/r', 'The tool reported a watermark.', '${JSON.stringify({ ...base, width: 100, height: 100 })}'::jsonb)`, 'too small');
+  await db.exec(`select public.admin_save_ai_label(${r}, 'https://example.com/r', 'The tool reported a watermark.')`);
+  await as('anon');
+  const [l] = (await db.query('select * from public.ai_labels_for(8700001)')).rows;
+  ok('the label shows them all', l.finding.result === 'Watermark detected' && l.finding.height === 1200 && l.finding.checked_on === '2026-12-01');
+  await errs('the checker is internal', "select public.ai_clean_finding('{}'::jsonb, 'other')", 'permission');
+  await asOwner();
+  await db.exec('delete from public.ai_labels where source_url = \'https://example.com/r\'; update public.ai_settings set is_open = false');
+  await db.exec(`delete from public.ai_reports where id = ${r}`);
 }
 
 console.log('\nAI labels: sourced, answerable and hidden until opened');

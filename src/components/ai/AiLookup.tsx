@@ -30,6 +30,7 @@ import { plateImage } from "@/lib/plates";
 import { AI_RECORDS_OPEN } from "@/lib/site";
 import { MyStatement, StatementCard } from "./ArtistStatement";
 import { LabelCard } from "./LabelCard";
+import { FindingFields, useFinding } from "./MarkerFinding";
 
 type Found = { displateId: number; design: DesignRef | null; labels: AiLabel[]; statement: AiStatement | null };
 
@@ -377,13 +378,14 @@ function ReportForm({ design, onCancel, onSent }: { design: DesignRef; onCancel:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const marker = basis === "marker";
+  const { draft, setDraft, finding } = useFinding(null, tool || null);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!basis || busy) return;
     setBusy(true);
     setError(null);
-    const err = await sendAiReport({ design_ref_id: design.id, basis, source_url: source, tool: tool || null, details });
+    const err = await sendAiReport({ design_ref_id: design.id, basis, source_url: source, tool: tool || null, details, finding });
     setBusy(false);
     if (err) setError(err);
     else onSent();
@@ -435,8 +437,12 @@ function ReportForm({ design, onCancel, onSent }: { design: DesignRef; onCancel:
                   </option>
                 ))}
               </select>
+              <span className="mt-1 block font-normal text-muted">
+                It has to find an actual watermark or label. A score, like &ldquo;87% likely AI&rdquo;, is a guess, not a marker.
+              </span>
             </label>
           )}
+          {marker && tool && <FindingFields tool={tool} draft={draft} onChange={setDraft} />}
           <label className="block text-sm font-semibold">
             {marker ? "Link to the result (optional)" : "Link to where they say it"}
             <input
@@ -452,7 +458,7 @@ function ReportForm({ design, onCancel, onSent }: { design: DesignRef; onCancel:
             />
           </label>
           <label className="block text-sm font-semibold">
-            {marker ? "What did the tool say?" : "What do they say?"}
+            {marker ? "How did you check it?" : "What do they say?"}
             <textarea
               value={details}
               required

@@ -3,6 +3,9 @@
 import { useState } from "react";
 import {
   type AdminAiLabel,
+  type AiBasis,
+  type AiFinding,
+  type AiTool,
   LABEL_TEXT,
   saveAiLabel,
   settleAiAnswer,
@@ -10,6 +13,7 @@ import {
   withdrawAiLabel,
 } from "@/lib/aiReports";
 import { shortDate } from "@/lib/moderation";
+import { FindingDetails, FindingFields, useFinding } from "../ai/MarkerFinding";
 import type { PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -84,6 +88,9 @@ export function AiLabelsAdmin({
           {editing === l.id ? (
             <LabelForm
               reportId={l.report_id}
+              basis={l.basis}
+              tool={l.tool}
+              finding={l.finding}
               source={l.source_url}
               summary={l.summary}
               onSaved={() => {
@@ -94,6 +101,7 @@ export function AiLabelsAdmin({
           ) : (
             <>
               <p className="mt-0.5">{l.summary}</p>
+              {l.finding && <FindingDetails tool={l.tool} finding={l.finding} />}
               <p className="mt-1 text-xs text-muted">
                 <a
                   href={l.source_url}
@@ -170,17 +178,24 @@ export function AiLabelsAdmin({
 /** The link and the words that go with a label. */
 export function LabelForm({
   reportId,
+  basis,
+  tool,
+  finding: startFinding,
   source: startSource,
   summary: startSummary = "",
   onSaved,
 }: {
   reportId: number;
+  basis: AiBasis;
+  tool: AiTool | null;
+  finding: AiFinding | null;
   source: string | null;
   summary?: string;
   onSaved: () => void;
 }) {
   const [source, setSource] = useState(startSource ?? "");
   const [summary, setSummary] = useState(startSummary);
+  const { draft, setDraft, finding } = useFinding(startFinding, tool);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -188,13 +203,22 @@ export function LabelForm({
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        const err = await saveAiLabel(reportId, source, summary);
+        const err = await saveAiLabel(reportId, source, summary, basis === "marker" ? finding : null);
         setBusy(false);
         if (err) setError(err);
         else onSaved();
       }}
       className="mt-3 max-w-xl space-y-3 rounded-xl bg-paper p-3"
     >
+      {basis !== "artist_says_no_ai" && (
+        <p className="text-xs">
+          <strong>Before you save:</strong>{" "}
+          {basis === "marker"
+            ? "run the tool again yourself on the best copy you can find, and message the artist first. If your result differs, don’t write a label."
+            : "make sure the account is one their Displate page or own website links to, and message the artist first."}
+        </p>
+      )}
+      {basis === "marker" && <FindingFields tool={tool} draft={draft} onChange={setDraft} />}
       <label className="block text-xs font-semibold">
         Link to the source (shown)
         <input

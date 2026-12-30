@@ -5,8 +5,29 @@ import { supabase } from "./supabase";
 export const LABEL_TEXT: Record<AiBasis, string> = {
   artist_says_ai: "Artist says AI was used",
   artist_says_no_ai: "Artist says no AI was used",
-  marker: "AI marker found in the image",
+  marker: "A tool reported an AI marker in the image",
 };
+
+export type ImageFrom = "displate" | "artist" | "other";
+/** Everything about a marker check, shown in full with its label. */
+export type AiFinding = {
+  /** Named only when the tool isn't one of ours. */
+  tool_name?: string;
+  /** Exactly what the tool reported. */
+  result: string;
+  image_from: ImageFrom;
+  width: number;
+  height: number;
+  /** YYYY-MM-DD */
+  checked_on: string;
+};
+export const IMAGE_FROM: Record<ImageFrom, string> = {
+  displate: "The design’s page on Displate",
+  artist: "The artist’s own site or account",
+  other: "Somewhere else",
+};
+/** Pixels on the longer side; the database refuses smaller. */
+export const MIN_IMAGE = 1000;
 
 export type AiLabel = {
   id: number;
@@ -16,6 +37,7 @@ export type AiLabel = {
   summary: string;
   reply: string | null;
   checked_at: string;
+  finding: AiFinding | null;
 };
 
 /** The design number in a Displate link (a Limited Edition's too), or null when it isn't one. */
@@ -189,6 +211,8 @@ export type AiReportDraft = {
   source_url: string;
   tool: AiTool | null;
   details: string;
+  /** Markers only. */
+  finding: AiFinding | null;
 };
 
 /** Sends a report; resolves to an error message, or null when it worked. */
@@ -199,6 +223,7 @@ export async function sendAiReport(d: AiReportDraft): Promise<string | null> {
     p_source: d.source_url.trim() || null,
     p_tool: d.basis === "marker" ? d.tool : null,
     p_details: d.details,
+    p_finding: d.basis === "marker" ? d.finding : null,
   });
   if (!error) return null;
   // P0001 is a message the database wrote for people (limits, what's missing).
@@ -227,6 +252,7 @@ export type AiReport = {
   source_url: string | null;
   tool: AiTool | null;
   details: string;
+  finding: AiFinding | null;
   decision: AiDecision | null;
   decision_note: string | null;
   reviewed_at: string | null;
@@ -285,8 +311,18 @@ export async function loadAdminAiLabels(): Promise<AdminAiLabel[]> {
   return data as AdminAiLabel[];
 }
 
-export async function saveAiLabel(reportId: number, source: string, summary: string): Promise<string | null> {
-  const { error } = await supabase.rpc("admin_save_ai_label", { p_report: reportId, p_source: source, p_summary: summary });
+export async function saveAiLabel(
+  reportId: number,
+  source: string,
+  summary: string,
+  finding: AiFinding | null,
+): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_save_ai_label", {
+    p_report: reportId,
+    p_source: source,
+    p_summary: summary,
+    p_finding: finding,
+  });
   return error?.message ?? null;
 }
 

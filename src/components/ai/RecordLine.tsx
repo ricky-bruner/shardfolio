@@ -34,7 +34,7 @@ export function RecordLine({
     Promise.all([loadAiStatement(displateId), loadAiLabels(displateId)])
       .then(([s, labels]) => {
         if (!live) return;
-        const lines = [...(s ? [statementText(s.about_design, s.uses_ai)] : []), ...labels.map((l) => LABEL_TEXT[l.basis])];
+        const lines = [...(s ? [statementText(s.about_design, s.uses_ai)] : []), ...labels.map((l) => (l.basis === "marker" ? `${LABEL_TEXT.marker}, but these tools can be wrong` : LABEL_TEXT[l.basis]))];
         setRecord({ id: displateId, lines: [...new Set(lines)] });
       })
       // Extra information: the page is fine without it.

@@ -17,6 +17,7 @@ import {
 } from "@/lib/aiReports";
 import { shortDate } from "@/lib/moderation";
 import { plateImage } from "@/lib/plates";
+import { FindingDetails } from "../ai/MarkerFinding";
 import { AiLabelsAdmin, LabelForm } from "./AiLabelsAdmin";
 import { AiStatementsAdmin } from "./AiStatementsAdmin";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
@@ -174,6 +175,7 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
                         </div>
                       </div>
                       <p className="mt-0.5 break-words whitespace-pre-line">{r.details}</p>
+                      {r.finding && <FindingDetails tool={r.tool} finding={r.finding} />}
                       {r.source_url && (
                         <a
                           href={r.source_url}
@@ -187,6 +189,9 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
                       {writing === r.id && (
                         <LabelForm
                           reportId={r.id}
+                          basis={r.basis}
+                          tool={r.tool}
+                          finding={r.finding}
                           source={r.source_url}
                           onSaved={() => {
                             setWriting(null);

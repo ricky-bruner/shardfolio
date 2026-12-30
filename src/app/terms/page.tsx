@@ -205,6 +205,11 @@ export default function TermsPage() {
                       label means nothing either way. Sources can be wrong or out of date.
                     </p>
                     <p>
+                      AI detection tools can be flawed. They can report AI in art made entirely by a person, especially
+                      from a small or low-quality image. We show the details of each check so you can judge for yourself.
+                      Don&rsquo;t treat a result as proof, or use one to harass anyone.
+                    </p>
+                    <p>
                       Artists whose Displate page we&rsquo;ve checked can say how their own work is made. Those are their
                       words, and we don&rsquo;t check them. Only say what&rsquo;s true of your own work.
                     </p>

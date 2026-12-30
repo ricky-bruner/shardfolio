@@ -640,7 +640,13 @@ about all their work.
 **AI labels** (`ai_labels`, `ai_answers`) are written by an admin from a report
 whose source holds up, always with a link, and are withdrawn if it stops
 holding up. They say "Artist says AI was used", "Artist says no AI was used" or
-"AI marker found in the image". Anyone can dispute or reply without an account.
+"A tool reported an AI marker in the image". A marker label always shows the
+whole check (`finding`: tool, its exact result, the image's source and size, the
+date) with a warning that these tools can be wrong, most of all on low-quality
+images; checks on images under 1,000 pixels on the longer side are refused.
+Percentage scores from AI detectors are guesses, so they don't count as
+markers. Before a label that says AI was used, the admin messages the artist.
+Anyone can dispute or reply without an account.
 A dispute from the artist hides the label at once; after an admin has checked
 and kept it, later ones wait in the queue instead, so nobody can keep a label
 down by repeating themselves. Replies show as written, once we know it's them.
@@ -660,8 +666,8 @@ one. Never on cards or in filters. Items are matched by their Displate number
 (a shard by `designs.displate_art_url`; editions share the same numbering),
 never by name. A shard shows the record of the artwork it was made from.
 
-**All of it is hidden** until the wording has had legal review and the owner
-says so. To open it: set `AI_RECORDS_OPEN` and `POLICIES_UPDATED` in
+**All of it is hidden** until the owner says so. A paid legal review isn't
+affordable for a free project, so the wording repeats sources and nothing more. To open it: set `AI_RECORDS_OPEN` and `POLICIES_UPDATED` in
 `src/lib/site.ts` (which opens the page and adds the footer link and the policy
 wording), run `update public.ai_settings set is_open = true`, and push.
 

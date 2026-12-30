@@ -7,9 +7,9 @@ import {
   type AnswerKind,
   type AnswerRole,
   LABEL_TEXT,
-  toolLabel,
 } from "@/lib/aiReports";
 import { CONTACT_EMAIL } from "@/lib/site";
+import { FindingDetails, MarkerWarning } from "./MarkerFinding";
 
 const FIELD = "w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent";
 
@@ -30,10 +30,10 @@ export function LabelCard({ label: l }: { label: AiLabel }) {
       <h3 className="text-lg font-semibold">{LABEL_TEXT[l.basis]}</h3>
       <p className="mt-1 text-sm">{l.summary}</p>
       {l.basis === "marker" && (
-        <p className="mt-1 text-sm text-muted">
-          Found by {l.tool && l.tool !== "other" ? toolLabel(l.tool) : "the tool linked below"}. A marker means an AI
-          service handled the image. It doesn&rsquo;t show how much of the work was AI, and tools can be wrong.
-        </p>
+        <>
+          {l.finding && <FindingDetails tool={l.tool} finding={l.finding} />}
+          <MarkerWarning />
+        </>
       )}
       <p className="mt-2 text-sm text-muted">
         <a
@@ -44,7 +44,7 @@ export function LabelCard({ label: l }: { label: AiLabel }) {
         >
           {l.basis === "marker" ? "See the result" : "See where they said it"} ↗
         </a>{" "}
-        · checked {new Date(l.checked_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+        · {l.basis === "marker" ? "reviewed" : "checked"} {new Date(l.checked_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
       </p>
       {l.reply && (
         <blockquote className="mt-3 border-l-2 border-line pl-3 text-sm">

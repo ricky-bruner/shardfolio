@@ -1,4 +1,63 @@
+import type { DesignRef } from "./ideas";
 import { supabase } from "./supabase";
+
+/** What a public label says. Facts with a source, never a verdict. */
+export const LABEL_TEXT: Record<AiBasis, string> = {
+  artist_says_ai: "Artist says AI was used",
+  artist_says_no_ai: "Artist says no AI was used",
+  marker: "AI marker found in the image",
+};
+
+export type AiLabel = {
+  id: number;
+  basis: AiBasis;
+  tool: AiTool | null;
+  source_url: string;
+  summary: string;
+  reply: string | null;
+  checked_at: string;
+};
+
+/** The design number in a Displate link, or null when it isn't one. */
+export function displateIdFrom(link: string): number | null {
+  const m = /^(?:https?:\/\/)?(?:www\.)?displate\.com\/displate\/(\d{1,12})(?:[/?#].*)?$/i.exec(link.trim());
+  return m ? Number(m[1]) : null;
+}
+
+/** Labels showing for a design. */
+export async function loadAiLabels(displateId: number): Promise<AiLabel[]> {
+  const { data, error } = await supabase.rpc("ai_labels_for", { p_displate: displateId });
+  if (error) throw new Error(error.message);
+  return data as AiLabel[];
+}
+
+/** A design Shardfolio already knows, without asking Displate. Works signed out. */
+export async function knownDesign(displateId: number): Promise<DesignRef | null> {
+  const { data } = await supabase
+    .from("design_refs")
+    .select("id, displate_id, name, artist_name, artist_nick, image_url, brand_slug, brand_name")
+    .eq("displate_id", displateId)
+    .maybeSingle<DesignRef>();
+  return data ?? null;
+}
+
+export type AnswerKind = "dispute" | "reply";
+export type AnswerRole = "artist" | "representative" | "other";
+export type AnswerDraft = { kind: AnswerKind; role: AnswerRole; contact: string; message: string; link: string };
+
+/** Answers a label, signed in or not. "hidden" when it's now off the site while it's checked. */
+export async function answerAiLabel(id: number, d: AnswerDraft): Promise<{ result: "hidden" | "waiting" } | { error: string }> {
+  const { data, error } = await supabase.rpc("answer_ai_label", {
+    p_label: id,
+    p_kind: d.kind,
+    p_role: d.role,
+    p_contact: d.contact.trim(),
+    p_message: d.message,
+    p_link: d.link.trim() || null,
+  });
+  if (error) return { error: error.code === "P0001" ? `${error.message}.` : "Couldn’t send that. Try again in a moment." };
+  return { result: data as "hidden" | "waiting" };
+}
 
 /**
  * AI art reports: something checkable about how a Displate design was made.
@@ -99,5 +158,46 @@ export async function loadAiReports(includeReviewed: boolean): Promise<ReportedD
 
 export async function reviewAiReport(id: number, decision: AiDecision, why: string): Promise<string | null> {
   const { error } = await supabase.rpc("admin_review_ai_report", { report: id, verdict: decision, why });
+  return error?.message ?? null;
+}
+
+export type AdminAiLabel = AiLabel & {
+  report_id: number;
+  displate_id: number;
+  design_name: string;
+  artist: string | null;
+  image_url: string;
+  status: "live" | "paused";
+  answers: {
+    id: number;
+    kind: AnswerKind;
+    role: AnswerRole;
+    contact: string | null;
+    message: string;
+    link: string | null;
+    created_at: string;
+  }[];
+  /** Whether visitors can see any labels at all yet. */
+  is_open: boolean;
+};
+
+export async function loadAdminAiLabels(): Promise<AdminAiLabel[]> {
+  const { data, error } = await supabase.rpc("admin_ai_labels");
+  if (error) throw new Error(error.message);
+  return data as AdminAiLabel[];
+}
+
+export async function saveAiLabel(reportId: number, source: string, summary: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_save_ai_label", { p_report: reportId, p_source: source, p_summary: summary });
+  return error?.message ?? null;
+}
+
+export async function withdrawAiLabel(id: number, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_withdraw_ai_label", { p_label: id, why });
+  return error?.message ?? null;
+}
+
+export async function settleAiAnswer(id: number, keep: boolean, showReply: boolean, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_settle_ai_answer", { p_answer: id, p_keep: keep, p_show_reply: showReply, why });
   return error?.message ?? null;
 }

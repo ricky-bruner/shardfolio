@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CONTACT_EMAIL } from "@/lib/site";
+import { AI_RECORDS_OPEN, CONTACT_EMAIL } from "@/lib/site";
 
 const COLUMNS: [string, [string, string][]][] = [
   [
@@ -11,6 +11,7 @@ const COLUMNS: [string, [string, string][]][] = [
       ["Community", "/community/"],
       ["Set ideas", "/ideas/"],
       ["News", "/community/news/"],
+      ...(AI_RECORDS_OPEN ? [["AI art records", "/ai-art/"] as [string, string]] : []),
     ],
   ],
   [

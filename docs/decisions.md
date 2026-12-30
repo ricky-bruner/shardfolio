@@ -634,10 +634,23 @@ artist's own public statement (with a link) or an AI marker a named tool found.
 "Looks like AI" isn't accepted. Reports are private, with no public counts;
 accounts must be a week old, five a day, one waiting per design. Admins only
 decide whether the source holds up, with a reason, and every decision is
-logged. Planned next: publishing sourced labels on designs, with replies and
-disputes for artists who have no account. An artist as a whole only ever gets
-a label from their own statement about all their work. Until labels exist, the
-page isn't linked or indexed.
+logged. An artist as a whole only ever gets a label from their own statement
+about all their work.
+
+**AI labels** (`ai_labels`, `ai_answers`) are written by an admin from a report
+whose source holds up, always with a link, and are withdrawn if it stops
+holding up. They say "Artist says AI was used", "Artist says no AI was used" or
+"AI marker found in the image". Anyone can dispute or reply without an account.
+A dispute from the artist hides the label at once; after an admin has checked
+and kept it, later ones wait in the queue instead, so nobody can keep a label
+down by repeating themselves. Replies show as written, once we know it's them.
+The sender's email is deleted when the answer is settled. There's deliberately
+no list of labelled designs or artists: it would invite pile-ons.
+
+**All of it is hidden** until the wording has had legal review and the owner
+says so. To open it: set `AI_RECORDS_OPEN` and `POLICIES_UPDATED` in
+`src/lib/site.ts` (which opens the page and adds the footer link and the policy
+wording), run `update public.ai_settings set is_open = true`, and push.
 
 **Reports, not public ratings** (`collector_reports`, `interest_warnings`):
 collectors report each other from a ping or a collector's page; reports go

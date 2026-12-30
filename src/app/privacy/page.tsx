@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactEmail, LegalPage } from "@/components/LegalPage";
-import { contactHref, SUBJECTS } from "@/lib/site";
+import { AI_RECORDS_OPEN, contactHref, SUBJECTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -24,7 +24,8 @@ export default function PrivacyPage() {
       other={{ href: "/terms/", label: "Terms of Service" }}
       changes={
         <>
-          Added AI art reports: what we store if you send one, and who sees it. Before that, covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
+          {AI_RECORDS_OPEN && "Added AI art reports and answers to AI labels: what we store, and who sees it. Before that: "}
+          Covered Limited Editions: what we store about each copy you own, offer or want and the sales you report, and who can see it. Also
           spelled out the country you ship from, what admins can see, and what hiding a tab does.
         </>
       }
@@ -89,11 +90,20 @@ export default function PrivacyPage() {
                   <strong>Reports:</strong> if you report a collector, what you chose and wrote, and the ping it was
                   about. If a collector you exchanged pings with is suspended, the warning we showed you.
                 </li>
-                <li>
-                  <strong>AI art reports:</strong> if you send one about a Displate design, what you found, your link and
-                  what you wrote, and what we decided. Only admins see who sent it. If you delete your account, the
-                  report stays without your name.
-                </li>
+                {AI_RECORDS_OPEN && (
+                  <>
+                    <li>
+                      <strong>AI art reports:</strong> if you send one about a Displate design, what you found, your link
+                      and what you wrote, and what we decided. Only admins see who sent it. If you delete your account,
+                      the report stays without your name.
+                    </li>
+                    <li>
+                      <strong>Answers to an AI label,</strong> which you can send without an account: who you say you are,
+                      your email, what you wrote and any link. Only admins see them, except a reply you ask us to show.
+                      Your email is only for answering you, and is removed from the site&rsquo;s database once it&rsquo;s dealt with.
+                    </li>
+                  </>
+                )}
                 <li>
                   <strong>Achievements:</strong> which you&rsquo;ve earned and when. They show with your collection
                   when it&rsquo;s public.

@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import {
+  type AdminAiLabel,
   type AiDecision,
   type AiReport,
   basisLabel,
+  loadAdminAiLabels,
   loadAiReports,
   type ReportedDesign,
   reviewAiReport,
@@ -12,6 +15,7 @@ import {
 } from "@/lib/aiReports";
 import { shortDate } from "@/lib/moderation";
 import { plateImage } from "@/lib/plates";
+import { AiLabelsAdmin, LabelForm } from "./AiLabelsAdmin";
 import { ReasonDialog, type PendingAction } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -19,17 +23,20 @@ const SMALL_BTN =
 
 const DECISION_LABEL: Record<AiDecision, string> = { sourced: "Source holds up", not_enough: "Not enough" };
 
-/** AI art reports by design. Deciding one checks its source; it publishes nothing. */
+/** AI labels and the answers to them, then reports by design. Deciding a report only checks its source. */
 export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: string) => void }) {
   const [list, setList] = useState<ReportedDesign[] | null>(null);
+  const [labels, setLabels] = useState<AdminAiLabel[]>([]);
+  const [writing, setWriting] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showReviewed, setShowReviewed] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
 
   const reload = useCallback(() => {
-    loadAiReports(showReviewed)
-      .then((l) => {
+    Promise.all([loadAiReports(showReviewed), loadAdminAiLabels()])
+      .then(([l, written]) => {
         setList(l);
+        setLabels(written);
         setError(null);
       })
       .catch((e) => setError(e.message));
@@ -49,7 +56,7 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
           }
         : {
             title: "Not enough to go on",
-            blurb: "The report leaves the queue and stays in the private record. Its sender sees “Not enough to go on”, not your note.",
+            blurb: "The report leaves the queue and stays in the private record. A label written from it is withdrawn. Its sender sees “Not enough to go on”, not your note.",
             confirmLabel: "Not enough",
             placeholder: "Why, e.g. dead link, someone else’s account, or about a different design",
             run: (why) => reviewAiReport(r.id, "not_enough", why),
@@ -65,7 +72,24 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
           if (ok) reload();
         }}
       />
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
+      <h2 className="font-display text-2xl font-bold">AI labels</h2>
+      <p className="mt-1 max-w-2xl text-sm text-muted">
+        {labels.some((l) => l.is_open) ? (
+          "Visitors see these on the design’s record."
+        ) : (
+          <>
+            <strong className="text-ink">Hidden from visitors.</strong> Only admins can see these, on the{" "}
+            <Link href="/ai-art/" className="font-medium text-accent hover:underline">
+              records page
+            </Link>
+            .
+          </>
+        )}{" "}
+        Artists can dispute a label or reply to it without an account.
+      </p>
+      {list && <AiLabelsAdmin labels={labels} onAct={setPending} onSaved={reload} />}
+
+      <div className="mt-10 flex flex-wrap items-baseline justify-between gap-3">
         <h2 className="font-display text-2xl font-bold">AI art reports</h2>
         <label className="flex items-center gap-1.5 text-sm text-muted">
           <input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} />
@@ -115,7 +139,16 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
                           {basisLabel(r.basis)}
                           {r.tool && <span className="text-muted"> · {toolLabel(r.tool)}</span>}
                         </p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          {r.decision === "sourced" && !labels.some((l) => l.report_id === r.id) && (
+                            <button
+                              type="button"
+                              className={SMALL_BTN}
+                              onClick={() => setWriting(writing === r.id ? null : r.id)}
+                            >
+                              {writing === r.id ? "Cancel" : "Write a label"}
+                            </button>
+                          )}
                           {r.decision !== "sourced" && (
                             <button type="button" className={SMALL_BTN} onClick={() => decide(r, "sourced")}>
                               Source holds up
@@ -138,6 +171,16 @@ export function AiReportsAdmin({ onOpenCollector }: { onOpenCollector: (id: stri
                         >
                           {r.source_url} ↗
                         </a>
+                      )}
+                      {writing === r.id && (
+                        <LabelForm
+                          reportId={r.id}
+                          source={r.source_url}
+                          onSaved={() => {
+                            setWriting(null);
+                            reload();
+                          }}
+                        />
                       )}
                       <p className="mt-1 text-xs text-muted">
                         {r.reporter_id ? (

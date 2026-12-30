@@ -2160,6 +2160,10 @@ console.log('\nAI art reports: private, sourced and reviewed');
   const send = (d, basis = 'artist_says_ai', src = "'https://example.com/post'", tool = 'null', details = 'They say so in this post.') =>
     `select public.report_ai_art(${d}, '${basis}', ${src}, ${tool}, '${details}')`;
 
+  await as('authenticated', OLD);
+  await errs('nobody but admins can report while it is hidden', `select public.report_ai_art(${ids[0]}, 'artist_says_ai', 'https://example.com/post', null, 'They say so in this post.')`, 'open yet');
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = true');
   await as('anon');
   await errs('visitors cannot send one', send(ids[0]), 'permission');
   await errs('or read them', 'select * from public.ai_reports', 'permission');
@@ -2203,6 +2207,78 @@ console.log('\nAI art reports: private, sourced and reviewed');
   await asOwner();
   await db.exec(`delete from auth.users where id = '${OLD}'`);
   ok('reports outlive the account, without its name', (await db.query('select count(*)::int n from public.ai_reports where reporter_id is null')).rows[0].n === 5);
+}
+
+console.log('\nAI labels: sourced, answerable and hidden until opened');
+{
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = false');
+  const row = async (q) => (await db.query(q)).rows[0];
+  const D = 8800003; // 'Test design 2', reported as "artist says no AI"
+  const rep = (await row(`select r.id from public.ai_reports r join public.design_refs d on d.id = r.design_ref_id where d.displate_id = ${D}`)).id;
+  const seen = async () => (await db.query(`select * from public.ai_labels_for(${D})`)).rows;
+  const answer = (l, kind = 'dispute', role = 'artist', contact = 'artist@example.com', msg = 'That post is not mine at all.') =>
+    `select public.answer_ai_label(${l}, '${kind}', '${role}', '${contact}', '${msg}') r`;
+  const waiting = async () => (await row('select id from public.ai_answers where resolved_at is null order by id limit 1')).id;
+
+  await as('authenticated', ADMIN);
+  const save = (src = 'https://example.com/post', words = 'The artist says the piece is painted by hand.') =>
+    `select public.admin_save_ai_label(${rep}, '${src}', '${words}') id`;
+  await errs('no label before its source is checked', save(), 'Check its source');
+  await db.exec(`select public.admin_review_ai_report(${rep}, 'sourced', 'Read it')`);
+  await errs('no label without a link', save(''), 'needs a link');
+  const L = (await row(save())).id;
+  ok('changing the words keeps one label', (await row(save('https://example.com/post', 'The artist says it is painted by hand.'))).id === L);
+  ok('admins can see it while hidden', (await seen()).length === 1);
+  for (const [who, uid] of [['anon', null], ['authenticated', BOB]]) {
+    await as(who, uid);
+    ok(`${who} cannot, while hidden`, (await seen()).length === 0);
+    await errs('nor answer it', answer(L), 'open yet');
+    await errs('nor read the tables', 'select * from public.ai_labels', 'permission');
+    await errs('nor the answers', 'select * from public.ai_answers', 'permission');
+    await errs('nor the switch', 'select * from public.ai_settings', 'permission');
+  }
+  await as('authenticated', BOB);
+  await errs('collectors cannot write labels', save(), 'Only admins');
+  await errs('or settle answers', "select public.admin_settle_ai_answer(1, true, false, 'x')", 'Only admins');
+  await errs('or withdraw them', `select public.admin_withdraw_ai_label(${L}, 'x')`, 'Only admins');
+
+  await asOwner();
+  await db.exec('update public.ai_settings set is_open = true');
+  await as('anon');
+  ok('once open, visitors see it with its source', (await seen())[0]?.source_url === 'https://example.com/post');
+  await errs('an answer needs an email', answer(L, 'dispute', 'artist', 'nope'), 'email');
+  ok('someone else disputing does not hide it', (await row(answer(L, 'dispute', 'other'))).r === 'waiting' && (await seen()).length === 1);
+  ok('the artist disputing does, without an account', (await row(answer(L))).r === 'hidden' && (await seen()).length === 0);
+  await as('authenticated', ADMIN);
+  await db.exec(save());
+  ok('editing does not bring back a disputed label', (await seen()).length === 0);
+  await asOwner(); let a = await waiting(); await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_settle_ai_answer(${a}, true, false, 'Not the artist')`);
+  ok('nor does settling somebody else\'s dispute', (await seen()).length === 0);
+  await asOwner(); a = await waiting(); await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_settle_ai_answer(${a}, true, false, 'It is their account')`);
+  ok('a kept label shows again', (await seen()).length === 1);
+  await asOwner();
+  ok('emails go once dealt with', (await row('select count(*)::int n from public.ai_answers where contact is not null')).n === 0);
+  await as('anon');
+  ok('a checked label is not hidden twice', (await row(answer(L))).r === 'waiting' && (await seen()).length === 1);
+  await db.exec(answer(L, 'reply', 'artist', 'artist@example.com', 'Here is how I made it.'));
+  await asOwner(); a = await waiting(); await as('authenticated', ADMIN);
+  await errs('a dispute is never published', `select public.admin_settle_ai_answer(${a}, true, true, 'x')`, 'Only a reply');
+  await db.exec(`select public.admin_settle_ai_answer(${a}, true, false, 'Same as before')`);
+  await asOwner(); a = await waiting(); await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_settle_ai_answer(${a}, true, true, 'Really them')`);
+  await as('anon');
+  ok('a reply shows as written', (await seen())[0].reply === 'Here is how I made it.');
+  for (let i = 0; i < 5; i++) await db.exec(answer(L));
+  await errs('answers are capped', answer(L), 'email us');
+  await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_review_ai_report(${rep}, 'not_enough', 'The post was taken down')`);
+  ok('a label goes when its source stops holding up', (await seen()).length === 0 && (await db.query('select * from public.admin_ai_labels()')).rows.length === 0);
+  await asOwner();
+  ok('and its waiting answers are settled, emails removed', (await row('select count(*)::int n from public.ai_answers where resolved_at is null or contact is not null')).n === 0);
+  await db.exec('update public.ai_settings set is_open = false');
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

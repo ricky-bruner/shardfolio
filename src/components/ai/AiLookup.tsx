@@ -7,8 +7,12 @@ import {
   AI_BASES,
   AI_TOOLS,
   type AiBasis,
+  type AiLabel,
   type AiTool,
   basisLabel,
+  displateIdFrom,
+  knownDesign,
+  loadAiLabels,
   loadMyAiReports,
   MAX_AI_DETAILS,
   type MyAiReport,
@@ -17,17 +21,46 @@ import {
 import { useAuth } from "@/lib/auth";
 import { type DesignRef, resolveDisplateLink } from "@/lib/ideas";
 import { plateImage } from "@/lib/plates";
+import { AI_RECORDS_OPEN } from "@/lib/site";
+import { LabelCard } from "./LabelCard";
+
+type Found = { displateId: number; design: DesignRef | null; labels: AiLabel[] };
 
 const FIELD = "w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-sm outline-none focus:border-accent";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/** Paste a Displate link: what's on record about AI, and a private way to add to it. */
+/** The page, for admins only until AI art records open. */
 export function AiLookup() {
+  const { ready, profile } = useAuth();
+  if (!AI_RECORDS_OPEN && profile?.role !== "admin") {
+    return (
+      <PageBand className="py-10 sm:py-16">
+        {ready ? (
+          <>
+            <h1 className="font-display text-3xl font-bold">Not open yet</h1>
+            <p className="mt-2 text-white/60">
+              There&rsquo;s nothing to see on this page yet.{" "}
+              <Link href="/" className="font-medium text-[#c7b4ff] hover:underline">
+                Back to the home page
+              </Link>
+            </p>
+          </>
+        ) : (
+          <p className="text-white/60">Loading…</p>
+        )}
+      </PageBand>
+    );
+  }
+  return <Lookup />;
+}
+
+/** Look up a Displate link: what's on record about AI, and a private way to add to it. */
+function Lookup() {
   const { ready, user } = useAuth();
   const [link, setLink] = useState("");
   const [looking, setLooking] = useState(false);
-  const [design, setDesign] = useState<DesignRef | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mine, setMine] = useState<MyAiReport[]>([]);
   const [sent, setSent] = useState(0);
@@ -42,16 +75,47 @@ export function AiLookup() {
     };
   }, [userId, sent]);
 
+  // A link to one design's record: /ai-art/?d=7297157
+  useEffect(() => {
+    const id = Number(new URLSearchParams(window.location.search).get("d"));
+    if (!Number.isSafeInteger(id) || id <= 0) return;
+    let live = true;
+    Promise.all([knownDesign(id), loadAiLabels(id)])
+      .then(([design, labels]) => {
+        if (!live) return;
+        setLink(`https://displate.com/displate/${id}`);
+        setFound({ displateId: id, design, labels });
+      })
+      .catch(() => live && setError("Couldn’t load that record. Try refreshing the page."));
+    return () => {
+      live = false;
+    };
+  }, []);
+
   async function lookUp(e: React.FormEvent) {
     e.preventDefault();
     if (!link.trim() || looking) return;
+    const id = displateIdFrom(link);
+    if (!id) return setError("That isn’t a Displate design link (displate.com/displate/…).");
     setLooking(true);
     setError(null);
-    setDesign(null);
-    const res = await resolveDisplateLink(link.trim());
-    setLooking(false);
-    if (!res.design) return setError(res.error ?? "Couldn’t look up that link.");
-    setDesign(res.design);
+    setFound(null);
+    try {
+      // Asking Displate about a new design takes an account; the record doesn't.
+      const [res, labels] = await Promise.all([
+        user ? resolveDisplateLink(`https://displate.com/displate/${id}`) : knownDesign(id).then((design) => ({ design, error: undefined })),
+        loadAiLabels(id),
+      ]);
+      // A design Displate has taken down can still have a record here.
+      const design = res.design ?? (await knownDesign(id));
+      if (user && !design) return setError(res.error ?? "Couldn’t look up that link.");
+      setFound({ displateId: id, design, labels });
+      window.history.replaceState(null, "", `?d=${id}`);
+    } catch {
+      setError("Couldn’t look that up. Try again in a moment.");
+    } finally {
+      setLooking(false);
+    }
   }
 
   return (
@@ -62,106 +126,101 @@ export function AiLookup() {
           Look up a Displate design to see what&rsquo;s on record about AI, and where it comes from. Shardfolio records
           sources. It doesn&rsquo;t judge art by how it looks.
         </p>
+        {!AI_RECORDS_OPEN && (
+          <p className="mt-3 text-sm font-medium text-[#c7b4ff]">Hidden: only admins can open this page.</p>
+        )}
       </PageBand>
       <div className="mx-auto max-w-3xl space-y-10 px-4 py-10 sm:px-6">
-        {!ready ? (
-          <p className="text-center text-muted">Loading…</p>
-        ) : !user ? (
-          <p className="py-6 text-center">
-            <Link href="/signin/" className="font-medium text-accent hover:underline">
-              Sign in
-            </Link>{" "}
-            to look up a design.
-          </p>
-        ) : (
-          <>
-            <form onSubmit={lookUp}>
-              <label htmlFor="ai-link" className="text-sm font-semibold">
-                Displate link
-              </label>
-              <p className="text-sm text-muted">
-                The design&rsquo;s page on displate.com, like displate.com/displate/1234567.
-              </p>
-              <div className="mt-2 flex gap-2">
-                <input
-                  id="ai-link"
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
-                  placeholder="https://displate.com/displate/…"
-                  className={`${FIELD} h-11`}
-                />
-                <button
-                  type="submit"
-                  disabled={looking || !link.trim()}
-                  className="h-11 shrink-0 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-accent disabled:opacity-40"
-                >
-                  {looking ? "Looking…" : "Look up"}
-                </button>
-              </div>
-              {error && (
-                <p role="alert" className="mt-2 text-sm text-red-600">
-                  {error}
-                </p>
-              )}
-            </form>
+        <form onSubmit={lookUp}>
+          <label htmlFor="ai-link" className="text-sm font-semibold">
+            Displate link
+          </label>
+          <p className="text-sm text-muted">The design&rsquo;s page on displate.com, like displate.com/displate/1234567.</p>
+          <div className="mt-2 flex gap-2">
+            <input
+              id="ai-link"
+              value={link}
+              onChange={(e) => setLink(e.target.value)}
+              placeholder="https://displate.com/displate/…"
+              className={`${FIELD} h-11`}
+            />
+            <button
+              type="submit"
+              disabled={!ready || looking || !link.trim()}
+              className="h-11 shrink-0 rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-accent disabled:opacity-40"
+            >
+              {looking ? "Looking…" : "Look up"}
+            </button>
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+        </form>
 
-            {design && <DesignRecord key={design.id} design={design} onSent={() => setSent((n) => n + 1)} />}
+        {found && (
+          <DesignRecord key={found.displateId} found={found} signedIn={!!user} onSent={() => setSent((n) => n + 1)} />
+        )}
 
-            {mine.length > 0 && (
-              <section>
-                <h2 className="font-display text-xl font-bold">Your reports</h2>
-                <p className="mt-1 text-sm text-muted">Only you and Shardfolio&rsquo;s admins can see these.</p>
-                <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface">
-                  {mine.map((r) => (
-                    <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
-                      <span>
-                        <a
-                          href={`https://displate.com/displate/${r.displate_id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-semibold hover:underline"
-                        >
-                          {r.design_name}
-                        </a>
-                        <span className="text-muted">
-                          {" "}
-                          · {basisLabel(r.basis)} · {day(r.created_at)}
-                        </span>
-                      </span>
-                      <span className="font-medium">
-                        {r.decision === "sourced" ? "Source checked" : r.decision ? "Not enough to go on" : "Waiting for review"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-          </>
+        {user && mine.length > 0 && (
+          <section>
+            <h2 className="font-display text-xl font-bold">Your reports</h2>
+            <p className="mt-1 text-sm text-muted">Only you and Shardfolio&rsquo;s admins can see these.</p>
+            <ul className="mt-3 divide-y divide-line rounded-2xl border border-line bg-surface">
+              {mine.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3 text-sm">
+                  <span>
+                    <a
+                      href={`https://displate.com/displate/${r.displate_id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold hover:underline"
+                    >
+                      {r.design_name}
+                    </a>
+                    <span className="text-muted">
+                      {" "}
+                      · {basisLabel(r.basis)} · {day(r.created_at)}
+                    </span>
+                  </span>
+                  <span className="font-medium">
+                    {r.decision === "sourced" ? "Source checked" : r.decision ? "Not enough to go on" : "Waiting for review"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
       </div>
     </>
   );
 }
 
-function DesignRecord({ design, onSent }: { design: DesignRef; onSent: () => void }) {
+function DesignRecord({ found, signedIn, onSent }: { found: Found; signedIn: boolean; onSent: () => void }) {
+  const { design, displateId, labels } = found;
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   return (
     <section className="rounded-2xl border border-line bg-surface p-4 sm:p-6">
       <div className="flex gap-4 sm:gap-6">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={plateImage(design.image_url, 400)}
-          alt=""
-          referrerPolicy="no-referrer"
-          className="h-36 w-28 shrink-0 rounded-lg bg-night object-contain sm:h-48 sm:w-36"
-        />
+        {design && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={plateImage(design.image_url, 400)}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="h-36 w-28 shrink-0 rounded-lg bg-night object-contain sm:h-48 sm:w-36"
+          />
+        )}
         <div className="min-w-0">
-          <h2 className="font-display text-xl leading-tight font-bold sm:text-2xl">{design.name}</h2>
+          <h2 className="font-display text-xl leading-tight font-bold sm:text-2xl">
+            {design?.name ?? `Displate design ${displateId}`}
+          </h2>
           <p className="mt-1 text-sm text-muted">
-            {design.brand_name ?? design.artist_name ?? design.artist_nick ?? "Displate artist"} ·{" "}
+            {design && <>{design.brand_name ?? design.artist_name ?? design.artist_nick ?? "Displate artist"} · </>}
             <a
-              href={`https://displate.com/displate/${design.displate_id}`}
+              href={`https://displate.com/displate/${displateId}`}
               target="_blank"
               rel="noopener noreferrer"
               className="font-medium text-accent hover:underline"
@@ -169,16 +228,35 @@ function DesignRecord({ design, onSent }: { design: DesignRef; onSent: () => voi
               View on Displate ↗
             </a>
           </p>
-          <p className="mt-4 text-lg font-semibold">Nothing on record</p>
-          <p className="mt-1 text-sm text-muted">
-            That doesn&rsquo;t mean AI was used, or that it wasn&rsquo;t. Shardfolio just has no source to show.
-          </p>
+          {labels.length === 0 && (
+            <>
+              <p className="mt-4 text-lg font-semibold">Nothing on record</p>
+              <p className="mt-1 text-sm text-muted">
+                That doesn&rsquo;t mean AI was used, or that it wasn&rsquo;t. Shardfolio just has no source to show.
+              </p>
+            </>
+          )}
         </div>
       </div>
+      {labels.length > 0 && (
+        <ul className="mt-5 space-y-3">
+          {labels.map((l) => (
+            <LabelCard key={l.id} label={l} />
+          ))}
+        </ul>
+      )}
       <div className="mt-5 border-t border-line pt-4">
         {done ? (
           <p role="status" className="text-sm">
             Thanks. An admin will check the source. Your report stays private either way.
+          </p>
+        ) : !signedIn || !design ? (
+          <p className="text-sm text-muted">
+            Have a source to add?{" "}
+            <Link href="/signin/" className="font-medium text-accent hover:underline">
+              Sign in
+            </Link>{" "}
+            and look the design up again.
           </p>
         ) : open ? (
           <ReportForm

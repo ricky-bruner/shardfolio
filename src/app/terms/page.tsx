@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactEmail, LegalPage } from "@/components/LegalPage";
-import { SUBJECTS } from "@/lib/site";
+import { AI_RECORDS_OPEN, SUBJECTS } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -23,7 +23,8 @@ export default function TermsPage() {
       other={{ href: "/privacy/", label: "Privacy Policy" }}
       changes={
         <>
-          Added a rule for claims about artists and AI. Before that, covered Limited Editions: offering and trading copies, their values, and where their details come from.
+          {AI_RECORDS_OPEN && "Added AI art records: what a label means, and how artists can answer one. Before that: "}
+          Covered Limited Editions: offering and trading copies, their values, and where their details come from.
         </>
       }
       sections={[
@@ -68,9 +69,11 @@ export default function TermsPage() {
                 <li>links a Displate artist page that isn&rsquo;t yours;</li>
                 <li>
                   is a false or malicious report about another collector, or a sale you didn&rsquo;t see happen
-                  (sales loggers included);
+                  (sales loggers included){AI_RECORDS_OPEN ? ";" : "."}
                 </li>
-                <li>says an artist did or didn&rsquo;t use AI without a real source you&rsquo;ve seen yourself.</li>
+                {AI_RECORDS_OPEN && (
+                  <li>says an artist did or didn&rsquo;t use AI without a real source you&rsquo;ve seen yourself.</li>
+                )}
               </ul>
               <p>
                 Shardfolio can remove anything, and suspend or delete accounts, that break these rules or put other
@@ -189,6 +192,27 @@ export default function TermsPage() {
             </>
           ),
         },
+        ...(AI_RECORDS_OPEN
+          ? [
+              {
+                id: "ai-records",
+                title: "AI art records",
+                body: (
+                  <>
+                    <p>
+                      A label on a design repeats what a linked source says: the artist&rsquo;s own statement, or what a
+                      named tool found. It isn&rsquo;t Shardfolio&rsquo;s opinion of the work or the artist, and having no
+                      label means nothing either way. Sources can be wrong or out of date.
+                    </p>
+                    <p>
+                      Artists can dispute a label or reply to it from the design&rsquo;s record, without an account. We
+                      check each one, and withdraw labels whose source doesn&rsquo;t hold up.
+                    </p>
+                  </>
+                ),
+              },
+            ]
+          : []),
         {
           id: "copyright",
           title: "Copyright and takedown requests",

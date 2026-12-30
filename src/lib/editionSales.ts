@@ -124,6 +124,7 @@ export async function deleteEditionSale(id: number) {
   await refreshValues();
 }
 
-/** The first day it could have sold, as yyyy-mm-dd: drops open at midnight in Poland. */
+/** The first day it could have sold, as yyyy-mm-dd: drops open at midnight in
+ *  Poland, a day sooner with early access, when it's still the day before in America. */
 export const firstSaleDay = (e: Pick<Edition, "released_at">) =>
-  new Date(e.released_at).toLocaleDateString("en-CA", { timeZone: "Europe/Warsaw" });
+  new Date(Date.parse(e.released_at) - 2 * 86_400_000).toLocaleDateString("en-CA", { timeZone: "Europe/Warsaw" });

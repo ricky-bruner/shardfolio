@@ -53,7 +53,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
   const active = useMemo(
     () =>
       editions
-        .filter((e) => e.status === "active")
+        .filter((e) => e.status === "active" || e.status === "early")
         .sort((a, b) => (a.ends_at ?? "9").localeCompare(b.ends_at ?? "9")),
     [editions],
   );
@@ -81,7 +81,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
         (!sale ||
           (sale === "offered"
             ? offers.has(e.displate_id)
-            : (sale === "open") === (e.status === "active" || e.status === "upcoming"))) &&
+            : (sale === "open") === ["active", "early", "upcoming"].includes(e.status))) &&
         (!term || [editionName(e), e.title, e.maker_name, e.series?.name ?? ""].some((t) => t.toLowerCase().includes(term))),
     );
     const by: Record<Sort, (a: Edition, b: Edition) => number> = {

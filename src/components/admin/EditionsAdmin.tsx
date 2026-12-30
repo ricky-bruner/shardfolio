@@ -365,7 +365,7 @@ function EditionRow({
         </p>
         <p className="truncate text-xs text-muted">
           {e.maker_name} · {editionYear(e.released_at)} · {TIER_SHORT[e.tier]} ·{" "}
-          {editionRun(e)} · {editionStatus(e)} ·{" "}
+          {editionRun(e)} · {editionStatus(e, true)} ·{" "}
           {e.by_hand ? "added by hand" : `${e.page_gone ? "page gone from Displate" : "checked"} ${shortDate(e.checked_at)}`}
         </p>
         {e.display_name && <p className="truncate text-xs text-muted">{e.by_hand ? "Added as" : "On Displate"}: {e.title}</p>}

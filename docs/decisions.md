@@ -303,7 +303,9 @@ totals, progress and trade matching.
 - **Source:** Displate's public sitemaps and edition pages, read by the
   `edition-sync` Edge Function every hour (`edition_queue` holds what's left to
   read; `edition_sync_runs` is the log). Current drops are read once a day,
-  sold out ones once a month. New drops are found from what every edition
+  sold out ones once a month, and a drop every hour within 26 hours of its
+  release. Displate sells some copies about a day before that: one that has
+  sold any within 48 hours of its release is `early`, and counts as out. New drops are found from what every edition
   page lists as on sale or coming up, and from the last twelve sitemaps (a
   drop is filed under the month its art was uploaded, often months earlier).
 - **Facts only** (`editions`): name, maker, tier, run, dates, size, price and

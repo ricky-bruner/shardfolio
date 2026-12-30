@@ -6,7 +6,7 @@ import { EditionArt } from "@/components/editions/EditionArt";
 import { EditionEbay } from "@/components/editions/EditionEbay";
 import { EditionMarket } from "@/components/editions/EditionMarket";
 import { EditionOffers } from "@/components/editions/EditionOffers";
-import { EditionSale } from "@/components/editions/EditionSale";
+import { EditionReleased, EditionSale } from "@/components/editions/EditionSale";
 import { EditionTile } from "@/components/editions/EditionTile";
 import { Tip } from "@/components/guides/Tip";
 import { PageBand } from "@/components/PageBand";
@@ -47,7 +47,7 @@ export async function generateMetadata(props: PageProps<"/editions/[id]">, paren
   if (!e) return {};
   return shareMetadata(
     `${editionName(e)} · ${e.maker_name}`,
-    `Displate ${TIER_LABEL[e.tier]}, ${editionRun(e)}, released ${editionDate(e.released_at, e.released_to)}.`,
+    `Displate ${TIER_LABEL[e.tier]}, ${editionRun(e)}, ${e.status === "upcoming" || e.status === "early" ? "out" : "released"} ${editionDate(e.released_at, e.released_to)}.`,
     editionPreview(e),
     (await parent).openGraph?.images,
   );
@@ -69,7 +69,7 @@ export default async function EditionPage(props: PageProps<"/editions/[id]">) {
   const facts: [string, React.ReactNode][] = [
     ["Tier", TIER_LABEL[e.tier]],
     ["Run", e.run_size ? `${e.run_size.toLocaleString("en-US")} numbered copies` : "Numbered, but Displate didn't publish how many"],
-    ["Released", editionDate(e.released_at, e.released_to)],
+    ["Release date", <EditionReleased key="released" editions={[e]} />],
     ["Sold at", e.event && `${e.event[0].toUpperCase()}${e.event.slice(1)}, not online`],
     ["Size", editionSize(e)],
     ["Store price", editionPrice(e)],

@@ -8,7 +8,8 @@ import { supabase } from "./supabase";
  * page Displate has taken down. Those are still owned, wanted and traded.
  */
 export type EditionTier = "standard" | "ultra" | "lumino";
-export type EditionStatus = "upcoming" | "active" | "sold_out" | "ended";
+/** "early": selling to some ahead of its release, Displate's early access. */
+export type EditionStatus = "upcoming" | "early" | "active" | "sold_out" | "ended";
 
 export type Edition = {
   displate_id: number;
@@ -82,14 +83,15 @@ export const displateEditionUrl = (id: number) => `https://displate.com/limited-
 export const editionName = (e: Pick<Edition, "title" | "display_name">) => e.display_name ?? e.title;
 
 // Drops open at midnight in Poland, so dates and years are read there:
-// anywhere else would move some to the day before.
+// anywhere else would move some to the day before. Only an edition's own page
+// gives the day in the reader's time (`local`), as they saw it go on sale.
 const DROP_ZONE = "Europe/Warsaw";
-export const editionDate = (iso: string, to: Edition["released_to"] = "day") =>
+export const editionDate = (iso: string, to: Edition["released_to"] = "day", local = false) =>
   new Date(iso).toLocaleDateString("en-US", {
     year: "numeric",
     month: to === "year" ? undefined : "long",
     day: to === "day" ? "numeric" : undefined,
-    timeZone: DROP_ZONE,
+    timeZone: local ? undefined : DROP_ZONE,
   });
 /** "2024-01-04", for a date box. */
 export const editionDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: DROP_ZONE });
@@ -112,13 +114,26 @@ export function editionPrice(e: Pick<Edition, "price_cents" | "currency">): stri
   }).format(e.price_cents / 100);
 }
 
+/** When it goes on sale to everyone: "December 30 at 5 PM CST" in the reader's
+ *  own time. `local` false gives the day in Poland, for prerendered pages. */
+export const editionOpens = (iso: string, local: boolean) =>
+  local
+    ? new Date(iso).toLocaleString("en-US", { month: "long", day: "numeric", hour: "numeric", timeZoneName: "short" })
+    : editionDate(iso);
+
 /** Where its sale stands, in a few words. */
-export function editionStatus(e: Pick<Edition, "status" | "amount_left" | "run_size" | "released_at">): string {
+export function editionStatus(
+  e: Pick<Edition, "status" | "amount_left" | "run_size" | "released_at">,
+  local: boolean,
+): string {
+  const left = `${e.amount_left.toLocaleString("en-US")} of ${e.run_size?.toLocaleString("en-US") ?? "?"} left`;
   switch (e.status) {
     case "upcoming":
-      return `Coming ${editionDate(e.released_at)}`;
+      return `Coming ${editionOpens(e.released_at, local)}`;
+    case "early":
+      return `Early access · ${left}`;
     case "active":
-      return `${e.amount_left.toLocaleString("en-US")} of ${e.run_size?.toLocaleString("en-US") ?? "?"} left`;
+      return left;
     case "sold_out":
       return "Sold out";
     case "ended":
@@ -230,14 +245,14 @@ export async function loadSeriesParts(seriesIds: number[]): Promise<Map<number, 
 }
 
 /** What changes between site builds. */
-export type EditionStock = Pick<Edition, "displate_id" | "amount_left" | "status" | "checked_at">;
+export type EditionStock = Pick<Edition, "displate_id" | "amount_left" | "status" | "checked_at" | "released_at">;
 
 /** Current stock for editions that weren't sold out when the site was built. */
 export async function loadEditionStock(ids: number[]): Promise<Map<number, EditionStock>> {
   if (ids.length === 0) return new Map();
   const { data, error } = await supabase
     .from("editions")
-    .select("displate_id, amount_left, status, checked_at")
+    .select("displate_id, amount_left, status, checked_at, released_at")
     .in("displate_id", ids);
   if (error) return new Map();
   return new Map((data as EditionStock[]).map((e) => [e.displate_id, e]));

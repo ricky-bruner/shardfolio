@@ -7,7 +7,8 @@
 //   - After that: once a day, look for new editions and read the ones on sale
 //     or coming up again for their stock. The rest are looked at monthly, to
 //     notice when Displate takes a page down; the edition stays here.
-//   - When new editions are in and none are waiting: rebuild the site, so
+//     Around a drop's release its page is read every hour instead.
+//   - When new editions are in (or one goes on sale) and none are waiting: rebuild the site, so
 //     each gets its page.
 // Facts only: art stays on Displate's CDN. If pages stop looking as expected
 // (parse.ts), nothing is saved and the run's error shows on the admin page.

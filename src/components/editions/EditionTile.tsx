@@ -7,6 +7,7 @@ import { type Edition, editionName, editionPath, editionRun, editionStatus, edit
 import { formatUsd } from "@/lib/market";
 import { EditionTileControls } from "./EditionControls";
 import { EditionImg } from "./EditionImg";
+import { useLocalTime } from "./useLiveEditions";
 import { PLATE_LEAN, PlateLights, plateTilt } from "./PlateLight";
 
 /** An edition in the gallery: its art, who made it, its run and its sale; then
@@ -25,6 +26,7 @@ export function EditionTile({
   note?: string;
 }) {
   const name = editionName(e);
+  const local = useLocalTime();
   const value = useEditionValues()?.get(e.displate_id)?.value;
   return (
     <div className="flex flex-col rounded-2xl border border-line bg-surface transition-shadow hover:shadow-lg">
@@ -55,8 +57,8 @@ export function EditionTile({
             {editionYear(e.released_at)} · {editionRun(e)}
           </p>
           {!footer && (
-            <p className={`mt-0.5 text-xs font-medium ${e.status === "active" ? "text-emerald-700" : "text-muted"}`}>
-              {editionStatus(e)}
+            <p className={`mt-0.5 text-xs font-medium ${e.status === "active" || e.status === "early" ? "text-emerald-700" : "text-muted"}`}>
+              {editionStatus(e, local)}
               {value !== undefined && (
                 <span className="text-muted">
                   {" · "}

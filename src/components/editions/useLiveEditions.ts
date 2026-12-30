@@ -1,7 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { type Edition, type EditionStock, loadEditionStock } from "@/lib/editions";
+
+const never = () => () => {};
+/** Whether dates can be in the reader's own time: not while the page is as it was prerendered. */
+export const useLocalTime = () => useSyncExternalStore(never, () => true, () => false);
 
 /**
  * The editions baked into the page, with today's stock for the ones that

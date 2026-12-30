@@ -1571,6 +1571,23 @@ ok('a read edition is added and leaves the queue', (await saveEd()) === 'added' 
 ok('no rebuild while others wait', (await plan()).rebuild === false && (await plan()).fill === false);
 for (let i = 0; i < 3; i++) await db.exec(`select public.miss_edition(5, '404', true); select public.miss_edition(9, '404', true)`);
 ok('given up after three tries, then a rebuild is due', (await due()).length === 0 && (await plan()).rebuild === true);
+{
+  const soon = (h) => new Date(Date.now() + h * 3_600_000).toISOString();
+  await asOwner();
+  const stale = () => db.exec(`update public.editions set checked_at = now() - interval '1 hour' where displate_id in (7000101, 7000102)`);
+  await saveEd({ displate_id: 7000101, title: 'Tomorrow', status: 'upcoming', amount_left: 300, released_at: soon(20) });
+  await saveEd({ displate_id: 7000102, title: 'Next week', status: 'upcoming', amount_left: 300, released_at: soon(170) });
+  await stale();
+  ok('a drop about to open is read every hour, a later one is not', JSON.stringify(await due()) === '[7000101]', JSON.stringify(await due()));
+  const changed = async () => (await db.query(`select changed_at from public.editions where displate_id = 7000101`)).rows[0].changed_at;
+  const at = (await db.query(`select released_at from public.editions where displate_id = 7000101`)).rows[0].released_at.toISOString();
+  await saveEd({ displate_id: 7000101, title: 'Tomorrow', status: 'upcoming', amount_left: 300, released_at: at });
+  const before = await changed();
+  await saveEd({ displate_id: 7000101, title: 'Tomorrow', status: 'early', amount_left: 200, released_at: at });
+  ok('going on sale early asks for a rebuild', before === null && (await changed()) !== null);
+  await db.exec(`delete from public.editions where displate_id in (7000101, 7000102)`);
+  await as('service_role');
+}
 await db.exec(`select public.log_edition_sync_run(now(), true, 3, 1, 2, true, null)`);
 ok('after a run: nothing to look for or rebuild', JSON.stringify(await plan()) === '{"fill":false,"discover":false,"rebuild":false}');
 ok('a second read updates stock but keeps the first price', (await saveEd({ amount_left: 0, status: 'sold_out', price_cents: 1, currency: 'EUR' })) === 'updated');
@@ -1754,6 +1771,14 @@ await errs('nor when edited', `update public.user_editions set copy_no = 999 whe
 await errs('or below one', add(ALICE, 0), 'check');
 await errs('unknown condition refused', `update public.user_editions set condition = 'mint' where copy_no = 127`, 'check');
 await errs('not before it is out', `insert into public.user_editions (user_id, displate_id) values ('${ALICE}', 6000001)`, 'out yet');
+await asOwner();
+await db.exec(`update public.editions set status = 'early' where displate_id = 6000001`);
+await as('authenticated', ALICE);
+await db.exec(`insert into public.user_editions (user_id, displate_id) values ('${ALICE}', 6000001); delete from public.user_editions where displate_id = 6000001`);
+ok('early access copies can be listed', true);
+await asOwner();
+await db.exec(`update public.editions set status = 'upcoming' where displate_id = 6000001`);
+await as('authenticated', ALICE);
 await errs('a copy cannot become another edition', `update public.user_editions set displate_id = 6000001`, 'permission');
 await errs('nor be given to someone', `update public.user_editions set user_id = '${BOB}'`, 'permission');
 await errs('nor added for someone else', add(BOB, 5), 'row-level');
@@ -1938,7 +1963,7 @@ await as('authenticated', ALICE);
 await errs('nor report as someone else', sale(BOB, 100, '2026-01-01'), 'row-level');
 await errs('no free sales', sale(ALICE, 0, '2026-01-01'), 'check');
 await errs('no future sales', sale(ALICE, 100, '2999-01-01'), 'future');
-await errs('none before release', sale(ALICE, 100, '2024-03-04'), 'out yet');
+await errs('none before early access', sale(ALICE, 100, '2024-03-02'), 'out yet');
 await errs('no plain http links', sale(ALICE, 100, '2026-01-01', { listing_url: 'http://x.example/1' }), 'check');
 await errs('no made-up conditions', sale(ALICE, 100, '2026-01-01', { condition: 'mint' }), 'check');
 await db.exec(sale(ALICE, 300, '2024-03-05')); // release day in Poland

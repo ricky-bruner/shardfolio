@@ -11,7 +11,8 @@ export type Edition = {
   licensed: boolean;
   run_size: number;
   amount_left: number;
-  status: "upcoming" | "active" | "sold_out" | "ended";
+  /** "early": copies are selling ahead of its release. */
+  status: "upcoming" | "early" | "active" | "sold_out" | "ended";
   released_at: string;
   ends_at: string | null;
   size_code: string | null;
@@ -29,6 +30,9 @@ export type Edition = {
 
 // Conventions Displate has sold editions at, or might, as its texts name them.
 const EVENTS = /san diego comic[- ]con|new york comic con|anime expo|star wars celebration|dreamhack|gamescom|twitchcon|mcm comic con|pax (?:east|west)/i;
+
+/** Displate lets some buy about a day before a drop opens to everyone. */
+const EARLY_MS = 48 * 3_600_000;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (v && typeof v === "object" ? (v as Json) : {});
@@ -88,7 +92,9 @@ export function parseEditionPage(html: string, id: number, now = Date.now()): { 
         ? "upcoming"
         : "sold_out"
       : Date.parse(released) > now
-        ? "upcoming"
+        ? left < run && Date.parse(released) - now < EARLY_MS
+          ? "early"
+          : "upcoming"
         : ends && Date.parse(ends) < now
           ? "ended"
           : "active";

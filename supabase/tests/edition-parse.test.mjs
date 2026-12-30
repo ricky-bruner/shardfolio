@@ -29,6 +29,9 @@ ok('photos on the CDN, odd ones skipped', e.photos.join() === ['1200x1200/limite
 ok('no photos is fine', read({ images: { artwork: { coreUrl: 'a/b' } } }).edition.photos.length === 0);
 ok('sold out', read({ amountLeft: 0, status: 'sold_out' }).edition.status === 'sold_out');
 ok('upcoming', read({ startDate: '2027-01-01T23:00:00Z', status: 'coming_soon', amountLeft: 0 }).edition.status === 'upcoming');
+ok('early access: selling the day before', read({ startDate: '2026-12-23T11:00:00Z', status: 'upcoming' }).edition.status === 'early');
+ok('nothing sold yet is still upcoming', read({ startDate: '2026-12-23T11:00:00Z', status: 'upcoming', amountLeft: 300 }).edition.status === 'upcoming');
+ok('some set aside weeks ahead is not early access', read({ startDate: '2027-01-20T23:00:00Z', status: 'upcoming' }).edition.status === 'upcoming');
 ok('ended with copies left', read({ endDate: '2026-12-20T23:00:00Z' }).edition.status === 'ended');
 const lights = (...f) => editionLights(f).map((l) => l.effect).join('+');
 ok('finishes: the two strongest', lights('Selective gloss varnish', 'Metallic background', 'Golden glitter finish', 'Silver holo background') === 'holo+glitter');

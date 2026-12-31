@@ -2426,5 +2426,75 @@ console.log('\nAI statements: artists about their own work');
   ok('they can still take one back then', (await db.query('select 1 from public.ai_statements')).rows.length === 0);
 }
 
+// --- Verified artists ----------------------------------------------------------
+{
+  console.log('\nverified artists');
+  const art = (id, nick, display_name, position, over = {}) => ({ author_id: id, nick, display_name, avatar_url: null, artworks_count: 10,
+    samples: [{ id: id * 10, title: 'Piece', image_url: 'https://cdn.displate.com/artwork/270x380/a.jpg', wide: false }], position, ...over });
+  const save = (sweep, page, total, list) => db.query(`select public.save_artists($1, $2, $3, $4) done`, [sweep, page, total, JSON.stringify(list)]).then((r) => r.rows[0].done);
+  const next = async () => (await db.query('select * from public.artist_sync_plan()')).rows[0];
+  const find = async (q, sort = 'displate', skip = 0, n = 24) => (await db.query('select * from public.search_artists($1, $2, $3, $4)', [q, sort, skip, n])).rows;
+  const names = async (...a) => (await find(...a)).map((r) => r.nick).join();
+
+  await as('service_role');
+  const s1 = await next();
+  ok('the first sweep starts at page 1', s1.page === 1);
+  ok('asking again carries on with it', (await next()).sweep === s1.sweep);
+  await save(s1.sweep, 1, 4, [art(1, 'zed', 'Zed Señor', 1), art(2, 'moonfox', 'Moon Fox', 2, { artworks_count: 90 })]);
+  ok('then the next page', (await next()).page === 2);
+  let msg = ''; try { await save(s1.sweep, 1, 4, []); } catch (e) { msg = e.message; }
+  ok('a page is only saved in turn', /isn't next/.test(msg), msg);
+  msg = ''; try { await save(s1.sweep, 2, 4, []); } catch (e) { msg = e.message; }
+  ok('a list that ends early is refused', /2 of 4/.test(msg), msg);
+  await db.query('select public.fail_artist_sweep($1, $2)', [s1.sweep, msg]);
+  await save(s1.sweep, 2, 4, [art(3, 'ann', 'Ann Moon', 3), art(3, 'ann', 'Ann Moon', 4), art(4, 'percent_', '100% Art', 5)]);
+  ok('an empty page finishes it', (await save(s1.sweep, 3, 0, [])) === true);
+  ok('and there is nothing to do for a week', (await next()) === undefined);
+
+  await as('anon');
+  ok('everyone can browse, in Displate order', (await names('')) === 'zed,moonfox,ann,percent_');
+  ok('accents don\'t matter either way', (await names('senor')) === 'zed' && (await names('SEÑOR zed')) === 'zed');
+  ok('names starting with it come first', (await names('ann')) === 'ann' && (await names('moon')) === 'moonfox,ann');
+  ok('every word has to match', (await names('moon fox')) === 'moonfox' && (await names('moon zed')) === '');
+  ok('signs are just letters', (await names('%')) === 'percent_' && (await names('_')) === 'percent_');
+  ok('by name and by artworks', (await names('', 'name')) === 'percent_,ann,moonfox,zed' && (await names('', 'works')).startsWith('moonfox'));
+  const two = await find('', 'displate', 1, 2);
+  ok('a page at a time, with the total', two.map((r) => r.nick).join() === 'moonfox,ann' && Number(two[0].total) === 4);
+  await errs('visitors can\'t change artists', `update public.artists set verified = false`, 'permission');
+  await errs('or see the sweeps', `select * from public.artist_sweeps`, 'permission');
+  await errs('or run the sync', `select * from public.artist_sync_plan()`, 'permission');
+
+  await as('authenticated', ALICE);
+  await errs('collectors can\'t hide artists', `select public.admin_hide_artist(1, true, 'x')`, 'admins');
+  await errs('or see how the sync is going', `select public.admin_artist_sync()`, 'admins');
+  await as('authenticated', ADMIN);
+  await errs('hiding needs a reason', `select public.admin_hide_artist(1, true, ' ')`, 'reason');
+  await db.exec(`select public.admin_hide_artist(1, true, 'They asked')`);
+  const st = (await db.query('select public.admin_artist_sync() s')).rows[0].s;
+  ok('admins see the count, who is hidden and the sweep', st.artists === 3 && st.hidden[0].nick === 'zed' && st.sweep.added === 4 && st.sweep.error === null, JSON.stringify(st));
+  await as('anon');
+  ok('a hidden artist is gone', (await names('zed')) === '' && (await db.query('select 1 from public.artists where author_id = 1')).rows.length === 0);
+
+  // Weekly sweeps: Ann isn't listed again.
+  const sweep = async () => {
+    await asOwner();
+    await db.exec(`update public.artist_sweeps set started_at = started_at - interval '8 days', finished_at = finished_at - interval '8 days';
+      update public.artists set seen_at = seen_at - interval '8 days';`);
+    await as('service_role');
+    const s = await next();
+    await save(s.sweep, 1, 3, [art(1, 'zed', 'Zed', 1), art(2, 'moonfox2', 'Moon Fox', 2), art(4, 'percent_', '100% Art', 3)]);
+    await save(s.sweep, 2, 0, []);
+    await as('anon');
+  };
+  await sweep();
+  ok('missing once is forgiven, new page names are followed', (await names('ann')) === 'ann' && (await names('fox')) === 'moonfox2');
+  ok('a sweep keeps hidden artists hidden', (await names('zed')) === '');
+  await sweep();
+  ok('missing twice loses the verified mark', (await names('ann')) === '');
+  await asOwner();
+  ok('but not the artist', (await db.query('select verified from public.artists where author_id = 3')).rows[0].verified === false);
+  ok('hiding is logged', (await db.query(`select 1 from public.moderation_actions where action = 'hide_artist' and details ->> 'nick' = 'zed'`)).rows.length === 1);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

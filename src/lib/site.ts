@@ -3,7 +3,7 @@
 export const CONTACT_EMAIL = "hello@shardfolio.com";
 
 /** When the Privacy Policy and Terms last changed (shown on both). */
-export const POLICIES_UPDATED = "December 28, 2026";
+export const POLICIES_UPDATED = "December 30, 2026";
 
 /**
  * AI art records are hidden: only admins can open the page, and nothing links

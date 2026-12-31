@@ -296,7 +296,8 @@ pings hand over a Discord username instead. Held for later: profile comments.
 ## Navigation and naming
 
 What you're looking at comes first, what you do with it second: Shards,
-Limited Editions, My Collection, Community, Marketplace.
+Limited Editions, Artists, My Collection, Community, Marketplace. The header holds
+them from tablet width (`md`); below that they're the tab bar.
 
 - **Home (`/`) is the front door**, with a way into each and one search over
   both. The shard catalog is at `/shards/`; `/sets/...` links are unchanged,
@@ -428,6 +429,32 @@ totals, progress and trade matching.
   on its own. One wrong letter is forgiven when the name has other words to
   back it up. What it can't place shows only to admins, who can
   match it, ignore it or add a nickname (`edition_aliases`).
+
+## Artists
+
+A better way to find an artist on Displate than Displate's own search: look up
+a verified artist, browse their work, then go to Displate to buy it. Shardfolio
+sells nothing and earns nothing from it, so every artist and artwork should
+push people to Displate.
+
+- **Verified artists only.** Displate's public "Verified Creators" pages list
+  about 3,900 (of some 64,000 artist pages). `artist-sync` reads the whole list
+  once a week, 40 pages an hour, into `artists`; `artist_sweeps` remembers where
+  it got to. Its robots.txt allows those pages; it disallows Displate's internal
+  API (`/elysium-api/`), so we don't use that.
+- **What's kept:** name, page name, picture link, artwork count and the three
+  artworks the list shows. No bios. Images stay on Displate's CDN.
+- **Leaving the list:** an artist missing from two sweeps running loses the
+  `verified` mark and drops out of search; one miss can be the list shifting
+  while it's read.
+- **Artists can ask to be left out:** an admin hides them (Admin > Artists), with
+  a reason, and the sync leaves that alone.
+- **Next:** a page per artist with all their artworks (about 140,000, read
+  gradually), each opening to its details with a clear way to buy it on
+  Displate; tell Displate about it before that import. Then an **AI Free** seal on the
+  artist's page: for artists who attest they don't use AI, or given by an
+  admin who knows. It says who it comes from, and the lack of one
+  never means anything.
 
 ## Market
 

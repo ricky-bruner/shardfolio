@@ -189,6 +189,10 @@ export default function TermsPage() {
               here automatically and whoever suggested them gets a notice. A linked Displate artist page is shown only
               after Shardfolio has checked it, and can be withdrawn if it turns out not to be yours.
             </p>
+            <p>
+              The artist search lists artists Displate marks as verified, and leads to their pages there. Being listed
+              doesn&rsquo;t mean an artist works with or endorses Shardfolio. Artists can ask to be left out.
+            </p>
             </>
           ),
         },

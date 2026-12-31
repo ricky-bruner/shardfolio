@@ -16,6 +16,7 @@ const TABS: {
   { href: "/shards/", label: "Shards", icon: ShardsIcon, match: (p: string) => /^\/(shards|sets|oddities)\//.test(p) },
   // As tagged on the art: "Limited Editions" doesn't fit.
   { href: "/editions/", label: "LE & ULE", name: "Limited Editions", icon: EditionsIcon, match: (p: string) => p.startsWith("/editions/") },
+  { href: "/artists/", label: "Artists", icon: ArtistsIcon, match: (p: string) => p.startsWith("/artists/") },
   { href: "/collection/", label: "Collection", icon: CollectionIcon, match: (p: string) => p.startsWith("/collection/") },
   {
     href: "/community/",
@@ -26,7 +27,7 @@ const TABS: {
   { href: "/market/", label: "Market", icon: MarketIcon, match: (p: string) => p.startsWith("/market/") },
 ];
 
-/** Phones only: the site's sections along the bottom of the screen, where
+/** Phones and small tablets: the site's sections along the bottom of the screen, where
  *  thumbs reach. Desktop keeps the links in the header. */
 export function MobileTabBar() {
   const raw = usePathname() ?? "/";
@@ -34,9 +35,9 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-paper/92 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {TABS.map((t) => {
           const on = t.match(path);
           return (
@@ -44,7 +45,7 @@ export function MobileTabBar() {
               <Link
                 href={t.href}
                 aria-current={on ? "page" : undefined}
-                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
+                className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium min-[390px]:text-[11px] ${
                   on ? "text-accent" : "text-muted hover:text-ink"
                 }`}
               >
@@ -102,6 +103,16 @@ function EditionsIcon() {
     <Svg>
       <rect x="5.5" y="3.5" width="13" height="17" rx="1.5" />
       <path d="M9 16.5h6M12 7.2l1.1 2.2 2.4.35-1.75 1.7.4 2.4L12 12.7l-2.15 1.15.4-2.4-1.75-1.7 2.4-.35z" />
+    </Svg>
+  );
+}
+
+/** A paintbrush. */
+function ArtistsIcon() {
+  return (
+    <Svg>
+      <path d="M19.8 4.2c-1-1-2.4-.6-3.3.3l-7.2 7.6 2.6 2.6 7.6-7.2c.9-.9 1.3-2.3.3-3.3z" />
+      <path d="M8.6 13.6c-2 0-3.2 1.4-3.2 3.1 0 1.2-.7 2-1.9 2.4 1.2 1 2.8 1.4 4.3 1.4 2.2 0 3.7-1.4 3.7-3.5" />
     </Svg>
   );
 }

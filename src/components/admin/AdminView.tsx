@@ -16,6 +16,7 @@ import { NewsAdmin } from "./NewsAdmin";
 import { PrivacyRequests } from "./PrivacyRequests";
 import { RebuildButton } from "./RebuildButton";
 import { ReportsAdmin } from "./ReportsAdmin";
+import { VerifiedArtists } from "./VerifiedArtists";
 
 type Tab = "catalog" | "add" | "brands" | "editions" | "news" | "ebay" | "collectors" | "reports" | "ai" | "artists" | "privacy";
 
@@ -117,12 +118,15 @@ export function AdminView() {
           />
         )}
         {tab === "artists" && (
-          <ArtistLinksAdmin
-            onOpenCollector={(id) => {
-              setCollector(id);
-              setTab("collectors");
-            }}
-          />
+          <div className="space-y-10">
+            <VerifiedArtists />
+            <ArtistLinksAdmin
+              onOpenCollector={(id) => {
+                setCollector(id);
+                setTab("collectors");
+              }}
+            />
+          </div>
         )}
         {tab === "reports" && (
           <ReportsAdmin

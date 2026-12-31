@@ -243,6 +243,11 @@ export default function PrivacyPage() {
                 about you.
               </p>
               <p>
+                If you&rsquo;re a verified artist on Displate, the artist search shows what Displate&rsquo;s public list
+                of verified creators says: your name, page, picture, how many artworks you have and three of them. We
+                read it about once a week. To be left out, email us.
+              </p>
+              <p>
                 These services may store data outside your country. We may also share information if the law
                 requires it.
               </p>

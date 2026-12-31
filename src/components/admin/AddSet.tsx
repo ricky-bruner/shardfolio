@@ -442,7 +442,7 @@ export function AddSet({ onAdded }: { onAdded: () => void }) {
         </button>
       </Section>
 
-      <div className="sticky bottom-14 z-10 -mx-4 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:bottom-0 sm:-mx-6 sm:px-6">
+      <div className="sticky bottom-14 z-10 -mx-4 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur sm:-mx-6 md:bottom-0 sm:px-6">
         {problems.length > 0 && <p className="mb-2 text-sm text-amber-700">{problems[0]}</p>}
         {error && <p className="mb-2 text-sm text-red-600">Couldn&apos;t add the set: {error}</p>}
         <div className="flex flex-wrap items-center gap-3">

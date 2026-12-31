@@ -107,3 +107,59 @@ export async function reviewArtistLink(userId: string, approve: boolean, why: st
   const { error } = await supabase.rpc("admin_review_artist_link", { target: userId, approve, why: why || null });
   return error ? error.message : null;
 }
+
+// --- Verified artists ----------------------------------------------------------
+// Displate's own list of verified creators, read weekly by artist-sync.
+
+export const ARTISTS_PATH = "/artists/";
+
+/** One of an artist's artworks, as Displate's list shows it. */
+export type ArtistSample = { id: number; title: string; image_url: string; wide: boolean };
+export type ListedArtist = {
+  author_id: number;
+  nick: string;
+  display_name: string;
+  avatar_url: string | null;
+  artworks_count: number;
+  samples: ArtistSample[];
+};
+export type ArtistSort = "displate" | "name" | "works";
+export const ARTISTS_PER_PAGE = 24;
+
+/** Verified artists matching every word, from `skip` on, and how many match in all. */
+export async function searchArtists(q: string, sort: ArtistSort, skip = 0): Promise<{ artists: ListedArtist[]; total: number }> {
+  const { data, error } = await supabase.rpc("search_artists", { q, sort, skip, how_many: ARTISTS_PER_PAGE });
+  if (error) throw new Error(error.message);
+  const rows = data as (ListedArtist & { total: number })[];
+  return { artists: rows, total: Number(rows[0]?.total ?? 0) };
+}
+
+export type ArtistSync = {
+  artists: number;
+  hidden: Pick<ListedArtist, "author_id" | "nick" | "display_name">[];
+  sweep: {
+    started_at: string;
+    finished_at: string | null;
+    next_page: number;
+    total: number;
+    added: number;
+    last_run_at: string | null;
+    error: string | null;
+  } | null;
+};
+
+/** Admins: how reading the list is going, and who's hidden. Null before the migration. */
+export async function loadArtistSync(): Promise<ArtistSync | null> {
+  const { data, error } = await supabase.rpc("admin_artist_sync");
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(error.message);
+  }
+  return data as ArtistSync;
+}
+
+/** Admins: take an artist off Shardfolio, or put them back. */
+export async function hideArtist(authorId: number, hide: boolean, why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_hide_artist", { artist: authorId, hide, why });
+  return error ? error.message : null;
+}

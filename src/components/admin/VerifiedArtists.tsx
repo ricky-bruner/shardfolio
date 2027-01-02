@@ -81,7 +81,7 @@ export function VerifiedArtists() {
       <h2 className="font-display text-2xl font-bold">Verified artists</h2>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Read from Displate&rsquo;s own list once a week, over a few hours. New ones show in the artist search straight
-        away.
+        away. Their artworks and collections come from their own pages, about 40 pages an hour.
       </p>
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {sync === null && <p className="mt-3 text-sm text-muted">Run the artists migration in Supabase first.</p>}
@@ -97,7 +97,36 @@ export function VerifiedArtists() {
                   : `Reading the list now, up to page ${s.next_page}${s.total ? ` of about ${Math.ceil(s.total / 30)}` : ""}${s.last_run_at ? `; last run ${when(s.last_run_at)}` : ""}.`}
             </span>
           </p>
+          {sync.works && (
+            <p className="mt-1 text-sm">
+              {sync.works.artworks.toLocaleString("en-US")} artworks, from {sync.works.read.toLocaleString("en-US")} of
+              their pages ({sync.works.megabytes} MB).{" "}
+              {sync.works.last_at && <span className="text-muted">Last one read {when(sync.works.last_at)}.</span>}
+            </p>
+          )}
+          {sync.collections && (
+            <p className="mt-1 text-sm">
+              {sync.collections.read.toLocaleString("en-US")} of {sync.collections.known.toLocaleString("en-US")} collections
+              read. <span className="text-muted">They wait until every artist&rsquo;s artworks are in.</span>
+            </p>
+          )}
+          {sync.collections?.error && <p className="mt-1 text-sm text-red-700">{sync.collections.error}</p>}
           {s?.error && <p className="mt-1 text-sm text-red-700">{s.error}</p>}
+          {!!sync.works?.failing.length && (
+            <details className="mt-2 text-sm">
+              <summary className="cursor-pointer font-medium text-muted">
+                {sync.works.failing.length} page{sync.works.failing.length === 1 ? "" : "s"} couldn&rsquo;t be read;
+                tried again after a day
+              </summary>
+              <ul className="mt-2 space-y-1 text-muted">
+                {sync.works.failing.map((f) => (
+                  <li key={f.nick}>
+                    <span className="font-medium text-ink">{f.nick}</span> {f.error}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <form
             className="mt-4 flex max-w-md gap-2"
             onSubmit={(e) => {

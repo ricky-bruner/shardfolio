@@ -134,6 +134,93 @@ export async function searchArtists(q: string, sort: ArtistSort, skip = 0): Prom
   return { artists: rows, total: Number(rows[0]?.total ?? 0) };
 }
 
+/** An artist's page here; with one of their collections, or an artwork open, when given. */
+export const artistPath = (nick: string, collection?: string | null, artwork?: number) =>
+  `/artists/view/?a=${encodeURIComponent(nick)}${collection ? `&c=${encodeURIComponent(collection)}` : ""}${artwork ? `&art=${artwork}` : ""}`;
+
+export const displateCollectionUrl = (nick: string, slug: string) =>
+  `${displateArtistUrl(nick)}/${encodeURIComponent(slug)}`;
+
+/** An artist and whether all their artworks are in yet. */
+export type Artist = ListedArtist & { verified: boolean; works_read: boolean };
+export type Artwork = {
+  displate_id: number;
+  title: string;
+  /** Path on Displate's CDN; see artworkImage. */
+  image: string;
+  wide: boolean;
+  /** Displate sells it in Textra too. */
+  textra: boolean;
+};
+export type ArtworkSort = "displate" | "new" | "name";
+export type ArtworkSearch = { q: string; sort: ArtworkSort; textra: boolean; collection: string | null };
+/** How an artist groups their artworks on Displate. */
+export type Collection = {
+  slug: string;
+  name: string;
+  artworks_count: number;
+  /** Its first four artworks. */
+  samples: Pick<Artwork, "image" | "wide">[];
+};
+export const ARTWORKS_PER_PAGE = 48;
+
+/** Artwork from Displate's CDN, in sizes its own pages use: bigger ones are watermarked. */
+export function artworkImage(w: Pick<Artwork, "image" | "wide">, size: "tile" | "large"): string {
+  const [short, long] = size === "tile" ? [270, 380] : [857, 1200];
+  return `https://cdn.displate.com/artwork/${w.wide ? `${long}x${short}` : `${short}x${long}`}/${w.image}.jpg`;
+}
+
+/** When its art was uploaded, from the picture's path: "September 2026". */
+export function artworkMonth(w: Pick<Artwork, "image">): string | null {
+  const m = /^(\d{4})-(\d{2})-\d{2}\//.exec(w.image);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12
+    ? new Date(Number(m[1]), Number(m[2]) - 1).toLocaleDateString("en-US", { month: "long", year: "numeric" })
+    : null;
+}
+
+/** An artist by their Displate page name; null when they aren't here. */
+export async function loadArtist(nick: string): Promise<Artist | null> {
+  const { data, error } = await supabase.rpc("get_artist", { page_name: nick });
+  if (error) throw new Error(error.message);
+  return (data as Artist[])[0] ?? null;
+}
+
+/** An artist's artworks from `skip` on, and how many match in all. */
+export async function loadArtworks(authorId: number, s: ArtworkSearch, skip = 0): Promise<{ works: Artwork[]; total: number }> {
+  const { data, error } = await supabase.rpc("artist_artworks", {
+    artist: authorId,
+    q: s.q,
+    sort: s.sort,
+    textra_only: s.textra,
+    skip,
+    how_many: ARTWORKS_PER_PAGE,
+    in_collection: s.collection,
+  });
+  if (error) throw new Error(error.message);
+  const rows = data as (Artwork & { total: number })[];
+  return { works: rows, total: Number(rows[0]?.total ?? 0) };
+}
+
+/** An artist's collections, biggest first; the ones read so far. */
+export async function loadCollections(authorId: number): Promise<Collection[]> {
+  const { data, error } = await supabase.rpc("artist_collections", { artist: authorId });
+  if (error) throw new Error(error.message);
+  return data as Collection[];
+}
+
+/** The collections one artwork is in. */
+export async function loadArtworkCollections(authorId: number, id: number): Promise<Pick<Collection, "slug" | "name">[]> {
+  const { data, error } = await supabase.rpc("artwork_collections", { artist: authorId, artwork: id });
+  if (error) throw new Error(error.message);
+  return data as Pick<Collection, "slug" | "name">[];
+}
+
+export async function loadArtwork(authorId: number, id: number): Promise<Artwork | null> {
+  const { data, error } = await supabase.rpc("get_artwork", { artist: authorId, artwork: id });
+  if (error) throw new Error(error.message);
+  return (data as Artwork[])[0] ?? null;
+}
+
 export type ArtistSync = {
   artists: number;
   hidden: Pick<ListedArtist, "author_id" | "nick" | "display_name">[];
@@ -146,6 +233,18 @@ export type ArtistSync = {
     last_run_at: string | null;
     error: string | null;
   } | null;
+  /** Reading their artworks; missing before that migration. */
+  works?: {
+    artworks: number;
+    /** Artists whose artworks are all in. */
+    read: number;
+    last_at: string | null;
+    /** What the artworks take up in the database. */
+    megabytes: number;
+    failing: { nick: string; error: string }[];
+  };
+  /** Missing before the collections migration. */
+  collections?: { known: number; read: number; error: string | null };
 };
 
 /** Admins: how reading the list is going, and who's hidden. Null before the migration. */

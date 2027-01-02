@@ -1,4 +1,4 @@
--- Runs ebay-sync every three hours. Not a migration: run it once in the
+-- Runs ebay-sync every hour: about 78 eBay calls a run (January 2027), of 5,000 a day. Not a migration: run it once in the
 -- Supabase SQL Editor after deploying the function.
 --
 -- 1. Turn on the pg_cron and pg_net extensions (Database > Extensions).
@@ -19,7 +19,7 @@ create extension if not exists pg_net with schema extensions;
 
 select cron.schedule(
   'ebay-sync',
-  '17 */3 * * *',
+  '17 * * * *',
   $$
   select net.http_post(
     url := (select decrypted_secret from vault.decrypted_secrets where name = 'ebay_sync_url'),

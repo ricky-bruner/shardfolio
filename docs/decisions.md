@@ -39,7 +39,7 @@ caches the result in `design_refs` so each design is fetched at most once.
 Images stay on Displate's CDN. Deploy it from the Supabase dashboard (Edge
 Functions → Deploy a new function → Via editor).
 
-A second one, `ebay-sync`, runs on a schedule (pg_cron, every three hours)
+A second one, `ebay-sync`, runs on a schedule (pg_cron, every hour)
 and refreshes live eBay listings; see Market below. Its setup steps are at the
 top of its `index.ts` and `schedule.sql`.
 
@@ -443,16 +443,32 @@ push people to Displate.
   it got to. Its robots.txt allows those pages; it disallows Displate's internal
   API (`/elysium-api/`), so we don't use that.
 - **What's kept:** name, page name, picture link, artwork count and the three
-  artworks the list shows. No bios. Images stay on Displate's CDN.
+  artworks the list shows; for each artwork its title, number, picture path,
+  shape and whether it comes in Textra. No bios or descriptions. Images stay on
+  Displate's CDN, at sizes its own pages use (bigger ones are watermarked).
+- **Artworks** (about 141,600, in `artworks`) come from artists' own pages, 108 to
+  a page. When the list is up to date, `artist-sync` spends its 40 pages an hour on
+  them (`artist_works_plan`): artists never read, then ones whose count changed,
+  then any not read for 60 days. The first fill takes about five days; until an
+  artist is read, their page shows the three from the list and leads to Displate.
+- **Collections** (about 7,900, in `collections`) are how artists group their work
+  on Displate. Names and order come from each collection's own page; we store only
+  which artworks are in it (`collection_artworks`), since the artworks are here
+  already. Once a week `artist-sync` looks for new ones in Displate's public
+  sitemap. That leaves out some small ones, so it also tries the names on the
+  artist's page, and forgets any that turn out not to exist. They're read when no
+  artist is waiting (nine days or more the first time), then every 30 days. A
+  collection shows once it's read, and counts the artworks that are here.
+- **An artist's page** (`/artists/view/?a=<page name>&c=<collection>&art=<number>`) also shows their
+  Limited Editions (by page name) and shards (by the artist's name, the only
+  thing shards carry). Every artwork opens to its details and a large "Buy it on
+  Displate" button. Prices aren't shown: they change with sales and country.
 - **Leaving the list:** an artist missing from two sweeps running loses the
   `verified` mark and drops out of search; one miss can be the list shifting
   while it's read.
 - **Artists can ask to be left out:** an admin hides them (Admin > Artists), with
   a reason, and the sync leaves that alone.
-- **Next:** a page per artist with all their artworks (about 140,000, read
-  gradually), each opening to its details with a clear way to buy it on
-  Displate; tell Displate about it before that import. Then an **AI Free** seal on the
-  artist's page: for artists who attest they don't use AI, or given by an
+- **Next:** an **AI Free** seal on the artist's page: for artists who attest they don't use AI, or given by an
   admin who knows. It says who it comes from, and the lack of one
   never means anything.
 
@@ -503,7 +519,7 @@ recording what they saw is the same as a collector's report; it's how the
 Displate community's plate sales spreadsheet was built.
 
 **Live eBay listings:** the `ebay-sync` edge function searches eBay's Browse
-API every three hours with an app token (keys in Supabase secrets only), stores
+API every hour (about 78 calls a run, of 5,000 a day) with an app token (keys in Supabase secrets only), stores
 what it finds in `ebay_listings` and drops listings that have ended (only
 after a run that found something). Sellers rarely put item codes in titles, so
 matching goes by name and is cautious on purpose: a listing is tied to a shard

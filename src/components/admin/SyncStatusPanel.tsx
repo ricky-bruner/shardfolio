@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { loadSyncStatus, type SyncRun, type SyncStatus } from "@/lib/admin";
 
-// The sync runs every three hours; past this, something's off.
-const STALE_HOURS = 7;
+// The sync runs every hour; past this, something's off.
+const STALE_HOURS = 3;
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -84,7 +84,7 @@ export function SyncStatusPanel() {
       )}
       {stale && !failing && (
         <p className="mt-2 text-xs text-red-800">
-          It should run every three hours. Check the ebay-sync schedule and function logs in Supabase.
+          It should run every hour. Check the ebay-sync schedule and function logs in Supabase.
         </p>
       )}
       {showRuns && (

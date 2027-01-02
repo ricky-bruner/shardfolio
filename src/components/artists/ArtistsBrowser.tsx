@@ -65,7 +65,7 @@ export function ArtistsBrowser() {
       <PageBand className="py-6 sm:py-10 md:py-14">
         <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Artists</h1>
         <p className="mt-3 max-w-xl text-white/60">
-          Find Displate&rsquo;s verified artists by name, and go straight to their work.
+          Find Displate&rsquo;s verified artists by name, browse their work, and buy it on Displate.
         </p>
         <div role="search" className="mt-7 max-w-xl">
           <input

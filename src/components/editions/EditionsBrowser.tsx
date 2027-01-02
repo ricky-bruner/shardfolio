@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Chip } from "@/components/CatalogBrowser";
 import { HALF_ON_PHONE, SELECT } from "@/components/Filters";
 import { Tip } from "@/components/guides/Tip";
+import { BrowseTabs } from "@/components/BandTabs";
 import { BandStat, PageBand } from "@/components/PageBand";
 import { type Edition, type EditionTier, editionName, editionYear, runOrder } from "@/lib/editions";
 import { loadEditionOffers } from "@/lib/editionOffers";
@@ -106,7 +107,8 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
   return (
     <>
       <PageBand className="py-6 sm:py-10 md:py-14">
-        <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Limited Editions</h1>
+        <BrowseTabs active="editions" />
+        <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight max-md:mt-6 sm:text-5xl">Limited Editions</h1>
         <p className="mt-3 max-w-xl text-white/60">
           Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos, now
           discontinued. Each is a numbered run with special finishes.

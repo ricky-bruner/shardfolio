@@ -34,7 +34,31 @@ const SHARDS_TABS = [
   { key: "oddities", href: "/oddities/", label: "Oddities" },
 ] as const;
 
-/** Shards' two halves: every shard, and the known misprints and prototypes. */
+/** Shards' two halves: every shard, and the known misprints and prototypes. Phones have
+ *  them in the Browse switch. */
 export function ShardsTabs({ active }: { active: "shards" | "oddities" }) {
-  return <BandTabs label="Shards" tabs={SHARDS_TABS} active={active} />;
+  return (
+    <>
+      <BrowseTabs active={active} />
+      <div className="max-md:hidden">
+        <BandTabs label="Shards" tabs={SHARDS_TABS} active={active} />
+      </div>
+    </>
+  );
+}
+
+const BROWSE_TABS = [
+  { key: "shards", href: "/shards/", label: "Shards" },
+  { key: "editions", href: "/editions/", label: "Limited Editions" },
+  { key: "artists", href: "/artists/", label: "Artists" },
+  { key: "oddities", href: "/oddities/", label: "Oddities" },
+] as const;
+
+/** Phones: what's behind the tab bar's Browse. Wider screens have these in the header. */
+export function BrowseTabs({ active }: { active: (typeof BROWSE_TABS)[number]["key"] }) {
+  return (
+    <div className="md:hidden">
+      <BandTabs label="Browse" tabs={BROWSE_TABS} active={active} />
+    </div>
+  );
 }

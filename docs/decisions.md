@@ -303,14 +303,21 @@ pings hand over a Discord username instead. Held for later: profile comments.
 
 What you're looking at comes first, what you do with it second: Shards,
 Limited Editions, Artists, My Collection, Community, Marketplace. The header holds
-them from tablet width (`md`); below that they're the tab bar.
+them from tablet width (`md`); below that there's
+a tab bar of four, named as in the header.
 
+- **The first three share the phone tab bar's Browse tab**, since they're all
+  things to look up (six tabs were too cramped). A switch at the top of those
+  pages moves between them, and Oddities; Browse reopens the last one used,
+  kept in the browser for the visit. Anything else to look up joins the
+  switch, not the bar. It isn't called Catalog: that reads too much like
+  Collection beside it, and doesn't suggest artists.
 - **Home (`/`) is the front door**, with a way into each and one search over
   both. The shard catalog is at `/shards/`; `/sets/...` links are unchanged,
   since those have been shared.
 - **No bare "Catalog" or "Editions"** in what visitors read: neither says
-  what's inside. Where "Limited Editions" doesn't fit (the phone tab bar, tags
-  on art) it's LE and ULE.
+  what's inside. Where "Limited Editions" doesn't fit (tags on art)
+  it's LE and ULE.
 - **Limited Drops are shards**, though Displate first sold them in its Limited
   Edition section, so the Limited Editions page points to them.
 - **"Plate" means a Backing Plate**, or a shard's metal; an LE is an "edition".

@@ -60,7 +60,7 @@ export default async function ShardsPage() {
               Track your collection
             </Link>
           </div>
-          <p className="mt-6 text-sm text-white/60">
+          <p className="mt-6 text-sm text-white/60 max-md:hidden">
             After the numbered, full-size Displates?{" "}
             <Link href={EDITIONS_PATH} className="font-medium text-[#c7b4ff] hover:underline">
               See Limited Editions

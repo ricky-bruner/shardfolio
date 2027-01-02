@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SELECT } from "@/components/Filters";
+import { BrowseTabs } from "@/components/BandTabs";
 import { PageBand } from "@/components/PageBand";
 import {
   ARTISTS_PATH,
@@ -65,7 +66,8 @@ export function ArtistsBrowser() {
   return (
     <>
       <PageBand className="py-6 sm:py-10 md:py-14">
-        <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Artists</h1>
+        <BrowseTabs active="artists" />
+        <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight max-md:mt-6 sm:text-5xl">Artists</h1>
         <p className="mt-3 max-w-xl text-white/60">
           Find Displate&rsquo;s verified artists by name, browse their work, and buy it on Displate.
         </p>

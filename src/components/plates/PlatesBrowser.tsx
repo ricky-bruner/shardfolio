@@ -94,10 +94,10 @@ export function PlatesBrowser({ sets, shards }: { sets: PlateSet[]; shards: Cata
             Backing plates
           </h1>
           <p className="mt-3 max-w-xl text-white/60">
-            Displates that make great backdrops for your shards, suggested by collectors. Find one for your set, or
-            share the one on your wall.
+            Displates that make great backdrops for your shards, suggested by collectors.
+            <span className="max-sm:hidden"> Find one for your set, or share the one on your wall.</span>
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+          <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-4 sm:mt-7 sm:gap-x-8">
             <BandStat value={cards ? community.length : "–"} label="Plates" />
             <BandStat value={cards ? new Set(community.flatMap((c) => c.set_ids)).size : "–"} label="Sets covered" />
           </dl>

@@ -124,13 +124,16 @@ export function CommunityBrowser({ shards }: { shards: CatalogShard[] }) {
             Collectors
           </h1>
           <p className="mt-3 max-w-xl text-white/60">
-            Browse other collectors&apos; shelves: what they own, what they&apos;re still
-            chasing and what they have spare.
+            <span className="sm:hidden">See what others own, want and have spare.</span>
+            <span className="max-sm:hidden">
+              Browse other collectors&apos; shelves: what they own, what they&apos;re still chasing and what they have
+              spare.
+            </span>
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={cards ? cards.length : "–"} label="Public collections" />
-            <BandStat value={cards ? tracked : "–"} label="Shards shown" />
-            {trackedEditions > 0 && <BandStat value={trackedEditions} label="Limited Editions shown" short="LE & ULE shown" />}
+          <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-4 sm:mt-7 sm:gap-x-8">
+            <BandStat value={cards ? cards.length : "–"} label="Public collections" short="Collections" />
+            <BandStat value={cards ? tracked : "–"} label="Shards shown" short="Shards" />
+            {trackedEditions > 0 && <BandStat value={trackedEditions} label="Limited Editions shown" short="LE & ULE" />}
           </dl>
         </div>
         <YourPageLink />

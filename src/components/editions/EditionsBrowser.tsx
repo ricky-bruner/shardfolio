@@ -110,17 +110,17 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
         <BrowseTabs active="editions" />
         <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight max-md:mt-6 sm:text-5xl">Limited Editions</h1>
         <p className="mt-3 max-w-xl text-white/60">
-          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos, now
-          discontinued. Each is a numbered run with special finishes.
+          Every Limited (LE) and Ultra Limited (ULE) Edition Displate we know of, and the light-up Luminos
+          <span className="max-sm:hidden">, now discontinued. Each is a numbered run with special finishes</span>.
         </p>
-        <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+        <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-4 sm:mt-7 sm:gap-x-8">
           <BandStat value={editions.length} label="Editions" />
           <BandStat value={editions.filter((e) => e.tier === "ultra").length} label="Ultra Limited" short="Ultra" />
           <BandStat value={brands.length + artists.length} label="Brands & artists" short="Makers" />
           <BandStat value={active.length} label="On sale now" short="On sale" />
         </dl>
-        <p className="mt-6 text-sm text-white/60">
-          Looking for Limited Drop Shards? They&rsquo;re with the{" "}
+        <p className="mt-5 text-sm text-white/60 sm:mt-6">
+          Looking for Limited Drop<span className="max-sm:hidden"> Shard</span>s? They&rsquo;re with the{" "}
           <Link href="/shards/#limited-drops" className="font-medium text-[#c7b4ff] hover:underline">
             Shards
           </Link>
@@ -129,7 +129,7 @@ export function EditionsBrowser({ editions: built }: { editions: Edition[] }) {
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
-        <Tip id="tip-editions" title="Mark the ones you own" className="mb-8">
+        <Tip fold id="tip-editions" title="Mark the ones you own" className="mb-5 sm:mb-8">
           Press <strong>+ Own</strong> on each one you have, then <strong>✓ Owned</strong> to add your copy&rsquo;s number,
           condition, box and certificate. The list button adds one to your wishlist, and clicking the art shows its
           finishes, values and who has one on offer.

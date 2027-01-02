@@ -111,10 +111,11 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
             Set ideas
           </h1>
           <p className="mt-3 max-w-xl text-white/60">
-            Shard sets collectors would love to see: fan-made, built from real drop
-            structures and art from Displate artists. Mark the ones you want.
+            Shard sets collectors would love to see: fan-made
+            <span className="max-sm:hidden">, built from real drop structures and art from Displate artists</span>. Mark the
+            ones you want.
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
+          <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-4 sm:mt-7 sm:gap-x-8">
             <BandStat value={data ? community.length : "–"} label="Ideas" />
             <BandStat value={data ? totalLikes : "–"} label="Wants" />
           </dl>

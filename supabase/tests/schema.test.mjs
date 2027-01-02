@@ -26,9 +26,11 @@ await db.exec(`
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
-  -- Supabase's pg_cron, pg_net and Vault, as far as the syncs use them.
+  -- Supabase's pg_cron, pg_net and Vault, as far as the syncs use them. Their tables have
+  -- every column the real ones do: a missing one hides a clash with a function's variables.
   create schema cron;
-  create table cron.job (jobid bigint primary key, jobname text, schedule text, command text, active boolean default true);
+  create table cron.job (jobid bigint primary key, jobname text, schedule text, command text, active boolean default true,
+    nodename text, nodeport integer, database text, username text);
   create function cron.alter_job(job_id bigint, schedule text default null, command text default null) returns void language sql as
     $$ update cron.job j set schedule = coalesce($2, j.schedule), command = coalesce($3, j.command) where j.jobid = $1 $$;
   insert into cron.job values (1, 'ebay-sync', '17 * * * *', 'old'), (2, 'edition-sync', '11 * * * *', 'old'),
@@ -36,12 +38,13 @@ await db.exec(`
   create schema net;
   create table net.calls (id bigint generated always as identity, url text, headers jsonb);
   create table net._http_response (id bigint, status_code integer, content text, timed_out boolean, error_msg text,
-    created timestamptz default now());
+    created timestamptz default now(), content_type text, headers jsonb);
   create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
     timeout_milliseconds integer default 5000) returns bigint language sql as
     $$ insert into net.calls (url, headers) values ($1, $4) returning id $$;
   create schema vault;
-  create table vault.decrypted_secrets (name text, decrypted_secret text);
+  create table vault.decrypted_secrets (name text, decrypted_secret text, id uuid, description text, secret text,
+    key_id uuid, nonce bytea, created_at timestamptz, updated_at timestamptz);
   insert into vault.decrypted_secrets values ('edition_sync_url', 'https://x.example/functions/v1/edition-sync'), ('edition_sync_secret', 'shh');
   -- Like Supabase: new tables, sequences and functions in public are fully
   -- granted to anon and authenticated unless a migration revokes them.

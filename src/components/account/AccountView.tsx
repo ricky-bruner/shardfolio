@@ -18,6 +18,7 @@ import {
   saveArtistLink,
 } from "@/lib/artists";
 import { AI_RECORDS_OPEN } from "@/lib/site";
+import { AiFreeClaim } from "./AiFreeClaim";
 import { supabase } from "@/lib/supabase";
 import { PageBand } from "../PageBand";
 import { Avatar } from "../UserMenu";
@@ -520,7 +521,8 @@ function ArtistCard({ profile }: { profile: Profile }) {
       description={
         <>
           Sell your own designs on Displate? Link your artist page. Once we&rsquo;ve checked it&rsquo;s you, your
-          collector page links to your Displate shop, and backing plate ideas that use your designs credit you.
+          collector page links to your Displate shop, backing plate ideas that use your designs credit you, and
+          verified artists who don&rsquo;t use AI can add the AI Free seal to their page here.
         </>
       }
     >
@@ -595,6 +597,7 @@ function ArtistCard({ profile }: { profile: Profile }) {
           </div>
         </form>
       )}
+      {link?.status === "approved" && <AiFreeClaim key={link.artist_nick} />}
     </Card>
   );
 }

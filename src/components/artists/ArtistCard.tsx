@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { artistPath, type ListedArtist } from "@/lib/artists";
+import { AiFreeTag } from "./AiFreeSeal";
 
 /** An artist: who they are, three of their artworks, and the way to the rest. */
 export function ArtistCard({ artist }: { artist: ListedArtist }) {
@@ -17,8 +18,9 @@ export function ArtistCard({ artist }: { artist: ListedArtist }) {
         <Avatar key={artist.avatar_url} artist={artist} />
         <span className="min-w-0">
           <span className="font-display block truncate text-lg leading-tight font-bold">{artist.display_name}</span>
-          <span className="block text-sm text-muted">
+          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
             {n.toLocaleString("en-US")} artwork{n === 1 ? "" : "s"}
+            {artist.ai_free && <AiFreeTag />}
           </span>
         </span>
       </span>

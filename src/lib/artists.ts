@@ -122,13 +122,26 @@ export type ListedArtist = {
   avatar_url: string | null;
   artworks_count: number;
   samples: ArtistSample[];
+  /** Who their AI Free seal comes from, if they have one. */
+  ai_free: "artist" | "admin" | null;
 };
 export type ArtistSort = "displate" | "name" | "works";
 export const ARTISTS_PER_PAGE = 24;
 
 /** Verified artists matching every word, from `skip` on, and how many match in all. */
-export async function searchArtists(q: string, sort: ArtistSort, skip = 0): Promise<{ artists: ListedArtist[]; total: number }> {
-  const { data, error } = await supabase.rpc("search_artists", { q, sort, skip, how_many: ARTISTS_PER_PAGE });
+export async function searchArtists(
+  q: string,
+  sort: ArtistSort,
+  skip = 0,
+  aiFree = false,
+): Promise<{ artists: ListedArtist[]; total: number }> {
+  const { data, error } = await supabase.rpc("search_artists", {
+    q,
+    sort,
+    skip,
+    how_many: ARTISTS_PER_PAGE,
+    ai_free_only: aiFree,
+  });
   if (error) throw new Error(error.message);
   const rows = data as (ListedArtist & { total: number })[];
   return { artists: rows, total: Number(rows[0]?.total ?? 0) };
@@ -142,7 +155,7 @@ export const displateCollectionUrl = (nick: string, slug: string) =>
   `${displateArtistUrl(nick)}/${encodeURIComponent(slug)}`;
 
 /** An artist and whether all their artworks are in yet. */
-export type Artist = ListedArtist & { verified: boolean; works_read: boolean };
+export type Artist = ListedArtist & { verified: boolean; works_read: boolean; ai_free_since: string | null };
 export type Artwork = {
   displate_id: number;
   title: string;
@@ -260,5 +273,58 @@ export async function loadArtistSync(): Promise<ArtistSync | null> {
 /** Admins: take an artist off Shardfolio, or put them back. */
 export async function hideArtist(authorId: number, hide: boolean, why: string): Promise<string | null> {
   const { error } = await supabase.rpc("admin_hide_artist", { artist: authorId, hide, why });
+  return error ? error.message : null;
+}
+
+// --- The AI Free seal ------------------------------------------------------------
+
+export type MyAiFree = {
+  nick: string;
+  display_name: string;
+  /** Who the seal on your page comes from, if it has one. */
+  source: "artist" | "admin" | null;
+  /** When you said it, if you have. */
+  said_at: string | null;
+  /** An admin took it down. */
+  removed: boolean;
+};
+
+/** Your seal; null when your artist page isn't on the verified list, undefined if it couldn't be loaded. */
+export async function loadMyAiFree(): Promise<MyAiFree | null | undefined> {
+  const { data, error } = await supabase.rpc("my_ai_free");
+  if (error) return undefined;
+  return (data as MyAiFree[])[0] ?? null;
+}
+
+/** Say you don't use AI in any of your work, or take it back. */
+export async function saveAiFree(say: boolean): Promise<string | null> {
+  const { error } = await supabase.rpc("save_ai_free", { say });
+  return error ? error.message : null;
+}
+
+export type AdminSeal = {
+  author_id: number;
+  nick: string;
+  display_name: string;
+  given_at: string | null;
+  said_at: string | null;
+  said_by: string | null;
+  removed_at: string | null;
+  showing: "artist" | "admin" | null;
+};
+
+/** Admins: every seal, and the ones taken down. Null before the migration. */
+export async function loadSeals(): Promise<AdminSeal[] | null> {
+  const { data, error } = await supabase.rpc("admin_ai_free");
+  if (error) {
+    if (error.code === "PGRST202") return null;
+    throw new Error(error.message);
+  }
+  return data as AdminSeal[];
+}
+
+/** Admins: give the seal, remove it, or let the artist say it again after a removal. */
+export async function setSeal(authorId: number, act: "give" | "remove" | "allow", why: string): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_set_ai_free", { artist: authorId, act, why });
   return error ? error.message : null;
 }

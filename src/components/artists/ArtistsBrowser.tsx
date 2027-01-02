@@ -13,13 +13,14 @@ import {
 } from "@/lib/artists";
 import { ArtistCard } from "./ArtistCard";
 
-type Found = { q: string; sort: ArtistSort; artists: ListedArtist[]; total: number };
+type Found = { q: string; sort: ArtistSort; free: boolean; artists: ListedArtist[]; total: number };
 
 /** Search Displate's verified artists by name. */
 export function ArtistsBrowser() {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [sort, setSort] = useState<ArtistSort>("displate");
+  const [free, setFree] = useState(params.get("free") === "1");
   const [found, setFound] = useState<Found | null>(null);
   const [failed, setFailed] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -29,11 +30,12 @@ export function ArtistsBrowser() {
     let live = true;
     // Wait for a pause in typing.
     const timer = setTimeout(() => {
-      window.history.replaceState(null, "", term ? `${ARTISTS_PATH}?q=${encodeURIComponent(term)}` : ARTISTS_PATH);
-      searchArtists(term, sort)
+      const query = [term && `q=${encodeURIComponent(term)}`, free && "free=1"].filter(Boolean).join("&");
+      window.history.replaceState(null, "", query ? `${ARTISTS_PATH}?${query}` : ARTISTS_PATH);
+      searchArtists(term, sort, 0, free)
         .then((r) => {
           if (!live) return;
-          setFound({ q: term, sort, ...r });
+          setFound({ q: term, sort, free, ...r });
           setFailed(false);
         })
         .catch(() => live && setFailed(true));
@@ -42,7 +44,7 @@ export function ArtistsBrowser() {
       live = false;
       clearTimeout(timer);
     };
-  }, [term, sort]);
+  }, [term, sort, free]);
 
   const more = found ? found.total - found.artists.length : 0;
 
@@ -50,7 +52,7 @@ export function ArtistsBrowser() {
     if (!found) return;
     setLoadingMore(true);
     try {
-      const r = await searchArtists(found.q, found.sort, found.artists.length);
+      const r = await searchArtists(found.q, found.sort, found.artists.length, found.free);
       // Drop it if the search changed meanwhile.
       setFound((now) => (now === found ? { ...found, artists: [...found.artists, ...r.artists] } : now));
       setFailed(false);
@@ -89,12 +91,17 @@ export function ArtistsBrowser() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p role="status" className="text-sm text-muted">
             {found
-              ? `${found.total.toLocaleString("en-US")} verified artist${found.total === 1 ? "" : "s"}${found.q ? ` matching “${found.q}”` : ""}`
+              ? `${found.total.toLocaleString("en-US")} verified artist${found.total === 1 ? "" : "s"}${found.free ? " with the AI Free seal" : ""}${found.q ? ` matching “${found.q}”` : ""}`
               : failed
                 ? ""
                 : "Loading artists…"}
           </p>
-          <label className="w-full sm:w-auto">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-4 text-sm font-medium hover:border-ink">
+            <input type="checkbox" checked={free} onChange={(e) => setFree(e.target.checked)} />
+            AI Free seal
+          </label>
+          <label className="flex-1 sm:flex-none">
             <span className="sr-only">Sort artists</span>
             <select value={sort} onChange={(e) => setSort(e.target.value as ArtistSort)} className={SELECT}>
               <option value="displate">Displate&rsquo;s order</option>
@@ -102,11 +109,14 @@ export function ArtistsBrowser() {
               <option value="works">Most artworks</option>
             </select>
           </label>
+          </div>
         </div>
 
         {found && found.total === 0 && (
           <p className="mt-6 rounded-2xl border border-dashed border-line p-6 text-sm text-muted">
-            {found.q
+            {found.free
+              ? "Nothing found with the AI Free filter on. Most artists haven’t been asked, so not having the seal says nothing about how someone works."
+              : found.q
               ? "No verified artist by that name. Try part of it, or their Displate page name."
               : "The artist list is still being put together. Check back soon."}
           </p>

@@ -67,6 +67,7 @@ export default function TermsPage() {
                 <li>claims or offers a shard or Limited Edition copy you don&rsquo;t have;</li>
                 <li>shares someone else&rsquo;s personal information;</li>
                 <li>links a Displate artist page that isn&rsquo;t yours;</li>
+                <li>claims the AI Free seal when AI was used in any of your work;</li>
                 <li>
                   is a false or malicious report about another collector, or a sale you didn&rsquo;t see happen
                   (sales loggers included){AI_RECORDS_OPEN ? ";" : "."}
@@ -192,6 +193,11 @@ export default function TermsPage() {
             <p>
               The artist search lists artists Displate marks as verified, and leads to their pages there. Being listed
               doesn&rsquo;t mean an artist works with or endorses Shardfolio. Artists can ask to be left out.
+            </p>
+            <p>
+              An AI Free seal is either the artist&rsquo;s own word or given by Shardfolio, and their page says which. It
+              isn&rsquo;t a guarantee: we can&rsquo;t check how every artwork was made, and we remove a seal that turns out
+              to be wrong. Most artists haven&rsquo;t been asked, so not having one means nothing.
             </p>
             </>
           ),

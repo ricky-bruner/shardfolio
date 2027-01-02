@@ -74,6 +74,11 @@ export default function PrivacyPage() {
                   our note if it wasn&rsquo;t).
                 </li>
                 <li>
+                  <strong>Your AI Free seal,</strong> if you say you don&rsquo;t use AI in your work: that you said it, and
+                  when. It&rsquo;s public on your artist page here until you take it back, unlink the page or delete your
+                  account.
+                </li>
+                <li>
                   <strong>Notices</strong> we show you in the bell, such as a plate of yours being removed by
                   Displate, and when you saw them.
                 </li>

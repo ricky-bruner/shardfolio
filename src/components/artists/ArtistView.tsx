@@ -28,6 +28,7 @@ import {
 } from "@/lib/artists";
 import type { CatalogShard } from "@/lib/catalog";
 import type { Edition } from "@/lib/editions";
+import { AiFreePanel } from "./AiFreeSeal";
 import { Avatar } from "./ArtistCard";
 import { ArtworkDialog } from "./ArtworkDialog";
 import { StayLink } from "./StayLink";
@@ -104,6 +105,7 @@ export function ArtistView({ editions, shards }: { editions: Edition[]; shards: 
             <ShareButton path={artistPath(artist.nick)} title={artist.display_name} tone="dark" />
           </div>
         </div>
+        <AiFreePanel artist={artist} />
       </PageBand>
 
       <div className="mx-auto max-w-7xl space-y-14 px-4 pt-6 pb-12 sm:px-6 sm:pt-10">
@@ -128,6 +130,15 @@ export function ArtistView({ editions, shards }: { editions: Edition[]; shards: 
           </section>
         )}
         <Work key={artist.author_id} artist={artist} heading={theirEditions.length + theirShards.length > 0} />
+        {artist.verified && artist.ai_free !== "artist" && (
+          <p className="text-sm text-muted">
+            Are you {artist.display_name}?{" "}
+            <Link href="/account/" className="font-medium text-accent hover:underline">
+              Link this page to your account
+            </Link>
+            . If you don&rsquo;t use AI, you can add the AI Free seal to it yourself.
+          </p>
+        )}
       </div>
     </>
   );

@@ -20,7 +20,7 @@ export type CollectorRow = {
 
 export type LogEntry = {
   id: number;
-  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award" | "add_logger" | "remove_logger" | "warn_contacts";
+  action: "note" | "warning" | "suspend" | "unsuspend" | "delete_account" | "remove" | "export" | "dismiss_reports" | "award" | "revoke_award" | "add_logger" | "remove_logger" | "warn_contacts" | "give_seal" | "remove_seal" | "allow_seal";
   reason: string | null;
   details: Record<string, unknown>;
   created_at: string;
@@ -211,6 +211,7 @@ const EXPORT_SECTIONS: { key: string; file: string; what: string }[] = [
   { key: "plates_liked", file: "plates_liked.csv", what: "Backing plate ideas you liked." },
   { key: "plates_reported", file: "plates_reported.csv", what: "Backing plate ideas you reported, with your reasons." },
   { key: "artist_link", file: "artist_link.csv", what: "The Displate artist page you linked, and whether it was approved." },
+  { key: "seal_statement", file: "ai_free_seal.csv", what: "Your statement that you don't use AI, for the AI Free seal." },
   { key: "notices", file: "notices.csv", what: "Notices shown to you in the bell (removed plates, artist page reviews)." },
   { key: "activity", file: "activity.csv", what: "Collection milestones (shards added, sets completed) used for Community." },
   { key: "listing_wording", file: "listing_wording.csv", what: "Wording you saved in the eBay listing helper." },
@@ -353,6 +354,9 @@ export const ACTION_LABEL: Record<LogEntry["action"], string> = {
   add_logger: "Made a sales logger",
   remove_logger: "No longer a sales logger",
   warn_contacts: "Ping contacts warned",
+  give_seal: "AI Free seal given",
+  remove_seal: "AI Free seal removed",
+  allow_seal: "AI Free seal allowed again",
 };
 
 export function shortDate(iso: string | null): string {

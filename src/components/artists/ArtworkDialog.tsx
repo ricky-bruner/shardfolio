@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ShareButton } from "@/components/ShareButton";
 import { type Artist, artistPath, type Artwork, artworkImage, artworkMonth, type Collection, loadArtworkCollections } from "@/lib/artists";
 import { displateDesignUrl } from "@/lib/plates";
+import { AiFreeTag } from "./AiFreeSeal";
 import { StayLink } from "./StayLink";
 
 const ROUND =
@@ -121,7 +122,10 @@ export function ArtworkDialog({
                 .map(([k, v]) => (
                   <div key={k} className="contents">
                     <dt className="text-muted">{k}</dt>
-                    <dd>{v}</dd>
+                    <dd>
+                      {v}
+                      {k === "Artist" && artist.ai_free && <AiFreeTag className="ml-2" />}
+                    </dd>
                   </div>
                 ))}
               {collections.length > 0 && (

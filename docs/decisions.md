@@ -468,9 +468,15 @@ push people to Displate.
   while it's read.
 - **Artists can ask to be left out:** an admin hides them (Admin > Artists), with
   a reason, and the sync leaves that alone.
-- **Next:** an **AI Free** seal on the artist's page: for artists who attest they don't use AI, or given by an
-  admin who knows. It says who it comes from, and the lack of one
-  never means anything.
+- **The AI Free seal** is for artists who don't use AI in any of their work. An
+  artist whose page link is approved says so from their account
+  (`ai_free_attestations`), or an admin who knows how they work gives it
+  (`ai_free_grants`, with a reason in the log). Their page says which, and the
+  artist's own word wins. It stops showing if the link isn't approved any more,
+  they're suspended, or they've said here that they use AI (`ai_statements`). An
+  admin can remove one; the artist can't add it back until an admin allows it.
+  The search can show only artists with the seal. Nothing ever points out an
+  artist without one. It's public, unlike the AI art records, which stay hidden.
 
 ## Market
 

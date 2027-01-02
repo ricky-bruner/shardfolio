@@ -1327,3 +1327,22 @@ dialog .overflow-y-auto {
     letter-spacing: 0.08em;
   }
 }
+
+/* The AI Free seal: a light passes over the gold every few seconds. */
+.seal-light {
+  transform: skewX(-18deg);
+}
+@keyframes seal-light {
+  from {
+    transform: skewX(-18deg) translateX(0);
+  }
+  35%,
+  to {
+    transform: skewX(-18deg) translateX(210px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seal-light {
+    animation: seal-light 5s ease-in-out infinite;
+  }
+}

@@ -17,25 +17,9 @@
 select cron.schedule(
   'edition-sync',
   '11 * * * *',
-  $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_url'),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 120000
-  );
-  $$
+  -- Skipped while a run started from the admin page is going (20270301000000_run_syncs.sql).
+  $$ select public.start_sync('editions') $$
 );
 
--- To run it once now rather than wait for the schedule:
---
---   select net.http_post(
---     url := (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_url'),
---     headers := jsonb_build_object('Content-Type', 'application/json',
---       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_secret')),
---     body := '{}'::jsonb, timeout_milliseconds := 120000);
---
+-- To run it once now: Admin > Limited Editions > Run now.
 -- To stop it:  select cron.unschedule('edition-sync');

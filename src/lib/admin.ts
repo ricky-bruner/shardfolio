@@ -376,6 +376,38 @@ export const loadDeploys = () => rebuildSite<{ runs: DeployRun[] }>("status");
 /** Start a deploy, so catalog changes go live. */
 export const startDeploy = () => rebuildSite<{ started: boolean }>("rebuild");
 
+// --- Running a sync now --------------------------------------------------------
+
+export type SyncJob = "ebay" | "editions" | "artists";
+export type SyncNow = {
+  /** As pg_cron has it; null when it's off. */
+  schedule: string | null;
+  /** Null until it first runs after the migration. */
+  last: {
+    id: number;
+    started_at: string;
+    finished_at: string | null;
+    by_hand: boolean;
+    running: boolean;
+    status_code: number | null;
+    /** What the function answered, as JSON. */
+    reply: string | null;
+    error: string | null;
+  } | null;
+};
+
+/** A sync's schedule and last run; null when that can't be loaded. */
+export async function loadSyncNow(job: SyncJob): Promise<SyncNow | null> {
+  const { data, error } = await supabase.rpc("admin_sync_now", { which: job });
+  return error ? null : (data as SyncNow);
+}
+
+/** Start a sync, unless one is already going. */
+export async function runSync(job: SyncJob): Promise<string | null> {
+  const { error } = await supabase.rpc("admin_run_sync", { which: job });
+  return error ? error.message : null;
+}
+
 // --- eBay sync status ---------------------------------------------------------
 
 export type SyncRun = {

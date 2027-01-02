@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { artistPath, type ArtistSync, displateArtistUrl, hideArtist, type AdminSeal, type ListedArtist, loadArtistSync, loadSeals, searchArtists, setSeal } from "@/lib/artists";
+import { RunNow } from "./RunNow";
 import { type PendingAction, ReasonDialog } from "./ReasonDialog";
 
 const SMALL_BTN =
@@ -105,8 +106,9 @@ export function VerifiedArtists() {
       <h2 className="font-display text-2xl font-bold">Verified artists</h2>
       <p className="mt-1 max-w-2xl text-sm text-muted">
         Read from Displate&rsquo;s own list once a week, over a few hours. New ones show in the artist search straight
-        away. Their artworks and collections come from their own pages, about 40 pages an hour.
+        away. Their artworks and collections come from their own pages, 40 pages a run.
       </p>
+      <RunNow job="artists" onDone={reload} />
       {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {sync === null && <p className="mt-3 text-sm text-muted">Run the artists migration in Supabase first.</p>}
       {sync && (

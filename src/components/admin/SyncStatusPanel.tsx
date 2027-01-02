@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { loadSyncStatus, type SyncRun, type SyncStatus } from "@/lib/admin";
+import { RunNow } from "./RunNow";
 
 // The sync runs every hour; past this, something's off.
 const STALE_HOURS = 3;
@@ -22,6 +23,8 @@ function ago(iso: string) {
 export function SyncStatusPanel() {
   const [status, setStatus] = useState<SyncStatus | { error: string } | null>(null);
   const [showRuns, setShowRuns] = useState(false);
+  // Goes up when a run finishes, to load what it did.
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -29,7 +32,7 @@ export function SyncStatusPanel() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [round]);
 
   if (!status) return <p className="mb-5 text-sm text-muted">Checking the eBay sync…</p>;
   if ("error" in status) return <p className="mb-5 text-sm text-muted">eBay sync status: {status.error}</p>;
@@ -45,6 +48,8 @@ export function SyncStatusPanel() {
   const dot = bad ? "bg-red-500" : "bg-emerald-500";
 
   return (
+    <>
+    <RunNow job="ebay" onDone={() => setRound((r) => r + 1)} />
     <div className={`mb-6 rounded-2xl border p-4 ${tone}`}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <span className="inline-flex items-center gap-2 font-semibold">
@@ -120,5 +125,6 @@ export function SyncStatusPanel() {
         </table>
       )}
     </div>
+    </>
   );
 }

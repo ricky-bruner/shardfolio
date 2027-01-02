@@ -24,6 +24,7 @@ import { shortDate } from "@/lib/moderation";
 import { EditionImg } from "@/components/editions/EditionImg";
 import { EditionByHand } from "./EditionByHand";
 import { EditionPhotos } from "./EditionPhotos";
+import { RunNow } from "./RunNow";
 
 const SMALL_BTN =
   "h-8 shrink-0 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:border-ink disabled:opacity-50";
@@ -75,9 +76,11 @@ export function EditionsAdmin() {
       <section>
         <h2 className="font-display text-2xl font-bold">Limited Editions</h2>
         <p className="mt-1 max-w-2xl text-sm text-muted">
-          Read from Displate every hour: new editions as they appear, and current drops once a day for their stock. New
-          ones rebuild the site by themselves. Editions stay here when Displate takes their page down.
+          New editions and current drops&rsquo; stock are read from Displate once a day, or when you press Run now.
+          Displate adds new editions to its public list about once a day, in the evening in the US. New ones rebuild the
+          site by themselves. Editions stay here when Displate takes their page down.
         </p>
+        <RunNow job="editions" onDone={reload} />
         <p className="mt-3 text-sm">
           {data.editions.length} edition{data.editions.length === 1 ? "" : "s"}
           {sync.waiting > 0 && `, ${sync.waiting} waiting to be read`}.{" "}

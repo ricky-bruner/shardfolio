@@ -74,6 +74,12 @@ imported once; after that the catalog is edited on the admin page
 - **Brands & series:** names, kind, Displate brand slug and link; series
   names, status, release date, store price and notes. Codes are read-only,
   since they're part of every item code.
+- **Run now** (on the eBay, Limited Editions and Artists tabs) starts that sync
+  at once (`admin_run_sync`). The schedules go through the same
+  `start_sync`, recorded in `sync_starts`, so one sync never has two runs
+  going; the later one is skipped. For Limited Editions it also looks for new
+  ones and reads everything on sale, which the schedule does once a day.
+  At most 20 eBay runs a day by hand, for eBay's call limit.
 - **eBay:** the review queue, plus the sync's last runs (`ebay_sync_runs`,
   written by `ebay-sync`, read through `admin_ebay_sync_status()`).
 

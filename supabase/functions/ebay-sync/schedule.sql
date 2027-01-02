@@ -20,25 +20,9 @@ create extension if not exists pg_net with schema extensions;
 select cron.schedule(
   'ebay-sync',
   '17 * * * *',
-  $$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name = 'ebay_sync_url'),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'ebay_sync_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 120000
-  );
-  $$
+  -- Skipped while a run started from the admin page is going (20270301000000_run_syncs.sql).
+  $$ select public.start_sync('ebay') $$
 );
 
--- To run it once now rather than wait for the schedule:
---
---   select net.http_post(
---     url := (select decrypted_secret from vault.decrypted_secrets where name = 'ebay_sync_url'),
---     headers := jsonb_build_object('Content-Type', 'application/json',
---       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'ebay_sync_secret')),
---     body := '{}'::jsonb, timeout_milliseconds := 120000);
---
+-- To run it once now: Admin > eBay > Run now.
 -- To stop it:  select cron.unschedule('ebay-sync');

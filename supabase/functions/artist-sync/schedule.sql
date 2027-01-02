@@ -6,28 +6,9 @@
 select cron.schedule(
   'artist-sync',
   '41 * * * *',
-  $$
-  select net.http_post(
-    url := replace((select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_url'),
-                   'edition-sync', 'artist-sync'),
-    headers := jsonb_build_object(
-      'Content-Type', 'application/json',
-      'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_secret')
-    ),
-    body := '{}'::jsonb,
-    timeout_milliseconds := 120000
-  );
-  $$
+  -- Skipped while a run started from the admin page is going (20270301000000_run_syncs.sql).
+  $$ select public.start_sync('artists') $$
 );
 
--- To run it once now rather than wait for the schedule (the first fill takes
--- about four runs, two minutes each; let one finish before the next):
---
---   select net.http_post(
---     url := replace((select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_url'),
---                    'edition-sync', 'artist-sync'),
---     headers := jsonb_build_object('Content-Type', 'application/json',
---       'x-sync-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'edition_sync_secret')),
---     body := '{}'::jsonb, timeout_milliseconds := 120000);
---
+-- To run it once now: Admin > Artists > Run now.
 -- To stop it:  select cron.unschedule('artist-sync');

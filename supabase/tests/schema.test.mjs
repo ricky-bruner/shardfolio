@@ -26,6 +26,23 @@ await db.exec(`
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
+  -- Supabase's pg_cron, pg_net and Vault, as far as the syncs use them.
+  create schema cron;
+  create table cron.job (jobid bigint primary key, jobname text, schedule text, command text, active boolean default true);
+  create function cron.alter_job(job_id bigint, schedule text default null, command text default null) returns void language sql as
+    $$ update cron.job j set schedule = coalesce($2, j.schedule), command = coalesce($3, j.command) where j.jobid = $1 $$;
+  insert into cron.job values (1, 'ebay-sync', '17 * * * *', 'old'), (2, 'edition-sync', '11 * * * *', 'old'),
+    (3, 'artist-sync', '1-59/10 * * * *', 'old'), (4, 'plate-link-check', '41 * * * *', 'old');
+  create schema net;
+  create table net.calls (id bigint generated always as identity, url text, headers jsonb);
+  create table net._http_response (id bigint, status_code integer, content text, timed_out boolean, error_msg text,
+    created timestamptz default now());
+  create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}',
+    timeout_milliseconds integer default 5000) returns bigint language sql as
+    $$ insert into net.calls (url, headers) values ($1, $4) returning id $$;
+  create schema vault;
+  create table vault.decrypted_secrets (name text, decrypted_secret text);
+  insert into vault.decrypted_secrets values ('edition_sync_url', 'https://x.example/functions/v1/edition-sync'), ('edition_sync_secret', 'shh');
   -- Like Supabase: new tables, sequences and functions in public are fully
   -- granted to anon and authenticated unless a migration revokes them.
   alter default privileges in schema public grant all on tables to anon, authenticated;
@@ -2698,6 +2715,78 @@ console.log('\nAI statements: artists about their own work');
   await asOwner();
   ok('but not the artist', (await db.query('select verified from public.artists where author_id = 3')).rows[0].verified === false);
   ok('hiding is logged', (await db.query(`select 1 from public.moderation_actions where action = 'hide_artist' and details ->> 'nick' = 'zed'`)).rows.length === 1);
+}
+
+// --- Starting the syncs ----------------------------------------------------------
+{
+  console.log('\nrunning the syncs');
+  const one = async (sql) => Object.values((await db.query(sql)).rows[0])[0];
+  const now = (job) => one(`select public.admin_sync_now('${job}')`);
+  const answer = (content, over = '') => db.exec(`insert into net._http_response (id, status_code, content, timed_out, error_msg)
+    select id, ${over || `200, '${content}', false, null`} from net.calls order by id desc limit 1`);
+  await asOwner();
+  const jobs = (await db.query('select * from cron.job order by jobid')).rows;
+  ok('the schedules start them from here now', jobs[0].command === "select public.start_sync('ebay')" && jobs[1].command === "select public.start_sync('editions')" && jobs[2].command === "select public.start_sync('artists')");
+  ok('as often as before, others untouched', jobs[2].schedule === '1-59/10 * * * *' && jobs[3].command === 'old');
+  await as('authenticated', BEA);
+  await errs('collectors can\'t run them', `select public.admin_run_sync('editions')`, 'admins');
+  await errs('or see them', `select public.admin_sync_now('editions')`, 'admins');
+  await errs('or go round that', `select public.start_sync('editions')`, 'permission');
+  await errs('the record is closed', `select * from public.sync_starts`, 'permission');
+  await as('anon');
+  await errs('nor can visitors', `select public.admin_run_sync('editions')`, 'permission');
+  await as('authenticated', ADMIN);
+  await errs('only ones there are', `select public.admin_run_sync('nope')`, 'No such sync');
+  await errs('a sync that isn\'t set up says so', `select public.admin_run_sync('ebay')`, 'set up in the Vault');
+  ok('nothing yet', (await now('editions')).last === null && (await now('editions')).schedule === '11 * * * *');
+
+  await asOwner();
+  await db.exec(`delete from public.edition_queue; insert into public.edition_sync_runs (started_at, discovered) values (now() - interval '1 hour', true);
+    update public.edition_sync_runs set finished_at = started_at;
+    update public.editions set checked_at = now() - interval '2 hours', photos = coalesce(photos, '{}'), released_at = now() - interval '9 days'`);
+  const selling = await one(`select count(*)::int from public.editions where status in ('upcoming', 'early', 'active') and not by_hand`);
+  const plan = async () => (await db.query('select * from public.edition_sync_plan()')).rows[0];
+  const due = async () => (await db.query('select * from public.editions_to_read(100)')).rows;
+  const planned = async () => { await asOwner(); return [(await plan()).discover, (await due()).length]; };
+  const quiet = await planned();
+  ok('the daily look is done', quiet[0] === false);
+  await as('authenticated', ADMIN);
+  await db.exec(`select public.admin_run_sync('editions')`);
+  let n = await now('editions');
+  ok('it runs, by hand', n.last.running === true && n.last.by_hand === true);
+  await errs('not twice at once', `select public.admin_run_sync('editions')`, 'already going');
+  await asOwner();
+  const call = (await db.query('select * from net.calls order by id desc limit 1')).rows[0];
+  ok('called with its secret', call.url.endsWith('/edition-sync') && call.headers['x-sync-secret'] === 'shh');
+  ok('the schedule is skipped meanwhile', (await one(`select public.start_sync('editions')`)) === null);
+  const asked = await planned();
+  ok('it looks for new ones and reads all on sale', asked[0] === true && selling > 0 && asked[1] >= selling && asked[1] > quiet[1], JSON.stringify([quiet, asked, selling]));
+  await asOwner();
+  await db.exec(`insert into public.edition_sync_runs (started_at, discovered) values (now(), true); update public.editions set checked_at = now() + interval '1 second'`);
+  ok('once', (await planned())[0] === false && (await planned())[1] === quiet[1]);
+  await answer('{"read": 5}');
+  await as('authenticated', ADMIN);
+  n = await now('editions');
+  ok('then shows how it went', n.last.running === false && n.last.status_code === 200 && JSON.parse(n.last.reply).read === 5);
+  ok('artists run alongside', (await db.exec(`select public.admin_run_sync('artists')`)) && (await now('artists')).last.running === true);
+  await asOwner();
+  ok('at their own address', (await one('select url from net.calls order by id desc limit 1')).endsWith('/artist-sync'));
+  await answer('', `null, null, true, 'Timeout'`);
+  await as('authenticated', ADMIN);
+  n = await now('artists');
+  ok('no answer in time still counts as going', n.last.running === true && /two minutes/.test(n.last.error), JSON.stringify(n.last));
+  await asOwner();
+  await db.exec(`update public.sync_starts set started_at = started_at - interval '3 minutes', finished_at = finished_at - interval '3 minutes' where job = 'artists'`);
+  ok('but not for ever', (await one(`select public.start_sync('artists')`)) !== null);
+  await as('authenticated', ADMIN);
+  ok('from the schedule, and said so', (await now('artists')).last.by_hand === false);
+  await asOwner();
+  await db.exec(`insert into vault.decrypted_secrets values ('ebay_sync_url', 'https://x.example/ebay-sync'), ('ebay_sync_secret', 'e');
+    insert into public.sync_starts (job, by_hand, started_at, finished_at) select 'ebay', true, now() - interval '2 hours', now() - interval '1 hour' from generate_series(1, 20)`);
+  await as('authenticated', ADMIN);
+  await errs('eBay has a daily most by hand', `select public.admin_run_sync('ebay')`, '20 eBay runs');
+  await asOwner();
+  ok('which the schedule doesn\'t count', (await one(`select public.start_sync('ebay')`)) !== null);
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

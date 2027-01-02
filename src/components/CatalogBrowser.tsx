@@ -235,7 +235,7 @@ export function CatalogBrowser({ sets }: Props) {
         </p>
       ) : (
         sections.map((sec) => (
-          <section key={sec.code} id={dropAnchor(sec.name)} className="mt-14 scroll-mt-20 sm:scroll-mt-48">
+          <section key={sec.code} id={dropAnchor(sec.name)} className="mt-14 max-sm:first-of-type:mt-6 scroll-mt-20 sm:scroll-mt-48">
             <div className="flex items-end gap-4 border-b-2 border-ink pb-3">
               <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
                 {sec.name}s
@@ -244,7 +244,7 @@ export function CatalogBrowser({ sets }: Props) {
                 {setCount(sec.sets)}
               </span>
             </div>
-            <div className="mt-8 space-y-14">
+            <div className="mt-5 space-y-14 sm:mt-8">
               {sec.sets.map((v) => (
                 <SetSection key={v.set.slug} set={v.set} shards={v.shards} />
               ))}

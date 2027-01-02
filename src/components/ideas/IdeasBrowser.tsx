@@ -105,7 +105,7 @@ export function IdeasBrowser({ shards }: { shards: CatalogShard[] }) {
   return (
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
-        <div className="min-w-0">
+        <div className="min-w-0 max-md:w-full">
           <CommunityTabs active="ideas" />
           <h1 className="font-display mt-6 text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Set ideas

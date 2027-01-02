@@ -28,15 +28,18 @@ export function BandStat({
   label,
   short,
   of,
+  wide = false,
 }: {
   value: number | string;
   label: string;
   /** A shorter label for phones, where stats sit four across. */
   short?: string;
   of?: number;
+  /** Left out on phones, to keep the rest on one line. */
+  wide?: boolean;
 }) {
   return (
-    <div className="flex flex-col-reverse">
+    <div className={`flex flex-col-reverse ${wide ? "max-sm:hidden" : ""}`}>
       <dt className="text-xs font-medium uppercase tracking-[0.14em] text-white/50">
         {short ? (
           <>

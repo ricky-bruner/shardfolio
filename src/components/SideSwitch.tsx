@@ -30,7 +30,7 @@ export function SideSwitch({ side, onChoose }: { side: Side; onChoose: (next: Si
     <div
       role="group"
       aria-label="What to show"
-      className="mb-6 inline-flex gap-1 rounded-full border border-white/15 bg-white/5 p-1 sm:mb-8"
+      className="mb-6 flex w-fit gap-1 rounded-full border border-white/15 bg-white/5 p-1 max-md:mx-auto sm:mb-8"
     >
       {(
         [

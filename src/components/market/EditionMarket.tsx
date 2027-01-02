@@ -94,19 +94,20 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
   return (
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
-        <div>
+        <div className="max-md:w-full">
           {switcher}
           <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">Marketplace</h1>
           <p className="mt-3 max-w-xl text-white/60">
-            Limited Editions collectors have up for sale or trade. Find what you&rsquo;re chasing, then reach out to the
-            collector: Shardfolio doesn&rsquo;t handle deals or payments.
+            Limited Editions collectors have up for sale or trade.{" "}
+            <span className="max-sm:hidden">Find what you&rsquo;re chasing, then reach out to the collector:</span> Shardfolio
+            doesn&rsquo;t handle deals or payments.
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={stat(all.length)} label="Offers" />
+          <dl className="mt-5 flex flex-wrap gap-x-5 gap-y-4 min-[360px]:gap-x-6 sm:mt-7 sm:gap-x-8">
+            <BandStat value={stat(all.length)} label="Offers" wide={!!ebay} />
             <BandStat value={stat(all.filter((x) => x.offer.offer !== "trade").length)} label="For sale" />
             <BandStat value={stat(all.filter((x) => x.offer.offer !== "sale").length)} label="For trade" />
             <BandStat value={stat(new Set(all.map((x) => x.offer.username)).size)} label="Collectors" />
-            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" />}
+            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" wide />}
           </dl>
         </div>
         <div className="max-w-xs text-sm text-white/60">
@@ -118,7 +119,7 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
               >
                 Offer one of yours
               </Link>
-              <span>
+              <span className="max-sm:hidden">
                 Press <strong className="text-white">Offer</strong> on any you own in My Collection.
               </span>
             </div>
@@ -127,7 +128,7 @@ export function EditionMarket({ switcher }: { switcher: React.ReactNode }) {
               <Link href="/signin/" className="font-medium text-white underline-offset-2 hover:underline">
                 Sign in
               </Link>{" "}
-              to offer your own and see which offers are on your wishlist.
+              to offer your own<span className="max-sm:hidden"> and see which offers are on your wishlist</span>.
             </>
           )}
         </div>

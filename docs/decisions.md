@@ -312,6 +312,9 @@ a tab bar of four, named as in the header.
   kept in the browser for the visit. Anything else to look up joins the
   switch, not the bar. It isn't called Catalog: that reads too much like
   Collection beside it, and doesn't suggest artists.
+- **On phones the list comes before the pitch:** the Shards and Marketplace intros
+  are cut short, counts the tabs repeat are left out (`BandStat`'s `wide`), and
+  their tips fold to a title (`Tip`'s `fold`).
 - **Home (`/`) is the front door**, with a way into each and one search over
   both. The shard catalog is at `/shards/`; `/sets/...` links are unchanged,
   since those have been shared.

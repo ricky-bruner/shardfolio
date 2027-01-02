@@ -159,43 +159,44 @@ export function MarketBrowser({ shards, switcher }: { shards: CatalogShard[]; sw
   return (
     <>
       <PageBand className="flex flex-wrap items-end justify-between gap-5 py-6 sm:gap-8 sm:py-10 md:py-14">
-        <div>
+        <div className="max-md:w-full">
           {switcher}
           <h1 className="font-display text-4xl leading-[0.95] font-extrabold tracking-tight sm:text-5xl">
             Marketplace
           </h1>
           <p className="mt-3 max-w-xl text-white/60">
-            Shards collectors have up for sale or trade. Find what you&rsquo;re chasing, then reach
-            out to the collector: Shardfolio doesn&rsquo;t handle deals or payments.
+            Shards collectors have up for sale or trade. <span className="max-sm:hidden">Find what you&rsquo;re
+            chasing, then reach out to the collector:</span> Shardfolio doesn&rsquo;t handle deals or payments.
           </p>
-          <dl className="mt-7 flex flex-wrap gap-x-8 gap-y-4">
-            <BandStat value={listings ? all.length : "–"} label="Offers" />
+          {/* Phones leave out the two the tabs below show. */}
+          <dl className="mt-5 flex flex-wrap gap-x-5 gap-y-4 min-[360px]:gap-x-6 sm:mt-7 sm:gap-x-8">
+            <BandStat value={listings ? all.length : "–"} label="Offers" wide />
             <BandStat value={listings ? forSale : "–"} label="For sale" />
             <BandStat value={listings ? forTrade : "–"} label="For trade" />
-            {allSets.length > 0 && <BandStat value={allSets.length} label="Whole sets" />}
+            {allSets.length > 0 && <BandStat value={allSets.length} label="Whole sets" short="Sets" />}
             <BandStat value={listings ? collectors : "–"} label="Collectors" />
-            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" />}
+            {ebay && ebay.length > 0 && <BandStat value={ebay.length} label="On eBay" wide />}
           </dl>
         </div>
         <div className="max-w-xs text-sm text-white/60">
           {user ? (
             <div className="flex flex-col items-start gap-2.5">
               <SellGuideButton />
-              <span>Offer your spares here, or get an eBay listing written for you.</span>
+              <span className="max-sm:hidden">Offer your spares here, or get an eBay listing written for you.</span>
             </div>
           ) : (
             <>
               <Link href="/signin/" className="font-medium text-white underline-offset-2 hover:underline">
                 Sign in
               </Link>{" "}
-              to offer your own spares and see which offers are on your wishlist.
+              to offer your own spares<span className="max-sm:hidden"> and see which offers are on your wishlist</span>.
             </>
           )}
         </div>
       </PageBand>
 
       <div className="mx-auto max-w-7xl px-4 pt-4 sm:pt-8 pb-12 sm:px-6">
-        <Tip id="tip-interested" title="Found one you want?" signedIn={null} className="mb-6">
+        <Tip fold id="tip-interested" title="Found one you want?" signedIn={null} className="mb-4 sm:mb-6">
           Press <strong>I&rsquo;m interested</strong> on an offer. The collector gets a ping with your Discord username
           and can message you there, and you&rsquo;ll see in your bell when they have. Add your Discord under Contact on
           your account page first. Shardfolio doesn&rsquo;t handle the deal itself, so read the safety tips before you

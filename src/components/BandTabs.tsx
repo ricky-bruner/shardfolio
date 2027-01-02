@@ -12,7 +12,7 @@ export function BandTabs({
   active: string;
 }) {
   return (
-    <nav aria-label={label} className="inline-flex max-w-full overflow-x-auto rounded-full border border-white/15 bg-white/5 p-1 [scrollbar-width:none] sm:gap-1">
+    <nav aria-label={label} className="flex w-fit max-w-full overflow-x-auto rounded-full max-md:mx-auto border border-white/15 bg-white/5 p-1 [scrollbar-width:none] sm:gap-1">
       {tabs.map((t) => (
         <Link
           key={t.key}
